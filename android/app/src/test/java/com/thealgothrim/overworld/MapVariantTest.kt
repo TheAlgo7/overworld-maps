@@ -10,7 +10,7 @@ import org.junit.Test
 /**
  * Which style file each world loads. Since GTA VI's launch (22 Nov 2026) its own palette is the
  * pause map (day, and "night"), and on a phone trip it turns into the minimap by time of day
- * ("radar", "radar-dusk", "radar-night"); GTA V and Red Dead have one radar.
+ * ("radar", "radar-night"); no dusk, as in the game (3 Dec 4K clips); GTA V and Red Dead have one radar.
  */
 class MapVariantTest {
   private fun theme(id: String) = THEMES.first { it.id == id }
@@ -19,7 +19,6 @@ class MapVariantTest {
   fun gtaViKeepsAMinimapForEachTimeOfDay() {
     val vi = theme("gta6")
     assertEquals("radar", vi.radarFor(null))
-    assertEquals("radar-dusk", vi.radarFor("dusk"))
     assertEquals("radar-night", vi.radarFor("night"))
   }
 
@@ -32,14 +31,13 @@ class MapVariantTest {
   }
 
   @Test
-  fun gtaViPauseMapHasDayDuskAndNight() {
-    // The pause map has a golden hour of its own (derived), and a night; so does the car.
+  fun gtaViPauseMapHasDayAndNight() {
+    // Day and night, as the game; a stale "dusk" falls back to the day style.
     val vi = theme("gta6")
-    assertEquals("styles/gta6-dusk.json", vi.styleAsset(car = false, variant = "dusk"))
-    assertEquals("styles/gta6-dusk-car.json", vi.styleAsset(car = true, variant = "dusk"))
     assertEquals("styles/gta6-night-car.json", vi.styleAsset(car = true, variant = "night"))
-    assertEquals("styles/gta6-radar-dusk.json", vi.styleAsset(car = false, variant = "radar-dusk"))
-    assertFalse(vi.isDark("dusk"))
+    assertEquals("styles/gta6.json", vi.styleAsset(car = false, variant = "dusk"))
+    assertEquals("radar", vi.radarFor("dusk"))
+    assertFalse(vi.isDark(null))
     assertTrue(vi.isDark("night"))
   }
 

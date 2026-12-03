@@ -92,6 +92,10 @@ class CarSearchScreen(carContext: CarContext, private val resultsOnMap: Boolean 
   private var results: List<Place>? = null
   private var job: Job? = null
 
+  init {
+    AppModule.search.warm()
+  }
+
   private fun find(text: String, wait: Long) {
     query = text
     job?.cancel()
@@ -105,7 +109,12 @@ class CarSearchScreen(carContext: CarContext, private val resultsOnMap: Boolean 
           delay(wait)
           // Dropped for the next letter typed is not "Nothing found" (it showed until the next answer).
           results =
-              runCatching { AppModule.search.search(text, AppModule.viewModel.currentCoordinate) }
+              runCatching {
+                    AppModule.search.search(text, AppModule.viewModel.currentCoordinate) { partial ->
+                      results = partial
+                      invalidate()
+                    }
+                  }
                   .onFailure { if (it is CancellationException) throw it }
                   .getOrDefault(emptyList())
           invalidate()

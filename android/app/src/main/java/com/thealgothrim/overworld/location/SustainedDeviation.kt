@@ -49,6 +49,12 @@ class SustainedDeviation(
     /** The route's flyovers and what runs beside them (see RoadLevels), when known. */
     private val levels: (Route) -> RoadLevels? = { null },
     private val levelCheck: LevelCheck = LevelCheck(),
+    /**
+     * This close to the route's end, nothing is a detour: the car is finding a gate or a parking
+     * spot. At Fortis on 1 Dec the car park's wandering GPS fetched new routes of 0.0 to 0.5 km
+     * again and again (each a paid request), and each new route started the arrival over.
+     */
+    private val quietNearEndMetres: Double = 150.0,
 ) : RouteDeviationDetector {
   /** Seconds driven off the route so far; null while on it. */
   @Volatile private var offFor: Double? = null
@@ -87,6 +93,15 @@ class SustainedDeviation(
     goneOn = route.geometry
     // The raw fix: the snapped one always sits on the route, facing its way.
     val fix = trip.userLocation
+    val end = route.geometry.lastOrNull()
+    if (trip.progress.distanceRemaining < quietNearEndMetres || (end != null && straightMetres(fix.coordinates, end) < quietNearEndMetres)) {
+      offFor = null
+      wrongFor = null
+      divergeFor = null
+      lastOff = null
+      gone = false
+      return RouteDeviation.NoDeviation
+    }
     val lines = trip.remainingSteps.take(3).map { it.geometry }
     val off = metresFromSteps(fix.coordinates, lines)
     val known = levels(route)
@@ -278,4 +293,12 @@ internal fun metresFromSteps(p: GeographicCoordinate, lines: List<List<Geographi
     }
   }
   return if (best.isInfinite()) null else sqrt(best)
+}
+
+/** Straight-line metres between [a] and [b] (flat-earth, fine at a few km). */
+internal fun straightMetres(a: GeographicCoordinate, b: GeographicCoordinate): Double {
+  val kx = 111_320.0 * cos(Math.toRadians(a.lat))
+  val dx = (b.lng - a.lng) * kx
+  val dy = (b.lat - a.lat) * 111_320.0
+  return sqrt(dx * dx + dy * dy)
 }

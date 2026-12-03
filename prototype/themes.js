@@ -10,154 +10,49 @@
 
   // Palettes follow the September 2026 design research (GTA V, Red Dead 2, GTA VI).
   // A personal build: named after the games. Rename before any public release.
-  // GTA VI's minimap as the game draws it since the launch, measured 23 Nov from Gaurav's 31 launch
-  // captures (Desktop\GTA6_Minimap_Screenshots, 4K walkthrough frames; the method and numbers are in
-  // "Ongoing Apps Assets\Overworld Maps\GTA VI\Minimap - launch measurements.md"). It is frosted
-  // glass: the world shows through at about 47%, so every colour here is the minimap as it reads over
-  // a typical world behind it (a fit over all 45 samples), not its raw layer. Green open ground,
-  // grey built-up ground, pale roads, khaki-yellow interstates with faint lane lines, plain slate
-  // blocks (no windows), teal water, khaki sand, no names, one pink route (#FB74A5). The earlier
-  // palette came from the pre-launch "Extended Look" trailer (pale warm grey, no green): wrong.
-  // GTA VI's radar, the look on a phone trip; the pause map is the theme's own palette.
-  // The minimap's layer colours (fitted from the captures) as they read over a sunlit world: most
-  // captures had shade or foliage behind the minimap, and composited over that the day map looked
-  // like dusk (Gaurav, 23 Nov). Over mid-grey sunlit ground (#6A6A6A) instead: sage-green open land,
-  // silver-grey built-up ground, roads a step lighter, light slate blocks, teal water.
-  // 23 Nov night, from his two in-game daylight shots: by day the minimap is near-white (pale grey
-  // ground with only a hint of green, whitish roads, light cyan water). Composited over mid-grey it
-  // read as dusk ("much darker, feels like dusk"). Blocks without the dark roof rim and only a
-  // shade off the ground ("tearing my eyes how sharp"): no MSAA here, so contrast is what shows the
-  // jagged edge.
-  const VI_MINIMAP = {
-    land: "#b6c2ba", residential: "#c3c7c9", industrial: "#c3c7c9",
-    park: "#adc0b3", wood: "#a6b9ac", grass: "#afc1b5", sand: "#d8d4c2",
-    water: "#97c6d0", waterway: "#97c6d0",
-    building: "#b9bfc6", buildingLine: null,
-    // Raised blocks: real heights where OpenStreetMap has them, a low default where it doesn't.
-    // Plain slate, soft and see-through like the game's frosted blocks: the ground shows through,
-    // the roof only a little lighter than the walls and no darkening down them. Solid with full
-    // light and a gradient, their top edges cut hard against the walls (Gaurav, 23 Nov: "so sharp").
-    // The rim: capture 34's roof #43505C inside a #4C5458 to #555A5D edge, darker and greyer than
-    // the roof, scaled to our block colour.
-    buildingShadow: { color: "#8b9196", opacity: 0.32, offset: [2, 3], blur: 5 },
-    buildings3d: { color: "#b9bfc6", opacity: 0.7, heightScale: 1, minHeight: 4, gradient: false, rim: null },
-    // Flyovers seen from the minimap's 60 degree tilt: a concrete side under the deck and its
-    // shadow on the ground (see bridgeLayers).
-    bridge: { lift: 5.0, face: 1.7, faceColor: "#9ea3a1", edge: "#c5cac8", shadow: { color: "#2c302d", opacity: 0.5 } },
-    light: { color: "#ffffff", intensity: 0.22 },
-    // Railways: two light blue-grey rails (#546368 over #415C4B ground in capture 24, scaled to here).
-    rail: "#a9b4bb", railDouble: true,
-    // A soft shore: the water's own colour blurred a little out over the land (captures 32, 46 have
-    // no hard edge), and pale solid footpaths between the blocks (34).
-    waterLine: "#97c6d0", waterLineBlur: 3, waterLineOpacity: 1,
-    trails: { color: "#d4d8d7", solid: true },
-    // Roads are broad pale bands with no outlines (the junction in capture 27), the palest thing on
-    // the map: the same contrast to the ground as the game (#787D77 on #4A6C53 there), and wide, since
-    // the game's bands are several times wider for the screen than a lane drawn to scale.
-    // Interstates are a warm khaki-grey (captures 24, 25, 26, 29: "I-97").
-    roadScale: 2.4,
-    roads: {
-      // Interstates as in capture 24, across: green, a grey shoulder, yellow lanes, a thin dark
-      // median, yellow lanes, a grey shoulder. The dark edge (casing) makes the median where the two
-      // carriageways meet; the shoulders are stripes along each carriageway's edges.
-      motorway: { fill: "#dddbd0", casing: "#b9bcbc" },
-      major: { fill: "#e3e6e5", casing: null },
-      mid: { fill: "#e1e4e3", casing: null },
-      minor: { fill: "#dfe2e1", casing: null },
-      service: { fill: "#d9dcdb", casing: null },
-    },
-    laneDashes: null,
-    laneStripes: { color: "#e6e8e8", groups: ["motorway"], share: 0.13, middle: false, minzoom: 13 },
-    glow: null,
-    labels: false,
-    label: {
-      road: "#3a3640", roadHalo: "#d2c9c4", roadFont: "Noto Sans Regular",
-      place: "#2e2a33", placeHalo: "#beb6b1", placeFont: "Noto Sans Bold", placeSpacing: 0.08, upper: true,
-      water: "#2f5560", waterHalo: "#739ba2",
-    },
-    // A flat pink ribbon (#FB74A5) with a thin brighter pink edge each side (#FFA5D4, about a
-    // tenth of its width), the same by day, at golden hour and at night; it fades in just
-    // ahead of the arrow.
-    route: { line: "#fb74a5", casing: "#ffa5d4", edge: 0.1, glow: null, fade: 130 },
-    // Shops and services as GTA VI's blips: pale rounded squares with a slate rim (red for
-    // medical), Gaurav's generated set (tools/make_icons.py), or the sheet he saved
-    // (tools/cut_vi_blips.py) where a build has only that; personal builds only. Every kind the
-    // set has an icon for, except bus stops and shops OpenStreetMap doesn't classify.
-    pois: { prefix: "vi-", minzoom: 15.2, size: 0.85,
-      only: ["cafe", "fastfood", "food", "bar", "hospital", "doctor", "pharmacy", "bank", "post", "hotel", "train", "barber",
-        "clothes", "repair", "store", "market", "fuel", "charging", "police", "theatre", "landmark", "worship", "parking",
-        "airport", "school", "gym", "toilet", "mall", "tyre"] },
-    // The pause map's sea depth and shore rim belong to the pause map, not the minimap.
-    depth: null,
+  // GTA VI has two map palettes, day and night, and the minimap is the pause map's own palette with
+  // no region names (Gaurav, 3 Dec 2026, with the 4K clips; the 23 Nov minimap palettes fitted
+  // through its frosted glass are gone). These are the parts the two share.
+  // One flat pink route (#FB74A5) with a thin brighter pink edge each side (#FFA5D4, about a tenth
+  // of its width), the same by day and night; it fades in just ahead of the arrow.
+  const VI_ROUTE = { line: "#fb74a5", casing: "#ffa5d4", edge: 0.1, glow: null, fade: 130 };
+  // Shops and services as GTA VI's blips: pale rounded squares with a slate rim (red for medical),
+  // Gaurav's generated set (tools/make_icons.py), or the sheet he saved (tools/cut_vi_blips.py)
+  // where a build has only that; personal builds only. Plain tiles, no point under them (23 Nov).
+  const VI_POIS = { prefix: "vi-", minzoom: 15.2, size: 0.85,
+    only: ["cafe", "fastfood", "food", "bar", "hospital", "doctor", "pharmacy", "bank", "post", "hotel", "train", "barber",
+      "clothes", "repair", "store", "market", "fuel", "charging", "police", "theatre", "landmark", "worship", "parking",
+      "airport", "school", "gym", "toilet", "mall", "tyre"] };
+  // Night, from the 20:09, 00:57, 03:13, 04:36 and 04:42 clips (08, 10, 11, 17, 12): navy town
+  // ground, grey-lavender streets, light grey interstates, two teal greens, a periwinkle sea, and
+  // the same two building shades in navy.
+  const VI_NIGHT = {
+    land: "#101433", residential: "#101433", industrial: "#111534",
+    park: "#145458", wood: "#00403c", grass: "#145458", sand: "#302c24",
+    water: "#484c90", waterway: "#4a4f98", pool: "#5a60b0",
     waterLine: null,
-    hillshade: null,
-    viNames: null,
-    fonts: null,
-  };
-  // Golden hour: the launch captures at dusk (05, 12, 14) read almost as by day, so it is the day's
-  // palette 12% dimmer with a touch of sunset warmth (#FFAA78 at 4%), not the much darker map the
-  // trailer suggested.
-  const VI_MINIMAP_DUSK = {
-    land: "#687e6f", residential: "#7f7f80", industrial: "#7f7f80",
-    park: "#6a8071", wood: "#627766", grass: "#6b8172", sand: "#9f9881",
-    water: "#597f87", waterway: "#597f87",
-    building: "#5e646c",
-    buildingShadow: { color: "#3f423f", opacity: 0.32, offset: [2, 3], blur: 5 },
-    buildings3d: { color: "#767a81", opacity: 0.8, heightScale: 1, minHeight: 4, gradient: false, rim: null },
-    bridge: { lift: 5.0, face: 1.7, faceColor: "#6b6e6a", edge: "#9ea29d", shadow: { color: "#1e1c1a", opacity: 0.55 } },
-    light: { color: "#fff0e2", intensity: 0.22 },
-    rail: "#858d92",
-    waterLine: "#597f87",
-    trails: { color: "#888c88", solid: true },
+    shallows: null,
+    depth: { bands: [[10, "#44478a"], [20, "#404282"], [50, "#3c3d78"], [200, "#38396f"]], close: true },
+    bankShade: "#3f437e",
+    hillshade: { strength: 0.2, shadow: "rgba(0, 18, 24, 0.5)", highlight: "rgba(40, 110, 110, 0.12)", accent: "rgba(0, 18, 24, 0.3)" },
+    building: "#445886",
+    buildingShadow: { color: "#05071a", opacity: 0.3, offset: [2, 3], blur: 5 },
+    buildings3d: { colors: { light: "#3c507f", dark: "#22345f", darkShare: 0.4 }, opacity: 1, heightScale: 1, minHeight: 4, gradient: false },
+    buildingEdge: "#25365c",
+    bridge: { lift: 5.0, face: 1.7, faceColor: "#445886", edge: "#a9a9b5", shadow: { color: "#05061a", opacity: 0.5 } },
+    light: { color: "#ffffff", intensity: 0.08 },
+    rail: "#5d6080",
     roads: {
-      motorway: { fill: "#959081", casing: "#7a7976" },
-      major: { fill: "#8e928e", casing: null },
-      mid: { fill: "#8c8f8b", casing: null },
-      minor: { fill: "#898d89", casing: null },
-      service: { fill: "#828582", casing: null },
+      motorway: { fill: "#9494a0", casing: null },
+      ramp: { fill: "#686c83", casing: null },
+      major: { fill: "#686c83", casing: null },
+      mid: { fill: "#686c83", casing: null },
+      minor: { fill: "#686c83", casing: null },
+      service: { fill: "#545766", casing: null },
     },
-    laneDashes: null,
-    laneStripes: { color: "#939595", groups: ["motorway"], share: 0.13, middle: false, minzoom: 13 },
-  };
-  // Night: navy-violet ground, grey-violet roads, slate-blue buildings, teal grass and open land,
-  // near-black navy water. Ground, buildings and greens corrected 23 Nov from a 4K night drive at
-  // launch (ground #28253D, buildings #354256 to #484D66, open land #244B4B to #295055). Roads a little
-  // lighter and greyer since the launch footage (22 Nov: #53545e to #605961 at night, in Gaurav's
-  // research folder), so they read against the ground on a dark car screen.
-  const VI_MINIMAP_NIGHT = {
-    // Measured 23 Nov from a 4K night drive through Vice City (Gaurav's GTA6_ViceCity_Night_Screenshots,
-    // 18 minimap crops), the frost taken out and put back over dark asphalt (#26262C): navy built-up
-    // ground, pale lavender-grey roads, dark teal open land, periwinkle water inside a dark plum shore,
-    // slate-blue blocks with a lighter roof and a thin edge between roof and walls.
-    land: "#2b2e47", residential: "#2b2e47", industrial: "#2a2d45",
-    park: "#26504f", wood: "#22474a", grass: "#264e51", sand: "#3a3540",
-    water: "#55557c", waterway: "#55557c",
-    building: "#3a425c",
-    // Plain blocks, no windows, soft and see-through as by day. The roof is lighter than the walls
-    // (#505A74 against #3F4761) with a thin edge between them (#49516B), frames 10 and 14.
-    buildingShadow: { color: "#0b0d1a", opacity: 0.32, offset: [2, 3], blur: 5 },
-    buildings3d: { color: "#404a63", opacity: 0.82, heightScale: 1, minHeight: 4, gradient: false, rim: null },
-    // Stacked ramps at night stand apart on near-black gaps (Extended Look 20:22, #160f1f
-    // between the decks): dark, wider kerbs and a deeper shadow, where the day has pale kerbs.
-    bridge: {
-      lift: 5.0, face: 1.7, faceColor: "#1a1421", edge: "#17101f", edgeWidth: [1.1, 2.8, 4.8],
-      shadow: { color: "#120c18", opacity: 0.75 },
-    },
-    light: { color: "#ddd4ee", intensity: 0.2 },
-    rail: "#5a5868",
-    // The pond in frame 16 sits in a dark plum rim (#3C3B44 seen).
-    waterLine: "#3b3a48",
-    trails: { color: "#55545f", solid: true },
-    roads: {
-      motorway: { fill: "#605f6b", casing: "#3c3a45" },
-      major: { fill: "#605f6d", casing: null },
-      mid: { fill: "#5e5d6b", casing: null },
-      minor: { fill: "#5a5967", casing: null },
-      service: { fill: "#52515e", casing: null },
-    },
-    // No lane dashes at night (none in the 18 frames); grey shoulders on the interstates as by day.
-    laneDashes: null,
-    laneStripes: { color: "#6a6976", groups: ["motorway"], share: 0.13, middle: false, minzoom: 13 },
+    laneStripes: { color: "#a9a9b5", groups: ["motorway"], share: 0.07, middle: true, minzoom: 13.5 },
+    label: { road: "#e4e5ee", roadHalo: "#101433", place: "#e4e5ee", placeHalo: "#101433", water: "#c9cbf0", waterHalo: "#484c90" },
+    viNames: { region: "#ffffff", halo: "rgba(0, 0, 10, 0.5)" },
   };
 
   const THEMES = {
@@ -359,133 +254,102 @@
       overlay: "paper",
     },
 
-    // GTA VI, since the launch on 19 Nov 2026: the pause map, measured 22 Nov from real PS5
-    // captures (Gaurav's research folder: the map at 2:45 pm and at 6:35 am). By day, mint-green
-    // land, soft lavender-white blocks, wide pure-white streets, pale blue raised buildings and a
-    // bright cyan sea over paler shallow shelves; before sunrise, navy blocks, lavender-grey
-    // streets, slate buildings, teal-green land and an indigo sea. On a phone trip it turns into the
-    // minimap ("radar", by time of day), the way GTA V and Red Dead do; the car keeps the pause map.
+    // GTA VI, since the launch on 19 Nov 2026: the pause map, measured 3 Dec 2026 pixel by pixel from
+    // Gaurav's 19 4K clips of the map zooming in and out ("Desktop\GTA 6 both themes final", 14 by
+    // day, 5 by night; method and numbers in "Reference - GTA VI\pause map 4K measurements.md").
+    // The game paints in a handful of flat colours that repeat exactly from frame to frame: blue-grey
+    // town ground, lavender-white streets, cream interstates with white lane lines, green open land,
+    // a turquoise sea that deepens away from the shore, and plain periwinkle buildings in two shades
+    // (dark ones you can go into, light ones you can't). There is no dusk map: at 17:57 the map is the
+    // same as at 15:56, and by 20:09 it is the night map. The minimap ("radar") is the same two
+    // palettes without the region names; the phone shows it on a trip, the car at all times.
     gta6: {
       id: "gta6",
       skin: "gta6",
       name: "GTA VI",
-      // The car shows the minimap at all times: it is what the game shows while you drive, and it is
-      // the softer of the two (Gaurav, 23 Nov). The phone keeps the pause map for looking around and
-      // turns into the minimap on a trip.
+      // The car shows the minimap at all times: it is what the game shows while you drive (Gaurav,
+      // 23 Nov). The phone keeps the pause map for looking around and turns into the minimap on a
+      // trip. Both draw the same colours; only the pause map names the regions.
       carRadar: true,
-      blurb: "Mint land, white streets, a cyan sea and one pink route. The Leonida map, indigo at night.",
-      page: "#9ea5ad",
+      blurb: "Blue-grey towns, white streets, a turquoise sea and one pink route. The Leonida map, navy at night.",
+      page: "#aab4bc",
       dark: false,
       map: {
-        // 23 Nov night, from gtabase.com/gta-6/map (his pick, sampled from his screenshot): muted, not
-        // the mint-and-lavender of before. Town blocks mid grey #9EA5AD under pale lilac-grey roads
-        // #D4D4DC, steel-blue buildings (#B4BFD1 enterable, #97A7BE not; one shade between here, see
-        // the minimap note), soft cyan water #6FB2C5, deep green parks #4F876E, sage grass #6E9986. The plain ground is grey too (#A3A9AF): unmarked town
-        // land in OpenStreetMap (most of Delhi) came out green, where gtabase's towns are grey.
-        land: "#a3a9af", residential: "#9ea5ad", industrial: "#9ba2ab",
-        park: "#4f876e", wood: "#4a7f66", grass: "#6e9986", sand: "#d9d3bb",
-        // The sea: a pale cyan shelf along every shore (also lakes and rivers), a mint fringe at the
-        // sand, deep cyan further out (#8ff3ff to #97fefe, #c0fbe8 to #dbfde2, #6feafc to #75ecfc).
-        water: "#6fb2c5", waterway: "#6fb2c5",
-        waterLine: "#8cc3cf",
-        depth: { bands: [[10, "#69adc1"], [20, "#63a8bd"], [50, "#5da3b9"], [200, "#579eb5"]] },
-        // Hills lit from the north-west: deeper green in the shade, warm cream on the lit side.
-        hillshade: { strength: 0.25, shadow: "rgba(38, 104, 78, 0.55)", highlight: "rgba(255, 255, 238, 0.5)", accent: "rgba(38, 104, 78, 0.3)" },
-        building: "#a8b5ca", buildingLine: null,
-        // Raised buildings in periwinkle, clearly darker than the blocks they stand on (23 Nov, the
-        // Ocean Beach map frame: buildings about a quarter darker than the ground, #8197B5 against
-        // #CDCDD6 in that darker video grade); the light shades their walls deeper still.
-        buildingShadow: { color: "#5f6670", opacity: 0.32, offset: [2, 3], blur: 5 },
-        buildings3d: { color: "#a8b5ca", opacity: 0.96, heightScale: 1, minHeight: 4, facades: "-map" },
-        bridge: { lift: 5.0, face: 1.7, faceColor: "#b4b8c3", edge: "#dcdce3", shadow: { color: "#6f7784", opacity: 0.35 } },
-        light: { color: "#ffffff", intensity: 0.5 },
+        // Town ground #AAB4BC between the streets; open land green. OpenStreetMap leaves most town land
+        // unmarked, so the plain ground is the town colour and only parks, grass and woods go green.
+        land: "#aab4bc", residential: "#aab4bc", industrial: "#a8b2ba",
+        // Open land and parks #6CA48C; woods and marsh a deeper #58906C (the game's wetland scrub).
+        park: "#6ca48c", wood: "#58906c", grass: "#6ca48c", sand: "#cfc496", grassOpacity: 1,
+        // The sea, lakes and rivers: turquoise #2EA6C6 with a paler shallow band along every shore
+        // (#55B8D4 at the sand, clips 09 and 18) and deep teal far out (#0088A8, clip 19).
+        water: "#2ea6c6", waterway: "#3fb0cf", pool: "#61bedb",
+        // No shore line either: the game's edge pixel is only land and water blending (#5F99AA).
+        waterLine: null,
+        // No pale band along the shore: measured inward from every shore in clips 01 to 09, the
+        // game's water is never paler at the edge (only a pixel of blending), so the 3 Dec halo
+        // was wrong (Gaurav: "hallow effect on water isnt ingame").
+        shallows: null,
+        // Close up the game keeps its sea shading (clip 05), so the bands stay on.
+        depth: { bands: [[10, "#1f9cbd"], [20, "#1594b5"], [50, "#0b8daf"], [200, "#0088a8"]], close: true },
+        // Close up, a darker strip in the water along each bank where the land stands over it
+        // (clip 05: #3291AA beside #2DA4C4, about 18 px at 4K), and no pale shore line.
+        bankShade: "#2e92ac",
+        // Hills: a soft lighter green on the lit side, deeper green in the shade (clip 18).
+        hillshade: { strength: 0.2, shadow: "rgba(46, 110, 78, 0.45)", highlight: "rgba(236, 255, 240, 0.2)", accent: "rgba(46, 110, 78, 0.25)" },
+        building: "#96aac4", buildingLine: null,
+        // Plain periwinkle blocks, no windows, solid: roof #7A94BA and walls #7890B0 on the dark
+        // ones, #96AAC4 and #94A8C2 on the light ones (clips 06, 16), so only a faint light on the
+        // walls. About two in five are dark; which ones is fixed per building (its OpenStreetMap id).
+        buildingShadow: { color: "#7e8a94", opacity: 0.28, offset: [2, 3], blur: 5 },
+        buildings3d: { colors: { light: "#8fa3bd", dark: "#738db3", darkShare: 0.4 }, opacity: 1, heightScale: 1, minHeight: 4, gradient: false },
+        // A hairline round every building, #6C84A5 to #6E83A5 at 4K (clip 06). MapLibre can't line a
+        // raised roof or corner, so it runs round the foot of each building.
+        buildingEdge: "#6d85a6",
+        // Flyovers: blue-grey sides like the buildings, white kerbs like the lane lines (clip 06).
+        bridge: { lift: 5.0, face: 1.7, faceColor: "#93a7c4", edge: "#e9ebe3", shadow: { color: "#6f7784", opacity: 0.3 } },
+        light: { color: "#ffffff", intensity: 0.08 },
         rail: "#b8bcc6",
-        roadScale: 1.6,
+        roadScale: 1.8,
+        ramps: true,
         roads: {
-          motorway: { fill: "#dcdce3", casing: null },
-          major: { fill: "#d6d6de", casing: null },
-          mid: { fill: "#d4d4dc", casing: null },
-          minor: { fill: "#d1d1d9", casing: null },
-          service: { fill: "#c9c9d2", casing: null },
+          // Interstates cream #D0C8AA, each lane parted by a white line; every other road #CECFD8;
+          // car parks and service lanes a step darker, #BBBBC7.
+          motorway: { fill: "#d0c8aa", casing: null },
+          // Slip roads in the street colour, peeling off the cream lanes, the way the game draws
+          // them (clip 06), so a ramp and the street it runs into read as one road (Gaurav, 3 Dec,
+          // Overtown: the cream ramp ended on the grey street with a sudden change).
+          ramp: { fill: "#cecfd8", casing: null },
+          major: { fill: "#cecfd8", casing: null },
+          mid: { fill: "#cecfd8", casing: null },
+          minor: { fill: "#cecfd8", casing: null },
+          service: { fill: "#bbbbc7", casing: null },
         },
         laneDashes: null,
+        laneStripes: { color: "#e9ebe3", groups: ["motorway"], share: 0.07, middle: true, minzoom: 13.5 },
         glow: null,
         labels: false,
         label: {
-          road: "#4a4f62", roadHalo: "#d4d4dc", roadFont: "Noto Sans Regular",
+          road: "#4a4f62", roadHalo: "#cecfd8", roadFont: "Noto Sans Regular",
           place: "#2c3040", placeHalo: "#b9bec6", placeFont: "Noto Sans Bold", placeSpacing: 0.08, upper: true,
-          water: "#1f5866", waterHalo: "#8cc3cf",
+          water: "#0e4f62", waterHalo: "#5cbcd7",
         },
-        route: VI_MINIMAP.route,
+        route: VI_ROUTE,
         // Bundled glyphs on Android for the place names (tools/make_glyphs.py).
         fonts: { place: "InterMedium", city: "BarlowCondensedBold", water: "InterMedium" },
         // Places are plain rounded tiles, the same as on the minimap: the game's have no point under
         // them (Gaurav, 23 Nov, from the launch captures; the pins with a point were dropped).
-        pois: VI_MINIMAP.pois,
-        viNames: { region: "#8d92a3" },
+        pois: VI_POIS,
+        // Region names white with a soft dark shadow, by day and by night (clips 03, 08, 10).
+        viNames: { region: "#ffffff", halo: "rgba(20, 24, 40, 0.45)" },
       },
       variants: {
-        // Golden hour, DERIVED (no launch capture shows the pause map at dusk): each colour 42% of
-        // the way from the day map to the night one, then 16% toward a sunset orange (#FF9E64).
-        // Names stay darker than the ground, as by day. From 6 degrees of sun to 4 below.
-        dusk: {
-          page: "#9f9297",
-          dark: false,
-          map: {
-            land: "#759477", residential: "#a09399", industrial: "#9e9198",
-            park: "#6d9676", wood: "#6a9171", grass: "#759477", sand: "#b7a688",
-            water: "#7fa1b1", waterway: "#7fa1b1",
-            waterLine: "#9da9ae",
-            depth: { bands: [[10, "#779eae"], [20, "#719bac"], [50, "#6d98aa"], [200, "#6995a7"]] },
-            hillshade: { strength: 0.35, shadow: "rgba(48, 40, 64, 0.5)", highlight: "rgba(255, 196, 140, 0.35)", accent: "rgba(48, 40, 64, 0.3)" },
-            building: "#9a92a5",
-            buildingShadow: { color: "#4c4450", opacity: 0.32, offset: [2, 3], blur: 5 },
-            buildings3d: { color: "#918ea8", opacity: 0.96, heightScale: 1, minHeight: 4, facades: "-map-dusk" },
-            bridge: { lift: 5.0, face: 1.7, faceColor: "#a298a5", edge: "#cdc0c4", shadow: { color: "#6f6571", opacity: 0.45 } },
-            light: { color: "#fff0e6", intensity: 0.4 },
-            rail: "#aca0a9",
-            roads: {
-              motorway: { fill: "#d7c8c5", casing: null },
-              major: { fill: "#d5c7c3", casing: null },
-              mid: { fill: "#d3c5c0", casing: null },
-              minor: { fill: "#d1c3bd", casing: null },
-              service: { fill: "#c9bbba", casing: null },
-            },
-            label: { road: "#3a3440", roadHalo: "#d5c7c3", place: "#3a3440", placeHalo: "#a09399", water: "#2f4f5f", waterHalo: "#7fa1b1" },
-            viNames: { region: "#5f5862" },
-          },
-        },
-        // Before sunrise (the 6:35 am capture), from 4 degrees of sun below the horizon.
-        night: {
-          page: "#10132e",
-          dark: true,
-          map: {
-            land: "#0b3b3d", residential: "#131632", industrial: "#121633",
-            park: "#004542", wood: "#003d3b", grass: "#0b3b3d", sand: "#332f2a",
-            water: "#2e3069", waterway: "#2e3069",
-            waterLine: "#353c7f",
-            depth: { bands: [[10, "#2a2d63"], [20, "#282b5e"], [50, "#26265a"], [200, "#232455"]] },
-            hillshade: { strength: 0.35, shadow: "rgba(0, 12, 20, 0.6)", highlight: "rgba(70, 150, 150, 0.22)", accent: "rgba(0, 12, 20, 0.35)" },
-            building: "#343764",
-            buildingShadow: { color: "#141634", opacity: 0.32, offset: [2, 3], blur: 5 },
-            buildings3d: { color: "#414a7a", opacity: 0.96, heightScale: 1, minHeight: 4, facades: "-map-night" },
-            bridge: { lift: 5.0, face: 1.7, faceColor: "#4a4d70", edge: "#9a9cb0", shadow: { color: "#05061a", opacity: 0.6 } },
-            light: { color: "#c9cdf0", intensity: 0.3 },
-            rail: "#5d6080",
-            roads: {
-              motorway: { fill: "#8d8fa2", casing: null },
-              major: { fill: "#8a8ca0", casing: null },
-              mid: { fill: "#87899c", casing: null },
-              minor: { fill: "#838598", casing: null },
-              service: { fill: "#76788c", casing: null },
-            },
-            label: { road: "#e4e5ee", roadHalo: "#131632", place: "#e4e5ee", placeHalo: "#131632", water: "#b9bbe6", waterHalo: "#2e3069" },
-            viNames: { region: "#6a6b7f" },
-          },
-        },
-        radar: { page: "#c3c7c9", dark: false, map: VI_MINIMAP },
-        "radar-dusk": { page: "#6e6c68", dark: true, map: { ...VI_MINIMAP, ...VI_MINIMAP_DUSK } },
-        "radar-night": { page: "#1f1e2a", dark: true, map: { ...VI_MINIMAP, ...VI_MINIMAP_NIGHT } },
+        // Sun 4 degrees below the horizon and lower (see VI_NIGHT).
+        night: { page: "#101433", dark: true, map: VI_NIGHT },
+        // The minimap: the same two palettes without the region names, which only the pause map
+        // shows. The hills, sea depth, shallows, two building shades and interstate lane lines all
+        // carry over, as in the game.
+        radar: { page: "#aab4bc", dark: false, map: { viNames: null } },
+        "radar-night": { page: "#101433", dark: true, map: { ...VI_NIGHT, viNames: null } },
       },
       // The official minimap's player: a white arrow on a dark disc with a black rim, flat on the
       // screen (the app draws Gaurav's drawing of it, tools/blips/). Waypoint: a pink dot.
@@ -600,10 +464,26 @@
       10, w[0] * scale + a[0], 13, w[1] * scale + a[1], 16, w[2] * scale + a[2], 18, w[3] * scale + a[3]];
   }
 
-  function classFilter(classes, brunnel) {
+  // m.ramps (GTA VI): slip roads onto and off the interstate drawn as their own group, first, so
+  // the street a ramp ends on and the interstate it joins both draw over its end, one road
+  // running into the other. As part of the interstate they were full interstate width with lane
+  // lines and a round cap laid over the street (Gaurav, 3 Dec: "should be smooth so it feels one
+  // part not sudden change in lanes").
+  const RAMP_GROUP = { key: "ramp", classes: ["motorway"], ramp: true, minzoom: 12, w: [1, 2.6, 8.5, 19] };
+  function groupsFor(m) {
+    if (!m.ramps) return GROUPS;
+    return [RAMP_GROUP, ...GROUPS.map((g) => (g.key === "motorway" ? { ...g, ramp: false } : g))];
+  }
+  function roadSpec(m, g) {
+    return m.roads[g.key] || m.roads.motorway;
+  }
+
+  function classFilter(classes, brunnel, ramp) {
     const f = ["all",
       ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false],
       ["match", ["get", "class"], classes, true, false]];
+    if (ramp === true) f.push(["==", ["coalesce", ["get", "ramp"], 0], 1]);
+    else if (ramp === false) f.push(["!=", ["coalesce", ["get", "ramp"], 0], 1]);
     if (brunnel === "bridge") f.push(["==", ["get", "brunnel"], "bridge"]);
     else if (brunnel === "tunnel") f.push(["==", ["get", "brunnel"], "tunnel"]);
     else f.push(["match", ["get", "brunnel"], ["bridge", "tunnel"], false, true]);
@@ -639,8 +519,8 @@
     // road widths into each bridge (a dash pattern opening with a gap), so the short ones the road
     // just runs across get no edge, only a faint soft shadow.
     const rise = { "line-dasharray": ["literal", [0, 2, 200, 0]] };
-    for (const g of GROUPS) {
-      const filter = classFilter(g.classes, "bridge");
+    for (const g of groupsFor(m)) {
+      const filter = classFilter(g.classes, "bridge", g.ramp);
       const minzoom = Math.max(g.minzoom, 13);
       // Round, blurred ends for the shadow; square ones for the side (round would turn the pattern's
       // empty first dash into a dot).
@@ -685,9 +565,9 @@
   function parapetLayers(m, scale, sortKey) {
     const b = m.bridge || {};
     if (!b.edge) return [];
-    return GROUPS.map((g) => ({
+    return groupsFor(m).map((g) => ({
       id: `bridge-${g.key}-parapet`, type: "line", source: "omt", "source-layer": "transportation",
-      minzoom: Math.max(g.minzoom, 13), filter: classFilter(g.classes, "bridge"),
+      minzoom: Math.max(g.minzoom, 13), filter: classFilter(g.classes, "bridge", g.ramp),
       layout: { "line-cap": "butt", "line-join": "round", ...sortKey },
       paint: {
         "line-color": b.edge,
@@ -718,10 +598,10 @@
       });
       if (m.bridge && m.bridge.gap) {
         // Bare paper either side of the deck, so the roads beneath stop short of it.
-        for (const g of GROUPS) {
+        for (const g of groupsFor(m)) {
           out.push({
             id: `bridge-${g.key}-gap`, type: "line", source: "omt", "source-layer": "transportation",
-            minzoom: Math.max(g.minzoom, 13), filter: classFilter(g.classes, brunnel),
+            minzoom: Math.max(g.minzoom, 13), filter: classFilter(g.classes, brunnel, g.ramp),
             layout: { "line-cap": "butt", "line-join": "round", ...sortKey },
             paint: { "line-color": m.land, "line-width": widthExpr(g.w, scale, [1.6, 2, 3, 4]) },
           });
@@ -730,26 +610,26 @@
     }
     // Casings first, then fills, so crossings read cleanly. A deck has no outline of its own: an
     // edge darker than the road around every piece of bridge looked stamped onto the map.
-    for (const g of GROUPS) {
-      const spec = m.roads[g.key];
+    for (const g of groupsFor(m)) {
+      const spec = roadSpec(m, g);
       const casing = brunnel === "bridge" ? null : spec.casing;
       if (!casing) continue;
       out.push({
         id: `${tag}-${g.key}-casing`, type: "line", source: "omt", "source-layer": "transportation",
-        minzoom: Math.max(g.minzoom, 11), filter: classFilter(g.classes, brunnel),
+        minzoom: Math.max(g.minzoom, 11), filter: classFilter(g.classes, brunnel, g.ramp),
         layout: { "line-cap": brunnel ? "butt" : "round", "line-join": "round", ...sortKey },
         paint: { "line-color": casing, "line-width": widthExpr(g.w, scale, [1, 1.6, 2.6, 4.5]), "line-opacity": faded ? 0.35 : 1 },
       });
     }
-    for (const g of GROUPS) {
-      const spec = m.roads[g.key];
+    for (const g of groupsFor(m)) {
+      const spec = roadSpec(m, g);
       const paint = { "line-color": spec.fill, "line-width": widthExpr(g.w, scale), "line-opacity": faded ? 0.4 : 1 };
       // Soft-edged bands (Red Dead's radar) instead of crisp ink.
       if (m.roadBlur) paint["line-blur"] = m.roadBlur;
       if (spec.dash) paint["line-dasharray"] = spec.dash;
       out.push({
         id: `${tag}-${g.key}`, type: "line", source: "omt", "source-layer": "transportation",
-        minzoom: g.minzoom, filter: classFilter(g.classes, brunnel),
+        minzoom: g.minzoom, filter: classFilter(g.classes, brunnel, g.ramp),
         layout: { "line-cap": brunnel || spec.dash ? "butt" : "round", "line-join": "round", ...sortKey },
         paint,
       });
@@ -783,12 +663,16 @@
   function depthLayer(d) {
     const fill = ["step", ["get", "drval1"], d.bands[0][1]];
     for (const [m, c] of d.bands.slice(1)) fill.push(m, c);
+    const filter = ["all", ["==", ["get", "sys"], "m"], [">=", ["get", "drval1"], d.bands[0][0]]];
+    // d.close (GTA VI): kept on close up, as the game shades its sea at every zoom (clip 05).
+    if (d.close) return { id: "water-depth", type: "fill", source: "seabed", "source-layer": "depare", filter, paint: { "fill-color": fill } };
     return {
       id: "water-depth", type: "fill", source: "seabed", "source-layer": "depare", maxzoom: DEPTH_FADE[1],
-      filter: ["all", ["==", ["get", "sys"], "m"], [">=", ["get", "drval1"], d.bands[0][0]]],
+      filter,
       paint: { "fill-color": fill, "fill-opacity": ["interpolate", ["linear"], ["zoom"], DEPTH_FADE[0], 1, DEPTH_FADE[1], 0] },
     };
   }
+
 
   /**
    * Only the big names (Gaurav, 23 Nov): countries far out, states as you come in, cities until the
@@ -803,13 +687,25 @@
       id: `label-${tag}-${id}`, type: "symbol", source: "omt", "source-layer": "place", minzoom, maxzoom,
       filter: ["==", ["get", "class"], cls],
       layout: { "text-field": up, "text-font": [font], "text-max-width": 14, "text-size": size, "text-letter-spacing": spacing },
-      paint: { "text-color": color },
+      paint: N.halo ? { "text-color": color, "text-halo-color": N.halo, "text-halo-width": 1.2, "text-halo-blur": 1.5 } : { "text-color": color },
     });
     return [
       place("country", "country", 0, 6, ["interpolate", ["linear"], ["zoom"], 2, 12, 5, 20], N.minor, N.minorSpacing),
       place("state", "state", 4, 8.5, ["interpolate", ["linear"], ["zoom"], 4, 11, 8, 18], N.minor, N.minorSpacing),
       place("city", "city", 5, 13, ["interpolate", ["linear"], ["zoom"], 5, s[0], 9, s[1], 12, s[2]], N.city, N.citySpacing),
     ];
+  }
+
+  /**
+   * GTA VI's two building shades (B.colors): dark blocks you can go into, light ones you can't. Which
+   * is which is fixed per building, from its OpenStreetMap id (the last digit is the element type, so
+   * it is dropped), about darkShare of them dark.
+   */
+  function buildingColor(B) {
+    if (!B.colors) return B.color;
+    const C = B.colors;
+    const pick = ["%", ["floor", ["/", ["to-number", ["id"], 0], 10]], 10];
+    return ["case", ["<", pick, Math.round(C.darkShare * 10)], C.dark, C.light];
   }
 
   function buildStyle(theme, opts) {
@@ -844,7 +740,7 @@
     layers.push({
       id: "landcover-grass", type: "fill", source: "omt", "source-layer": "landcover",
       filter: ["match", ["get", "class"], ["grass", "farmland", "scrub"], true, false],
-      paint: { "fill-color": m.grass, "fill-opacity": 0.8 },
+      paint: { "fill-color": m.grass, "fill-opacity": m.grassOpacity || 0.8 },
     });
     layers.push({
       id: "landcover-sand", type: "fill", source: "omt", "source-layer": "landcover",
@@ -895,20 +791,72 @@
         filter: ["!=", ["get", "brunnel"], "tunnel"],
         paint: {
           "line-color": m.waterLine, "line-width": m.waterLineBlur ? 5 : 2.4,
-          "line-blur": m.waterLineBlur || 0, "line-opacity": m.waterLineOpacity || 1,
+          "line-blur": m.waterLineBlur || 0,
+          // m.bankShade: the game has no pale shore line close up, only the bank's dark strip.
+          "line-opacity": m.bankShade ? ["interpolate", ["linear"], ["zoom"], 14.5, m.waterLineOpacity || 1, 16, 0] : m.waterLineOpacity || 1,
         },
       });
     }
     layers.push({
       id: "water", type: "fill", source: "omt", "source-layer": "water",
       filter: ["!=", ["get", "brunnel"], "tunnel"],
-      paint: { "fill-color": m.water },
+      // m.pool: swimming pools in their own brighter colour (GTA VI, clip 16).
+      paint: { "fill-color": m.pool ? ["match", ["get", "class"], "swimming_pool", m.pool, m.water] : m.water },
     });
     // Sea depth, the way the games shade their seas: light over shallow shelves, dark over deep
     // water (GTA V's hard terraces). Seascape's depth areas start at the coast it was built from,
     // which can differ from OpenStreetMap's (land reclaimed since the survey), so the first band
     // starts 10 m down and the shallows keep the flat water colour.
     if (m.depth) layers.push(depthLayer(m.depth));
+    // GTA VI's shallows: a paler band inside every shore, sea, lake and river alike, fading into the
+    // water. A blurred line along the water's edge, pushed its own half-width inward (rings run with
+    // the water on their right, islands' too), so none of it spills onto the land. The car too: the
+    // minimap shows the same shore.
+    if (m.shallows) {
+      const w = ["interpolate", ["exponential", 1.5], ["zoom"], ...m.shallows.width];
+      const half = ["interpolate", ["exponential", 1.5], ["zoom"], ...m.shallows.width.map((v, i) => (i % 2 ? v / 2 : v))];
+      layers.push({
+        id: "water-shallows", type: "line", source: "omt", "source-layer": "water", minzoom: 9,
+        // The open sea only: on ponds, lakes and rivers the band is as wide as they are, and at their
+        // sharp corners the pushed-in line overshot onto the land as blurred wings (Gaurav, 3 Dec,
+        // a pond in Delhi). The game draws them crisp.
+        filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], ["==", ["get", "class"], "ocean"]],
+        layout: { "line-join": "round" },
+        paint: { "line-color": m.shallows.color, "line-width": w, "line-offset": half, "line-blur": half },
+      });
+      // Lakes, ponds and rivers keep a band too (the game's rivers: #53B0CD at the banks, #30A4C4
+      // in the middle, clips 03 and 18), only narrow and nearly crisp, a fifth of the sea's, so a
+      // sharp corner's overshoot stays a pixel or two inside the shore. Pools stay plain.
+      const inland = [12, 1, 14, 3, 16, 8, 18, 24];
+      layers.push({
+        id: "water-shallows-inland", type: "line", source: "omt", "source-layer": "water", minzoom: 12,
+        filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], ["match", ["get", "class"], ["ocean", "swimming_pool"], false, true]],
+        layout: { "line-join": "round" },
+        paint: {
+          "line-color": m.shallows.color,
+          "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], ...inland],
+          "line-offset": ["interpolate", ["exponential", 1.5], ["zoom"], ...inland.map((v, i) => (i % 2 ? v / 2 : v))],
+          "line-blur": ["interpolate", ["exponential", 1.5], ["zoom"], ...inland.map((v, i) => (i % 2 ? v / 4 : v))],
+        },
+      });
+    }
+    if (m.bankShade) {
+      // A dark strip along each bank, inside the water: about 6 px at 4K at mid zoom (clips 01,
+      // 02, 04) and 18 px close up (clip 05). The game shows it where the land stands beyond the
+      // water; MapLibre can't tell the two sides apart, so the near banks get it too.
+      const bank = [12, 0.6, 14, 2, 16, 4, 18, 7];
+      layers.push({
+        id: "water-bank", type: "line", source: "omt", "source-layer": "water", minzoom: 12,
+        filter: ["all", ["!=", ["get", "brunnel"], "tunnel"], ["!=", ["get", "class"], "swimming_pool"]],
+        layout: { "line-join": "round" },
+        paint: {
+          "line-color": m.bankShade,
+          "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], ...bank],
+          "line-offset": ["interpolate", ["exponential", 1.5], ["zoom"], ...bank.map((v, i) => (i % 2 ? v / 2 : v))],
+          "line-blur": 0.6,
+        },
+      });
+    }
     layers.push(waterwayLayer);
 
     // A soft shadow down and right of every building (23 Nov, after Game Maps IRL's Leonyda: its
@@ -926,12 +874,19 @@
         paint: { "line-color": S.color, "line-opacity": fade(S.opacity), "line-width": S.blur, "line-blur": S.blur, "line-translate": S.offset },
       });
     }
+    // m.buildingEdge: a hairline round each building's foot, under the buildings, so only its outer
+    // half shows, along the ground (GTA VI).
+    if (m.buildingEdge) layers.push({
+      id: "building-edge", type: "line", source: "omt", "source-layer": "building", minzoom: 15,
+      filter: ["!=", ["coalesce", ["get", "hide_3d"], false], true],
+      paint: { "line-color": m.buildingEdge, "line-width": ["interpolate", ["linear"], ["zoom"], 15, 0.6, 18, 1.4] },
+    });
     layers.push({
       id: "building", type: "fill", source: "omt", "source-layer": "building", minzoom: 14,
       // Raised buildings take over from the flat footprints as they grow (see building-3d).
       ...(m.buildings3d ? { maxzoom: 16 } : {}),
       paint: Object.assign(
-        { "fill-color": m.building, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, car && !m.buildings3d ? 0.6 : 0.9] },
+        { "fill-color": m.buildings3d && m.buildings3d.colors ? buildingColor(m.buildings3d) : m.building, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, car && !m.buildings3d ? 0.6 : 0.9] },
         m.buildingLine ? { "fill-outline-color": m.buildingLine } : {}
       ),
     });
@@ -995,7 +950,7 @@
       for (const g of GROUPS.filter((x) => m.glow.groups.includes(x.key))) {
         layers.push({
           id: `glow-${g.key}`, type: "line", source: "omt", "source-layer": "transportation", minzoom: g.minzoom,
-          filter: classFilter(g.classes, null),
+          filter: classFilter(g.classes, null, g.ramp),
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
             "line-color": m.roads[g.key].fill, "line-opacity": m.glow.opacity, "line-blur": m.glow.blur,
@@ -1045,15 +1000,15 @@
       const scale = (car ? 1.25 : 1) * (m.roadScale || 1);
       const layout = { "line-join": "round", ...(brunnel === "bridge" ? { "line-sort-key": ["coalesce", ["get", "layer"], 1] } : {}) };
       const paint = { "line-color": S.color, "line-opacity": ["interpolate", ["linear"], ["zoom"], S.minzoom || 15, 0, (S.minzoom || 15) + 0.6, 1] };
-      return GROUPS.filter((g) => S.groups.includes(g.key)).flatMap((g) => [
+      return groupsFor(m).filter((g) => S.groups.includes(g.key)).flatMap((g) => [
         ...(S.middle === false ? [] : [{
           id: `${id}-${g.key}-middle`, type: "line", source: "omt", "source-layer": "transportation", minzoom: S.minzoom || 15,
-          filter: classFilter(g.classes, brunnel), layout,
+          filter: classFilter(g.classes, brunnel, g.ramp), layout,
           paint: { ...paint, "line-width": widthExpr(g.w, scale * S.share) },
         }]),
         {
           id: `${id}-${g.key}-edges`, type: "line", source: "omt", "source-layer": "transportation", minzoom: S.minzoom || 15,
-          filter: classFilter(g.classes, brunnel), layout,
+          filter: classFilter(g.classes, brunnel, g.ramp), layout,
           paint: { ...paint, "line-width": widthExpr(g.w, scale * S.share), "line-gap-width": widthExpr(g.w, scale * (1 - 2 * S.share)) },
         },
       ]);
@@ -1080,7 +1035,7 @@
           ...(B.facades !== undefined
             ? { "fill-extrusion-pattern": ["step", ["coalesce", ["get", "render_height"], 5],
                 `${set}-wall${B.facades}`, 12, `${set}-windows${B.facades}`, 60, `${set}-glass${B.facades}`] }
-            : { "fill-extrusion-color": B.color }),
+            : { "fill-extrusion-color": buildingColor(B) }),
           "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 16, height],
           "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 14.5, 0, 16, ["*", B.heightScale, ["coalesce", ["get", "render_min_height"], 0]]],
           // Solid in the car: under full opacity MapLibre draws every building twice a frame (a depth
@@ -1355,7 +1310,7 @@
     // or roads. Phone only: the car maps carry no names.
     if (m.viNames && !car) {
       layers.push(...bigNameLayers(
-        { city: m.viNames.region, minor: m.viNames.region, font: "BarlowCondensedBold", citySpacing: 0.02, minorSpacing: 0.12, sizes: [16, 28, 40] },
+        { city: m.viNames.region, minor: m.viNames.region, halo: m.viNames.halo, font: "BarlowCondensedBold", citySpacing: 0.02, minorSpacing: 0.12, sizes: [16, 28, 40] },
         custom, "vi"));
     }
     // Algothrim the same way (m.bigNames), in the site's Unbounded: white cities, grey states and countries.

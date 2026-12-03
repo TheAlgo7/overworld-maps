@@ -108,7 +108,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
           // India drives on the left; Ferrostar assumes the right when a step doesn't say, which
           // would spin roundabouts the wrong way on the car's own cluster display.
           backupDrivingSide = DrivingSide.LEFT,
-          onStopNavigation = { viewModel.stopNavigation() },
+          onStopNavigation = { viewModel.endTrip("Android Auto asked to stop navigating") },
           // The Desktop Head Unit's "autodrive" command turns on the simulator.
           onAutoDriveEnabled = { viewModel.enableAutoDrive() },
           isCarForeground = { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
@@ -201,7 +201,13 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
       val query = result as? String ?: return@pushForResult
       open(CarPanel.Results(query, null))
       scope.launch {
-        val found = runCatching { AppModule.search.search(query, viewModel.currentCoordinate) }.getOrDefault(emptyList())
+        val found =
+            runCatching {
+                  AppModule.search.search(query, viewModel.currentCoordinate) { partial ->
+                    if ((panel as? CarPanel.Results)?.query == query) open(CarPanel.Results(query, partial))
+                  }
+                }
+                .getOrDefault(emptyList())
         if ((panel as? CarPanel.Results)?.query == query) open(CarPanel.Results(query, found))
       }
     }
@@ -229,7 +235,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
 
         override fun endTrip() {
           open(null)
-          viewModel.stopNavigation()
+          viewModel.endTrip("ended on the car screen")
         }
 
         override fun close() = open(null)
@@ -576,7 +582,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
           }
           .setActionStrip(if (themeStore.carGameHud.value) searchStrip() else
               ActionStrip.Builder()
-                  .addAction(worldAction(GameIcon.CLOSE, R.string.end_trip) { viewModel.stopNavigation() })
+                  .addAction(worldAction(GameIcon.CLOSE, R.string.end_trip) { viewModel.endTrip("ended on the car screen") })
                   // Any place by name, or petrol, food, toilets along the rest of the route: a pick
                   // becomes a stop. Named for what it does on a trip (26 Nov: dropping a friend
                   // without a stop rerouted 15 times in 7 minutes).

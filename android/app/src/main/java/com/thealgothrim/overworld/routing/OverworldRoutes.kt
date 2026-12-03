@@ -17,12 +17,15 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -85,10 +88,16 @@ class OverworldRoutes(
   /** [line] as a walk along it (see LineRoute), read the way Ferrostar reads a route; debug checks. */
   internal fun lineRoute(line: List<GeographicCoordinate>, seconds: Double): List<Route> = LineRoute.osrm(line, seconds)?.let { valhalla.parseResponse(it.toByteArray()) }.orEmpty()
 
-  override suspend fun getRoutes(given: UserLocation, waypoints: List<Waypoint>): List<Route> = routesFor(tripMode, given, waypoints)
+  // Ferrostar asks here only on a trip: its reroutes, and a stop added or skipped.
+  override suspend fun getRoutes(given: UserLocation, waypoints: List<Waypoint>): List<Route> = routesFor(tripMode, given, waypoints, reroute = true)
 
-  /** Routes in travel [mode]; a preview asks for each mode at once to show their times side by side. */
-  suspend fun routesFor(mode: TravelMode, given: UserLocation, waypoints: List<Waypoint>): List<Route> {
+  /**
+   * Routes in travel [mode]; a preview asks for each mode at once to show their times side by side.
+   * On a [reroute] the car is already on the wrong road, so Google gets [REROUTE_GOOGLE_MS]: after
+   * that, Valhalla's route goes out the moment it is in hand. Google's way takes two requests (its
+   * directions, then laying them on OpenStreetMap), and Sameer found reroutes slow (3 Dec).
+   */
+  suspend fun routesFor(mode: TravelMode, given: UserLocation, waypoints: List<Waypoint>, reroute: Boolean = false): List<Route> {
     // A reroute because GPS put the car on the flyover beside the route (or the road under it):
     // start on that road, facing its way. From the raw fix a router could pick the road the route
     // already took, and the car would be sent straight back to it.
@@ -101,15 +110,19 @@ class OverworldRoutes(
     // start, and when Google can't help the fallback is already in hand (a preview took 3 s when
     // they ran one after the other, 30 Oct). Left to finish on its own when Google wins.
     val own = background.async { valhallaRoute(mode, opts, userLocation, waypoints, hint) }
+    // Why Google's route wasn't used, for the drive log: "Google unavailable" alone told nothing.
+    var miss = "Google unavailable"
     if (waypoints.size == 1 && googleOn() && mode.google != null) {
       val viaGoogle =
           try {
-            googleRoute(mode, opts, userLocation, waypoints.single()) { own.await() }
+            val ask = suspend { googleRoute(mode, opts, userLocation, waypoints.single(), { miss = it }) { own.await() } }
+            if (reroute) googleInTime(own, { miss = it }, ask) else ask()
           } catch (e: CancellationException) {
             own.cancel()
             throw e
           } catch (e: Exception) {
             Log.w(TAG, "Google route failed", e)
+            miss = "Google failed: ${e.javaClass.simpleName}${e.message?.let { m -> " ${m.take(60)}" } ?: ""}"
             null
           }
       if (viaGoogle != null) {
@@ -120,12 +133,34 @@ class OverworldRoutes(
     }
     lastSource = "Valhalla"
     DriveLog.note(
-        "route: Valhalla ${mode.costing} (${when { !googleOn() -> "Google off"; mode.google == null -> "Google has no ${mode.label.lowercase()} routes"; waypoints.size > 1 -> "stops on the way"; else -> "Google unavailable" }})"
+        "route: Valhalla ${mode.costing} (${when { !googleOn() -> "Google off"; mode.google == null -> "Google has no ${mode.label.lowercase()} routes"; waypoints.size > 1 -> "stops on the way"; else -> miss }})"
     )
     return own.await()
   }
 
   private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+  /**
+   * Google's route from [ask] if it comes within [REROUTE_GOOGLE_MS], or later if Valhalla's [own]
+   * isn't ready either; null (and Valhalla's is used) when Valhalla answers first after that.
+   */
+  private suspend fun googleInTime(own: Deferred<List<Route>>, miss: (String) -> Unit, ask: suspend () -> List<Route>?): List<Route>? {
+    val google = background.async { ask() }
+    try {
+      withTimeoutOrNull(REROUTE_GOOGLE_MS) { google.join() }
+      if (google.isCompleted) return google.await()
+      val googleFirst = select { google.onJoin { true }; own.onJoin { false } }
+      if (googleFirst) return google.await()
+      val ownOk = runCatching { own.await() }.getOrNull()?.isNotEmpty() == true
+      if (!ownOk) return google.await()
+      google.cancel()
+      miss("Google slower than ${REROUTE_GOOGLE_MS / 1000.0} s on a reroute")
+      return null
+    } catch (e: CancellationException) {
+      google.cancel()
+      throw e
+    }
+  }
 
   /** [body] (a Valhalla request) set to travel [mode] with the route options. */
   private fun applyMode(body: JSONObject, mode: TravelMode, opts: RouteOptions) {
@@ -175,28 +210,35 @@ class OverworldRoutes(
     return chosen
   }
 
-  private suspend fun googleRoute(mode: TravelMode, opts: RouteOptions, userLocation: UserLocation, destination: Waypoint, ownRoutes: suspend () -> List<Route>): List<Route>? {
+  private suspend fun googleRoute(
+      mode: TravelMode,
+      opts: RouteOptions,
+      userLocation: UserLocation,
+      destination: Waypoint,
+      miss: (String) -> Unit,
+      ownRoutes: suspend () -> List<Route>,
+  ): List<Route>? {
     val googleMode = mode.google ?: return null
-    var best = pick(google.directions(userLocation.coordinates, destination.coordinate, googleMode, opts.avoid), opts) ?: return null
+    var best = pick(google.directions(userLocation.coordinates, destination.coordinate, googleMode, opts.avoid), opts) ?: return null.also { miss("Google sent no route") }
     // The stretch before Google's line when it had to be asked from further along.
     var lead = emptyList<GeographicCoordinate>()
     val course = if (mode.vehicle) movingCourse(userLocation) else null
     if (course != null && startsAgainst(best.line, course)) {
       // Google put the car on the other side of the road. Valhalla, told the heading, knows which
       // side it's on: ask Google again from a point that far along Valhalla's way.
-      val own = ownRoutes().firstOrNull()?.geometry ?: return null
+      val own = ownRoutes().firstOrNull()?.geometry ?: return null.also { miss("Google started against the car, no Valhalla route to ask again from") }
       lead = prefix(own, ((userLocation.speed?.value ?: 0.0) * LEAD_SECONDS).coerceIn(LEAD_MIN_METRES, LEAD_MAX_METRES))
-      if (lead.size < 2) return null
-      val again = pick(google.directions(lead.last(), destination.coordinate, googleMode, opts.avoid), opts) ?: return null
+      if (lead.size < 2) return null.also { miss("Google started against the car, too little road ahead to ask again") }
+      val again = pick(google.directions(lead.last(), destination.coordinate, googleMode, opts.avoid), opts) ?: return null.also { miss("Google started against the car, then sent no route") }
       if (startsAgainst(again.line, bearing(lead[lead.lastIndex - 1], lead.last()))) {
-        DriveLog.note("route: Google started against the car twice, used Valhalla")
+        miss("Google started against the car twice")
         return null
       }
       DriveLog.note("route: Google started against the car; asked again ${RouteLine(lead).length.toInt()} m ahead")
       best = again
     }
     val metres = (if (lead.size < 2) 0.0 else RouteLine(lead).length) + best.metres
-    if (metres > MAX_MATCH_METRES) return null
+    if (metres > MAX_MATCH_METRES) return null.also { miss("Google's ${(metres / 1000).toInt()} km route is too long to lay on the map") }
     // A walk OpenStreetMap can't follow (a lane it doesn't have): Google's own line, turns from its
     // bends (see LineRoute), not Valhalla's way round the block.
     val walked = best
@@ -209,7 +251,7 @@ class OverworldRoutes(
     }
     // The same options Ferrostar sends Valhalla (instructions, lanes, speed limits), with Google's
     // line to follow instead of two ends to route between.
-    val request = valhalla.generateRequest(userLocation, listOf(destination)) as? RouteRequest.HttpPost ?: return null
+    val request = valhalla.generateRequest(userLocation, listOf(destination)) as? RouteRequest.HttpPost ?: return null.also { miss("no request to lay Google's line with") }
     val body = JSONObject(String(request.body))
     body.remove("locations")
     body.put("shape_match", "map_snap")
@@ -233,7 +275,7 @@ class OverworldRoutes(
       return JSONObject(String(bytes))
     }
     var shape = thinned(if (lead.size < 2) best.line else lead.dropLast(1) + best.line)
-    var answer = trace(shape) ?: return ownLine("no match")
+    var answer = trace(shape) ?: return ownLine("no match") ?: null.also { miss("Google's line couldn't be laid on the map (no answer)") }
     val pieces = answer.optJSONArray("matchings")?.length() ?: 0
     if (pieces > 1) {
       // Matched in pieces: OpenStreetMap's way across a gap differs from Google's (a U-turn cut
@@ -241,21 +283,21 @@ class OverworldRoutes(
       val bridged = bridged(shape, answer, request.url, request.headers, mode.costing)
       if (bridged == null) {
         ownLine("matched in $pieces pieces with no way across")?.let { return it }
-        DriveLog.note("route: Google's ${metres.toInt()} m matched in $pieces pieces with no way across, used Valhalla")
+        miss("Google's ${metres.toInt()} m matched in $pieces pieces with no way across")
         return null
       }
       shape = bridged
-      answer = trace(shape) ?: return ownLine("no match")
+      answer = trace(shape) ?: return ownLine("no match") ?: null.also { miss("Google's bridged line couldn't be laid on the map") }
       DriveLog.note("route: Google's line matched in $pieces pieces, bridged to ${answer.optJSONArray("matchings")?.length() ?: 0}")
     }
-    val matchings = answer.optJSONArray("matchings") ?: return null
-    val match = matchings.optJSONObject(0) ?: return null
+    val matchings = answer.optJSONArray("matchings") ?: return null.also { miss("Google's line matched nothing") }
+    val match = matchings.optJSONObject(0) ?: return null.also { miss("Google's line matched nothing") }
     val matched = match.optDouble("distance", Double.NaN)
     // Laid on a different road somewhere (OpenStreetMap missing Google's road): the turns would be wrong.
     if (matchings.length() > 1 || matched.isNaN() || abs(matched - metres) > metres * MATCH_SLACK + 150.0) {
       Log.w(TAG, "Google's ${metres.toInt()} m matched as ${matched.toInt()} m; not used")
       ownLine("matched as ${matched.toInt()} m")?.let { return it }
-      DriveLog.note("route: Google's ${metres.toInt()} m matched as ${matched.toInt()} m, used Valhalla")
+      miss("Google's ${metres.toInt()} m matched as ${matched.toInt()} m")
       return null
     }
     // Valhalla answers a match in OSRM's map-matching form; Ferrostar reads OSRM's route form.
@@ -266,6 +308,21 @@ class OverworldRoutes(
             .put("routes", JSONArray().put(match))
             .put("waypoints", JSONArray().put(waypoint(shape.first())).put(waypoint(destination.coordinate)))
     val routes = valhalla.parseResponse(asRoute.toString().toByteArray())
+    // Google's line starts where Google put the car, which can be another road: near Chhatarpur
+    // (29 Nov) a reroute began 104 m away, so the new route was "off" at once and fetched again
+    // seconds later, three times. A route has to start at the car, or as near as Valhalla's does.
+    if (mode.vehicle && lead.size < 2) {
+      val start = routes.firstOrNull()?.geometry?.firstOrNull()
+      val gap = start?.let { RouteLine(listOf(userLocation.coordinates, it)).length } ?: 0.0
+      if (gap > maxOf(START_GAP_METRES, userLocation.horizontalAccuracy + 25.0)) {
+        val ownStart = ownRoutes().firstOrNull()?.geometry?.firstOrNull()
+        val ownGap = ownStart?.let { RouteLine(listOf(userLocation.coordinates, it)).length }
+        if (ownGap == null || gap > ownGap + START_GAP_METRES) {
+          miss("Google's route starts ${gap.toInt()} m from the car${ownGap?.let { " (Valhalla's ${it.toInt()} m)" } ?: ""}")
+          return null
+        }
+      }
+    }
     DriveLog.note(
         "route: Google via ${best.via ?: "?"}, ${"%.1f".format(best.metres / 1000)} km, " +
             "${DriveLog.minutes(best.trafficSeconds ?: best.typicalSeconds)} with traffic (usual ${DriveLog.minutes(best.typicalSeconds)})"
@@ -342,8 +399,12 @@ class OverworldRoutes(
 
   companion object {
     private const val TAG = "OverworldRoutes"
+    /** Google's time on a reroute before Valhalla's route, once in hand, goes out instead. */
+    private const val REROUTE_GOOGLE_MS = 2_500L
     /** Longer than this, Valhalla's map matching refuses (200 km on the public server); its own route then. */
     private const val MAX_MATCH_METRES = 150_000.0
+    /** A vehicle route starting further than this from the car (and from Valhalla's start) isn't used. */
+    private const val START_GAP_METRES = 40.0
     /** The matched route may differ from Google's length by this share (plus 150 m at the ends). */
     private const val MATCH_SLACK = 0.05
     /** Google's route counts as ours for traffic within this share of the length. */

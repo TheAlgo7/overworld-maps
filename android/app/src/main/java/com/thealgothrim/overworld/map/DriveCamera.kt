@@ -61,7 +61,10 @@ fun autoZoom(base: Double, speedMs: Double?, toTurnMetres: Double?, reach: ZoomR
     if (toTurnMetres > 2_000 && kmh > 50) zoom -= 0.3
     // The turn coming up from 1.5 km: out far enough to show it, as Google Maps frames the next
     // turn. Overworld used to notice it only 400 m out (Android navigation study, section 1).
-    if (toTurnMetres in 400.0..1_500.0) {
+    // Only at speed: in town, with a turn every few hundred metres, it pulled out after every
+    // turn and back in before the next, a level and a half each way (Sameer, 3 Dec: "randomly it
+    // starts zooming in and out").
+    if (kmh >= FRAME_FROM_KMH && toTurnMetres in 400.0..1_500.0) {
       val framed = (base + log2(FRAME_METRES / toTurnMetres)).coerceAtLeast(base - reach.frameOut)
       zoom = minOf(zoom, framed)
     }
@@ -71,6 +74,16 @@ fun autoZoom(base: Double, speedMs: Double?, toTurnMetres: Double?, reach: ZoomR
   }
   return zoom
 }
+
+/** [speedMs] eased over about [SPEED_EASE_MS], so stop-and-go traffic doesn't pump the zoom. */
+internal fun easeSpeed(previous: Double?, speedMs: Double?, dtMs: Long): Double? {
+  if (speedMs == null) return previous
+  if (previous == null) return speedMs
+  return previous + (speedMs - previous) * (1 - exp(-dtMs / SPEED_EASE_MS))
+}
+
+/** The zoom to ease towards: [held] until [wanted] has moved [ZOOM_DEADBAND] away from it. */
+internal fun steadyZoom(held: Double?, wanted: Double): Double = if (held == null || abs(wanted - held) >= ZOOM_DEADBAND) wanted else held
 
 /**
  * Eases the following camera's zoom towards [autoZoom] while it follows heading-up. Ferrostar keeps
@@ -96,6 +109,9 @@ fun AutoZoomEffect(
     var wasNavigating = uiState.value.isNavigating()
     var released = release?.value
     var zoomed = zoomedAt?.value
+    var speed: Double? = null
+    var speedAt = 0L
+    var steady: Double? = null
     fun report(on: Boolean) {
       if (held != null && held.value != on) held.value = on
     }
@@ -119,8 +135,13 @@ fun AutoZoomEffect(
       if (ui.isNavigating() != wasNavigating) {
         wasNavigating = ui.isNavigating()
         arrived = false
+        steady = null
       }
-      val target = autoZoom(base, ui.location?.speed?.value, ui.progress?.distanceToNextManeuver?.takeIf { ui.isNavigating() }, reach)
+      val clock = System.currentTimeMillis()
+      speed = easeSpeed(speed, ui.location?.speed?.value, if (speedAt == 0L) 0L else clock - speedAt)
+      speedAt = clock
+      val target = steadyZoom(steady, autoZoom(base, speed, ui.progress?.distanceToNextManeuver?.takeIf { ui.isNavigating() }, reach))
+      steady = target
       state.glide.autoZoom = target
       // The glide lands on this zoom itself. Easing in after it landed (on the camera's default
       // zoom, about one level out) took 2 to 4 s of zoom steps, each one re-laying the map's
@@ -170,8 +191,9 @@ fun AutoZoomEffect(
         lastFrame = 0L
         continue
       }
-      // Ease over about 1.6 s, never faster than 0.6 zoom levels a second.
-      val step = (gap * (1 - exp(-dt / 1600.0))).coerceIn(-0.6 * dt / 1000.0, 0.6 * dt / 1000.0)
+      // Ease over about 2.5 s, never faster than 0.4 zoom levels a second: slow enough to read as
+      // the camera settling, not the map jumping.
+      val step = (gap * (1 - exp(-dt / 2500.0))).coerceIn(-0.4 * dt / 1000.0, 0.4 * dt / 1000.0)
       val next = position.zoom + step
       state.cameraState.position = position.copy(zoom = next)
       if (FrameStats.perFrame) android.util.Log.d("OwZoom", "t=${android.os.SystemClock.uptimeMillis()} zoom=${"%.3f".format(next)} target=${"%.2f".format(target)}")
@@ -181,6 +203,12 @@ fun AutoZoomEffect(
 }
 
 private const val MANUAL_HOLD_MS = 15_000L
+
+/** Slower than this, a turn a kilometre ahead isn't worth pulling the camera out for. */
+private const val FRAME_FROM_KMH = 40.0
+private const val SPEED_EASE_MS = 5_000.0
+/** Changes in the wanted zoom smaller than this are left alone. */
+private const val ZOOM_DEADBAND = 0.25
 
 /** A turn this far ahead fits at the base zoom; further away, the camera pulls back to keep it in view. */
 private const val FRAME_METRES = 600.0

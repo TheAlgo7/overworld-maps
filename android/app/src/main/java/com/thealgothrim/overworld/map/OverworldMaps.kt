@@ -67,6 +67,7 @@ import org.maplibre.compose.map.OrnamentOptions
 import org.maplibre.compose.map.RenderOptions
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.compose.style.BaseStyle
@@ -200,7 +201,7 @@ fun OverworldCarMap(
 
   Box(Modifier.fillMaxSize()) {
     FrameStatsProbe("car")
-    CarMapView(theme, uiState, mapState, cameraOptions, trafficTiles, extras, details, planner.preview?.route?.geometry)
+    CarMapView(theme, uiState, mapState, cameraOptions, trafficTiles, extras, details, planner.preview?.route?.geometry, maximumFps = rememberCarFrameCap())
 
     // Same paper as the phone, a little lighter so the roads stay crisp at a glance.
     if (theme.paperOverlay) PaperOverlay(strength = 0.75f)
@@ -487,6 +488,8 @@ private fun OverworldLayers(
     val variant by (if (car) AppModule.viewModel.carMapVariant else AppModule.viewModel.mapVariant).collectAsState()
     ContourLayer(camera, radar = com.thealgothrim.overworld.theme.isRadar(variant), car = car)
   }
+  // GTA VI's two building shades, the same over every part of a building (BuildingShades.kt).
+  if (theme.skin == Skin.GTA6) GroupedBuildingLayers((style as? org.maplibre.compose.style.BaseStyle.Json)?.json, camera)
   val trip = state.routeGeometry?.takeIf { state.isNavigating() && it.size >= 2 }
   val route = shown?.route
   if (trip != null && route != null) {
@@ -648,3 +651,35 @@ private val AA_CARD_WIDTH_SPLIT = 317.dp
 
 /** Android Auto's time card and the gap under it, from the map's bottom (measured in the DHU, 21 Nov). */
 private val AA_TIME_CARD_BLOCK = 102.dp
+
+/**
+ * Frames a second for the car screen's map. Left uncapped, MapLibre draws up to the PHONE's screen
+ * rate (120 Hz on the S24 Ultra), but Android Auto streams the car screen at 30 or 60: on the
+ * Curvv (30) the map drew about twice the frames the car could show, a whole core busy for
+ * nothing (measured 3 Dec on the DHU: its render thread fell from 104% of a core to 52% at 30, at
+ * the same 30 fps on screen), heating the phone until frames dropped below 30 (1 Dec: 23 fps,
+ * "hot (severe)"). 60 while the phone is cool, for cars that stream 60; 30 from the first sign of
+ * warmth, and it stays there until the car screen closes, so it can't flip back and forth.
+ */
+@Composable
+private fun rememberCarFrameCap(): Int {
+  val context = LocalContext.current
+  var warm by remember { mutableStateOf(false) }
+  DisposableEffect(context) {
+    val power = context.getSystemService(android.os.PowerManager::class.java)
+    val listener =
+        android.os.PowerManager.OnThermalStatusChangedListener { status ->
+          if (status >= android.os.PowerManager.THERMAL_STATUS_LIGHT && !warm) {
+            warm = true
+            com.thealgothrim.overworld.DriveLog.note("car: phone warm, car map held to $CAR_WARM_FPS fps")
+          }
+        }
+    // Called at once with the current status.
+    power?.addThermalStatusListener(listener)
+    onDispose { power?.removeThermalStatusListener(listener) }
+  }
+  return if (warm) CAR_WARM_FPS else CAR_COOL_FPS
+}
+
+private const val CAR_COOL_FPS = 60
+private const val CAR_WARM_FPS = 30

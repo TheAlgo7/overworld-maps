@@ -14,16 +14,13 @@ class CarDayNightTest {
   fun autoFollowsTheHeadlights() {
     // Lights on: night at once, whatever the sun.
     assertEquals("night", MapTime.AUTO.carVariant(carDark = true, bySun = null))
-    assertEquals("night", MapTime.AUTO.carVariant(carDark = true, bySun = "dusk"))
-    // Lights off: light, even with the sun down (the car's switch wins); dusk while the sun sets.
+    // Lights off: light, even with the sun down (the car's switch wins).
     assertNull(MapTime.AUTO.carVariant(carDark = false, bySun = "night"))
-    assertEquals("dusk", MapTime.AUTO.carVariant(carDark = false, bySun = "dusk"))
     assertNull(MapTime.AUTO.carVariant(carDark = false, bySun = null))
   }
 
   @Test
   fun noCarYetFollowsTheSun() {
-    assertEquals("dusk", MapTime.AUTO.carVariant(carDark = null, bySun = "dusk"))
     assertEquals("night", MapTime.AUTO.carVariant(carDark = null, bySun = "night"))
     assertNull(MapTime.AUTO.carVariant(carDark = null, bySun = null))
   }
@@ -32,14 +29,13 @@ class CarDayNightTest {
   fun aHeldTimeStaysHeldWhateverTheCarSays() {
     for (dark in listOf(true, false, null)) {
       assertNull(MapTime.DAY.carVariant(dark, "night"))
-      assertEquals("dusk", MapTime.DUSK.carVariant(dark, null))
       assertEquals("night", MapTime.NIGHT.carVariant(dark, null))
     }
   }
 
   @Test
   fun thePhoneStillFollowsTheSun() {
-    assertEquals("dusk", MapTime.AUTO.variant("dusk"))
+    assertEquals("night", MapTime.AUTO.variant("night"))
     assertNull(MapTime.AUTO.variant(null))
   }
 }

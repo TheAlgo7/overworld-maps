@@ -36,8 +36,12 @@ class OverworldCarSession : Session() {
   init {
     lifecycle.addObserver(
         object : DefaultLifecycleObserver {
-          // Car gone: Auto on the car's map goes back to following the sun until the next one reports.
-          override fun onDestroy(owner: LifecycleOwner) = AppModule.viewModel.setCarDark(null)
+          // Car gone: a trip that has reached its end (or near it) ends instead of running on with
+          // nobody watching; Auto on the car's map goes back to following the sun.
+          override fun onDestroy(owner: LifecycleOwner) {
+            AppModule.viewModel.carClosed()
+            AppModule.viewModel.setCarDark(null)
+          }
         }
     )
   }

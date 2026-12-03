@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -116,7 +117,7 @@ fun MinimapEdge(
      * [p], on the screen's border, moved along the border clear of the [avoid] boxes: to the
      * nearer side of whatever covers it.
      */
-    fun clearOfCards(p: DpOffset): DpOffset {
+    fun clearOfCards(p: DpOffset, lo: Dp = left, hi: Dp = right, up: Dp = top, down: Dp = bottom): DpOffset {
       var x = p.x
       var y = p.y
       // All the way to the screen's own edge, beside Android Auto's cards too, as on the game's
@@ -129,11 +130,11 @@ fun MinimapEdge(
         val y0 = (a.top / px).dp - m
         val y1 = (a.bottom / px).dp + m
         if (x !in x0..x1 || y !in y0..y1) continue
-        val onSide = x <= left + 1.dp || x >= right - 1.dp
+        val onSide = x <= lo + 1.dp || x >= hi - 1.dp
         if (onSide) {
-          y = listOf(y0, y1).filter { it in top..bottom }.minByOrNull { kotlin.math.abs((it - y).value) } ?: y
+          y = listOf(y0, y1).filter { it in up..down }.minByOrNull { kotlin.math.abs((it - y).value) } ?: y
         } else {
-          x = listOf(x0, x1).filter { it in left..right }.minByOrNull { kotlin.math.abs((it - x).value) } ?: x
+          x = listOf(x0, x1).filter { it in lo..hi }.minByOrNull { kotlin.math.abs((it - x).value) } ?: x
         }
       }
       return DpOffset(x, y)
@@ -208,11 +209,26 @@ fun MinimapEdge(
       val inFrame = p.x in half..(maxWidth - half) && p.y in half..(maxHeight - half)
       val onMap = inFrame && inFront(projection, p, target, position.target)
       if (!onMap) {
-        val at = border(bearing(position.target, target) - position.bearing)
-        when (skin) {
-          else ->
-            if (waypoint == null) EdgeDisc(at, WAYPOINT_SIZE, theme.blipFill, theme.blipStroke)
-            else {
+        // Centred on the very edge of the map in view and cut off there, half of it showing, the way
+        // the game's radar pins an off-map waypoint to its rim. Held an inset inside the edge, and
+        // stopped short of the speed readout and street line, it floated loose over the map (Gaurav,
+        // 3 Dec: "it should be on edge and not showing full circle just its half way"). Along the
+        // edge it slides past those boxes instead.
+        val l0 = left - EDGE_INSET
+        val r0 = right + EDGE_INSET
+        val t0 = top - EDGE_INSET
+        val b0 = bottom + EDGE_INSET
+        val r = Math.toRadians(bearing(position.target, target) - position.bearing)
+        val dx = sin(r)
+        val dy = -cos(r)
+        val tx = when { dx > 1e-6 -> (r0 - origin.x).value / dx; dx < -1e-6 -> (l0 - origin.x).value / dx; else -> Double.MAX_VALUE }
+        val ty = when { dy > 1e-6 -> (b0 - origin.y).value / dy; dy < -1e-6 -> (t0 - origin.y).value / dy; else -> Double.MAX_VALUE }
+        val t = min(tx, ty)
+        val edge = clearOfCards(DpOffset(origin.x + (dx * t).dp, origin.y + (dy * t).dp), l0, r0, t0, b0)
+        Box(Modifier.offset(l0, t0).size(r0 - l0, b0 - t0).clipToBounds()) {
+          val at = DpOffset(edge.x - l0, edge.y - t0)
+          if (waypoint == null) EdgeDisc(at, WAYPOINT_SIZE, theme.blipFill, theme.blipStroke)
+          else {
             val size = if (skin == Skin.RDR) 24.dp else 22.dp
             Image(waypoint, contentDescription = null, modifier = Modifier.offset(at.x - size / 2, at.y - size / 2).size(size))
           }

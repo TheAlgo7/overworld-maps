@@ -46,6 +46,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -426,23 +427,150 @@ class OverworldViewModel :
       }
     }
     viewModelScope.launch {
-      var announced = false
       navigationUiState.map { it.tripState }.collect { trip ->
         when (trip) {
-          is TripState.Complete ->
-              if (!announced) {
-                announced = true
-                _arrived.tryEmit(destinationName ?: "your destination")
-                if (!_testDrive.value) AppModule.prefs.tripFinished()
-                // The Timeline's stop begins here, under the trip's own name for the place.
-                navigationUiState.value.location?.coordinates?.let { AppModule.timeline.arrived(destinationName ?: "Destination", it) }
-                stopNavigation()
-              }
-          is TripState.Navigating -> announced = false
+          is TripState.Complete -> arrive("the route's last turn done")
+          is TripState.Navigating -> arrivalAnnounced = false
           else -> Unit
         }
       }
     }
+    viewModelScope.launch {
+      // Arrived without Ferrostar saying so. It finishes a trip only once the last step is done to
+      // within 10 m on a fix good to 32 m, and in a car park neither holds: the 1 Dec drive sat at
+      // Fortis on "0.0 km, 1 min" for 7 minutes and never said Arrived, and on 28 Nov the car parked
+      // 400 m short and the trip ran on. Near the place, or stopped close to it, is arriving.
+      var startedAt: GeographicCoordinate? = null
+      var stillSince: Instant? = null
+      var previous: UserLocation? = null
+      core.state.collect { s ->
+        val trip = s.tripState as? TripState.Navigating
+        if (trip == null) {
+          startedAt = null
+          stillSince = null
+          previous = null
+          return@collect
+        }
+        val fix = trip.userLocation
+        val before = previous
+        if (before == null || fix.timestamp.isAfter(before.timestamp)) previous = fix
+        val from = startedAt ?: fix.coordinates.also { startedAt = it }
+        // A stop on the way isn't the end, and a trip that hasn't gone anywhere hasn't arrived.
+        if (_stop.value != null || metres(from, fix.coordinates) < ARRIVE_MOVED_METRES) return@collect
+        val away = metresToDestination(fix.coordinates, s.routeGeometry) ?: return@collect
+        val walk = _tripMode.value == TravelMode.WALK
+        val near = if (walk) ARRIVE_NEAR_WALK_METRES else ARRIVE_NEAR_METRES
+        val parked = if (walk) ARRIVE_STOPPED_WALK_METRES else ARRIVE_STOPPED_METRES
+        // A fix without a speed (a test drive's, some car parks'): worked out from the last one.
+        val speed =
+            fix.speed?.value
+                ?: before?.takeIf { fix.timestamp.isAfter(it.timestamp) }?.let {
+                  metres(it.coordinates, fix.coordinates) / (java.time.Duration.between(it.timestamp, fix.timestamp).toMillis() / 1000.0)
+                }
+        val slow = speed != null && speed < ARRIVE_SLOW_MS
+        // Near in a straight line isn't enough on its own: a route can pass behind the place on the
+        // way round to its gate, and a test drive "arrived" still at speed 40 m short of the end.
+        // Near counts once the car slows to pull in; at speed, the route has to be done.
+        val left = trip.progress.distanceRemaining
+        when {
+          away < near && slow && left < ARRIVE_NEAR_LEFT_METRES && fix.horizontalAccuracy < ARRIVE_ACCURACY_METRES -> arrive("${away.toInt()} m from it, ${left.toInt()} m of route left")
+          left < ARRIVE_ROUTE_LEFT_METRES && away < parked -> arrive("route done, ${away.toInt()} m from it")
+          away < parked && slow && left < ARRIVE_STOPPED_LEFT_METRES -> {
+            val since = stillSince ?: fix.timestamp.also { stillSince = it }
+            if (java.time.Duration.between(since, fix.timestamp).seconds >= ARRIVE_STOPPED_SECONDS) arrive("stopped ${away.toInt()} m from it, ${left.toInt()} m of route left")
+          }
+          else -> stillSince = null
+        }
+      }
+    }
+  }
+
+  /** Set once a trip's arrival has been announced, until the next trip. */
+  private var arrivalAnnounced = false
+
+  /**
+   * The trip reached its destination: Arrived on both screens, the Timeline's stop, the trip ended.
+   * [how] goes in the drive log (which rule saw it).
+   */
+  private fun arrive(how: String) {
+    if (arrivalAnnounced) return
+    arrivalAnnounced = true
+    val name = destinationName ?: "your destination"
+    _arrived.tryEmit(name)
+    if (!_testDrive.value) AppModule.prefs.tripFinished()
+    // The Timeline's stop begins here, under the trip's own name for the place.
+    navigationUiState.value.location?.coordinates?.let { AppModule.timeline.arrived(destinationName ?: "Destination", it) }
+    endTrip("arrived, $how")
+  }
+
+  /** Straight-line metres from [at] to the trip's end: the place itself or where its route stops, whichever is nearer. */
+  private fun metresToDestination(at: GeographicCoordinate, route: List<GeographicCoordinate>?): Double? =
+      listOfNotNull(route?.lastOrNull(), _tripPlace.value).minOfOrNull { metres(at, it) }
+
+  private val _carLeftTrip = MutableStateFlow(false)
+  /**
+   * Android Auto closed mid-trip, away from the destination: the trip carries on on the phone, and
+   * the phone asks whether to keep it (see [carClosed]).
+   */
+  val carLeftTrip: StateFlow<Boolean> = _carLeftTrip.asStateFlow()
+  private var carGoneJob: Job? = null
+
+  /**
+   * The car screen closed (unplugged, or the car turned off). Before, the trip ran on regardless:
+   * after the 1 Dec drive it kept GPS, traffic refreshes and even reroutes going for 12 minutes
+   * after the car was parked. Close to the destination and not driving, that's arriving. Further
+   * away the driver may still be on the road (a loose cable), so the trip goes on on the phone,
+   * which asks, and ends by itself once the car has stood still for [CAR_GONE_STILL_MS].
+   */
+  fun carClosed() {
+    val s = core.state.value
+    val trip = s.tripState as? TripState.Navigating ?: return
+    if (_testDrive.value) {
+      endTrip("Android Auto closed during a test drive")
+      return
+    }
+    val fix = trip.userLocation
+    val away = metresToDestination(fix.coordinates, s.routeGeometry)
+    val driving = (fix.speed?.value ?: 0.0) >= CAR_GONE_DRIVING_MS
+    if (away != null && away < CAR_GONE_ARRIVED_METRES && !driving && _stop.value == null) {
+      arrive("Android Auto closed ${away.toInt()} m from it")
+      return
+    }
+    DriveLog.note("trip: Android Auto closed ${away?.let { "${(it / 1000).let { km -> "%.1f".format(km) }} km" } ?: "?"} from the destination; the trip goes on on the phone")
+    _carLeftTrip.value = true
+    carGoneJob?.cancel()
+    carGoneJob =
+        viewModelScope.launch {
+          var anchor = fix.coordinates
+          var anchoredAt = SystemClock.elapsedRealtime()
+          navigationUiState.collect { state ->
+            if (!state.isNavigating()) {
+              _carLeftTrip.value = false
+              carGoneJob?.cancel()
+              return@collect
+            }
+            val here = state.location?.coordinates ?: return@collect
+            if (metres(anchor, here) > CAR_GONE_MOVED_METRES) {
+              anchor = here
+              anchoredAt = SystemClock.elapsedRealtime()
+            } else if (SystemClock.elapsedRealtime() - anchoredAt > CAR_GONE_STILL_MS) {
+              endTrip("stood still ${CAR_GONE_STILL_MS / 60_000} minutes after Android Auto closed")
+            }
+          }
+        }
+  }
+
+  /** The phone's answer to "Android Auto closed: keep navigating?". */
+  fun keepTripAfterCar(keep: Boolean) {
+    _carLeftTrip.value = false
+    carGoneJob?.cancel()
+    if (!keep) endTrip("ended on the phone after Android Auto closed")
+  }
+
+  /** Ends the trip, with why in the drive log (the 1 Dec night trip went idle 1.9 km short and nothing said why). */
+  fun endTrip(why: String) {
+    if (core.state.value.isNavigating()) DriveLog.note("trip: ended, $why")
+    stopNavigation()
   }
 
   fun setLocationPermission(granted: Boolean) {
@@ -486,12 +614,17 @@ class OverworldViewModel :
     // before any server answers.
     val own = savedMatches(query)
     _planner.value = _planner.value.copy(results = own)
+    AppModule.search.warm()
     searchJob =
         viewModelScope.launch {
           delay(250)
           _planner.value = _planner.value.copy(searching = true)
           val results =
-              runCatching { AppModule.search.search(query, currentCoordinate) }
+              runCatching {
+                    AppModule.search.search(query, currentCoordinate) { partial ->
+                      _planner.value = _planner.value.copy(results = own + partial.filter { r -> own.none { it.samePlace(r) } })
+                    }
+                  }
                   // A search dropped for the next letter typed is not an empty answer: read as one,
                   // it blanked the list ("No places found") until the next search came back.
                   .onFailure { if (it is CancellationException) throw it; Log.w(TAG, "search failed", it) }
@@ -631,7 +764,7 @@ class OverworldViewModel :
             ?: AppModule.defaultStart
 
   /**
-   * The map's time-of-day palette for themes that have one (GTA VI): "dusk", "night", or null for
+   * The map's time-of-day palette for themes that have one (GTA VI): "night", or null for
    * the day palette. Follows the sun where the phone is, checked every minute, unless held at one
    * in Settings. Declared after [startPoint]'s saved fix, which it reads while starting up.
    */
@@ -674,6 +807,11 @@ class OverworldViewModel :
     val target = if (cluster) carDarkCluster else carDarkScreen
     if (target.value == dark) return
     target.value = dark
+    // The car came back mid-trip (a loose cable): it carries on there, nothing to ask on the phone.
+    if (dark != null && !cluster && _carLeftTrip.value) {
+      _carLeftTrip.value = false
+      carGoneJob?.cancel()
+    }
     // In the drive log, so a report says what the car told the app and when.
     DriveLog.note("car: ${if (cluster) "cluster" else "screen"} reports ${when (dark) { true -> "night"; false -> "day"; null -> "nothing (closed)" }}")
   }
@@ -926,6 +1064,9 @@ class OverworldViewModel :
             val ahead = if (done > 50.0) line.slice(done, line.length) else route
             val incidents = runCatching { traffic.incidents(route, from = done) }.getOrDefault(emptyList())
             val fresh = runCatching { traffic.routeTraffic(ahead) }.getOrNull()
+            // runCatching swallows the cancel when a preview turns into the trip: without this the log
+            // said "preview time: none none (no answer, kept none)" at the start of every car trip.
+            ensureActive()
             _extras.update { e ->
               e.copy(
                   incidents = incidents,
@@ -1436,5 +1577,30 @@ class OverworldViewModel :
     private const val CUE_ON_TURN_M = 80.0
     /** ...and goes once the car is this far past it. */
     private const val CUE_PASSED_M = 15.0
+    /** Arrived: this close to the destination on a fix good to [ARRIVE_ACCURACY_METRES] (a car park's GPS is rarely sharper)... */
+    private const val ARRIVE_NEAR_METRES = 50.0
+    private const val ARRIVE_NEAR_WALK_METRES = 20.0
+    private const val ARRIVE_ACCURACY_METRES = 60.0
+    /** ...with no more than this of the route left (it isn't passing the place on the way round)... */
+    private const val ARRIVE_NEAR_LEFT_METRES = 150.0
+    /** The stopped rule allows more route left: parked off it, the snapped progress can sit back along it. */
+    private const val ARRIVE_STOPPED_LEFT_METRES = 300.0
+    /** ...or the route has this little left, within [ARRIVE_STOPPED_METRES] of the place... */
+    private const val ARRIVE_ROUTE_LEFT_METRES = 20.0
+    /** ...or the car has stood within this of it for [ARRIVE_STOPPED_SECONDS] (parked down the lane, in the car park). */
+    private const val ARRIVE_STOPPED_METRES = 150.0
+    private const val ARRIVE_STOPPED_WALK_METRES = 40.0
+    private const val ARRIVE_STOPPED_SECONDS = 20L
+    /** About 6 km/h: slower is creeping into a parking spot, not driving past. */
+    private const val ARRIVE_SLOW_MS = 1.7
+    /** A trip has to have moved this far from where it started before it can arrive. */
+    private const val ARRIVE_MOVED_METRES = 60.0
+    /** Android Auto closing this close to the destination, with the car not driving, is arriving. */
+    private const val CAR_GONE_ARRIVED_METRES = 500.0
+    /** About 15 km/h. */
+    private const val CAR_GONE_DRIVING_MS = 4.0
+    /** After Android Auto closed mid-trip, standing within [CAR_GONE_MOVED_METRES] for this long ends the trip. */
+    private const val CAR_GONE_STILL_MS = 5 * 60_000L
+    private const val CAR_GONE_MOVED_METRES = 150.0
   }
 }

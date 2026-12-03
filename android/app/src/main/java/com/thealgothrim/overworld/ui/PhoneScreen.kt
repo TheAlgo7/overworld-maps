@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,11 +94,37 @@ fun PhoneScreen(viewModel: OverworldViewModel = AppModule.viewModel) {
     return
   }
   BackHandler(projecting) { phoneMap = false }
-  PhoneMapScreen(viewModel)
+  if (!projecting) {
+    PhoneMapScreen(viewModel)
+    return
+  }
+  // The way back to the remote, always in sight: Back alone did it, and with nothing on screen
+  // saying so the phone map looked like a dead end while the car was on (his 3 Dec drive).
+  Column(Modifier.fillMaxSize()) {
+    CarRemoteBar { phoneMap = false }
+    Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.statusBars)) { PhoneMapScreen(viewModel, carOn = true) }
+  }
+}
+
+/** Over the phone map while Android Auto is on: back to the car remote. */
+@Composable
+private fun CarRemoteBar(onRemote: () -> Unit) {
+  val theme by AppModule.themeStore.theme.collectAsState()
+  val spec = theme.spec
+  Row(
+      Modifier.fillMaxWidth()
+          .background(theme.page)
+          .windowInsetsPadding(WindowInsets.statusBars)
+          .padding(horizontal = 12.dp, vertical = 6.dp),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    com.thealgothrim.overworld.ui.skin.SkinText("Android Auto is on", spec.body, 14.sp, spec.sub, Modifier.weight(1f), maxLines = 1)
+    com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, "Car remote", onRemote, icon = GameIcon.CAR)
+  }
 }
 
 @Composable
-private fun PhoneMapScreen(viewModel: OverworldViewModel) {
+private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false) {
   val theme by AppModule.themeStore.theme.collectAsState()
   val spec = theme.spec
   val uiState by viewModel.navigationUiState.collectAsState()
@@ -444,7 +472,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel) {
                 onRecenter = locate,
                 onOverview = toggleOverview,
                 onMute = viewModel::toggleMute,
-                onEnd = viewModel::stopNavigation,
+                onEnd = { viewModel.endTrip("ended on the phone") },
                 onSettings = { settingsOpen = true },
                 onAddStop = {
                   viewModel.onQueryChange("")
@@ -572,6 +600,22 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel) {
       }
     }
 
+    // Android Auto closed mid-trip away from the destination: the trip is still running here, so
+    // say so and ask, instead of it guiding (and fetching traffic) unseen until it times out.
+    val carLeft by viewModel.carLeftTrip.collectAsState()
+    if (carLeft && navigating && !overlay) {
+      Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
+          SkinText("Android Auto closed", spec.body, 17.sp, spec.fg)
+          SkinText("The trip is still running on this phone. Keep navigating?", spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
+          Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+            com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, "End trip", { viewModel.keepTripAfterCar(false) }, Modifier.weight(1f), GameIcon.CLOSE)
+            com.thealgothrim.overworld.ui.skin.SkinSecondaryButton(spec, "Keep going", { viewModel.keepTripAfterCar(true) }, Modifier.weight(1f), GameIcon.NAVIGATE)
+          }
+        }
+      }
+    }
+
     // Algothrim, his birthday world, told about once (see AlgoGift), the same way as the support
     // card below and before it: never both in one session.
     var showGift by remember {
@@ -660,6 +704,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel) {
             viewModel.clearDestination()
             pickingArea = true
           },
+          carOn = carOn,
       )
     }
 

@@ -60,7 +60,7 @@ internal fun carSettingsTemplate(withBack: Boolean): ListTemplate {
               addItem(
                   Row.Builder()
                       .setTitle("Time of day")
-                      .addText("${if (time == MapTime.AUTO) "Auto, with the car's day and night" else time.label}. Tap to step through Auto, Day, Dusk and Night.")
+                      .addText("${if (time == MapTime.AUTO) "Auto, with the car's day and night" else time.label}. Tap to step through Auto, Day and Night.")
                       .setOnClickListener { store.setCarMapTime(time.next()) }
                       .build()
               )

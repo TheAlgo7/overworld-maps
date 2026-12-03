@@ -18,6 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import com.thealgothrim.overworld.routing.GoogleMaps
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
@@ -86,7 +88,12 @@ class PlaceSearch(
 ) {
   private val photon = "https://photon.komoot.io"
 
-  suspend fun search(query: String, near: GeographicCoordinate?): List<Place> {
+  /**
+   * The places [query] names, best first. [onPartial] gets the answers so far each time a source
+   * answers before the last one, so the list fills in as they come (Sameer, 3 Dec: "search takes a
+   * second to present the results"; it waited for the slowest of the three).
+   */
+  suspend fun search(query: String, near: GeographicCoordinate?, onPartial: ((List<Place>) -> Unit)? = null): List<Place> {
     val q = query.trim()
     if (q.isEmpty()) return emptyList()
     written(q, near)?.let { return listOf(it) }
@@ -101,6 +108,18 @@ class PlaceSearch(
       val goog =
           if (ask == null) null
           else async { withTimeoutOrNull(SOURCE_WAIT) { runCatching { googleSearch(ask, q, near) }.onFailure { Log.w(TAG, "Google search failed", it) }.getOrNull() } }
+      if (onPartial != null) {
+        val sources = listOfNotNull(goog, tomtom, osm)
+        launch {
+          val pending = sources.toMutableList()
+          while (pending.size > 1) {
+            val done = select { pending.forEach { d -> d.onJoin { d } } }
+            pending.remove(done)
+            val sofar = sources.filter { it.isCompleted }.flatMap { it.await().orEmpty() }
+            if (sofar.isNotEmpty()) onPartial(rank(q, sofar))
+          }
+        }
+      }
       val t = tomtom.await()
       val o = osm.await()
       val g = goog?.await()
@@ -112,6 +131,28 @@ class PlaceSearch(
       // Only a full answer is kept; a source that failed is asked again next time.
       if (t != null && o != null && (ask == null || g != null)) cache.put(key, found)
       found
+    }
+  }
+
+  @Volatile private var warmedAt = 0L
+
+  /**
+   * Opens the connections a search will use (DNS and TLS) while the keyboard is still up, so the
+   * first answer isn't held up by them on a slow mobile link. A bare HEAD on each host: no key, no
+   * charge. At most once a minute; OkHttp keeps them open for five.
+   */
+  fun warm() {
+    val now = System.currentTimeMillis()
+    if (now - warmedAt < 60_000) return
+    warmedAt = now
+    for (url in listOfNotNull("$photon/", "https://api.tomtom.com/".takeIf { tomtomKey.isNotBlank() })) {
+      http.newCall(Request.Builder().url(url).head().build()).enqueue(
+          object : Callback {
+            override fun onFailure(call: Call, e: IOException) = Unit
+
+            override fun onResponse(call: Call, response: Response) = response.close()
+          }
+      )
     }
   }
 

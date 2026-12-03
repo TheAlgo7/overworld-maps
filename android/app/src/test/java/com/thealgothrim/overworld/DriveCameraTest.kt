@@ -2,6 +2,8 @@ package com.thealgothrim.overworld
 
 import com.thealgothrim.overworld.map.autoZoom
 import com.thealgothrim.overworld.map.driveCamera
+import com.thealgothrim.overworld.map.easeSpeed
+import com.thealgothrim.overworld.map.steadyZoom
 import com.thealgothrim.overworld.map.hudScale
 import com.thealgothrim.overworld.map.leadMetres
 import com.thealgothrim.overworld.map.steadied
@@ -36,6 +38,23 @@ class DriveCameraTest {
     assertEquals(base + 0.8, atTurn, 0.01)
     // Already close in at a crawl: the turn doesn't push it further than base + 0.8.
     assertEquals(base + 0.8, autoZoom(base, 10 / 3.6, 60.0), 0.01)
+  }
+
+  @Test
+  fun inTownTheNextTurnDoesNotPullTheCameraOut() {
+    // Sameer, 3 Dec: the map zoomed in and out by itself. At 30 km/h a turn 1 km on no longer
+    // pulls the camera out a level and a half after every turn.
+    val town = 30 / 3.6
+    assertEquals(autoZoom(base, town, null), autoZoom(base, town, 1_000.0), 0.001)
+  }
+
+  @Test
+  fun smallChangesAndSpeedWobblesLeaveTheZoomAlone() {
+    assertEquals(16.5, steadyZoom(16.5, 16.6), 0.0)
+    assertEquals(16.9, steadyZoom(16.5, 16.9), 0.0)
+    // A one-second dip from 40 to 10 km/h moves the eased speed less than a quarter of the way.
+    val eased = easeSpeed(40 / 3.6, 10 / 3.6, 1_000)!!
+    assertTrue(eased * 3.6 > 33)
   }
 
   @Test

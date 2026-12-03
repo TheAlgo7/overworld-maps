@@ -342,31 +342,14 @@ fun ViPrompts(prompts: List<ViPrompt>, modifier: Modifier = Modifier) {
 
 /**
  * The light across GTA VI's minimap, measured in Rockstar's frames (top band against the band by
- * the player): by day the far side of the map sits about a tenth darker; at golden hour it's lit
- * warm instead and the near side falls into shade; at night the map is flat. Drawn over the map,
- * under the HUD. [variant]: the map's palette. Only the minimap ("radar", "radar-dusk") is lit
- * this way; the pause map is flat.
+ * the player): by day the far side of the map sits about a tenth darker; at night the map is flat.
+ * Drawn over the map, under the HUD. [variant]: the map's palette. Only the day minimap ("radar")
+ * is lit this way; the pause map is flat.
  */
 @Composable
 fun ViMapLight(variant: String?) {
-  val dusk =
-      when (variant) {
-        RADAR -> false
-        "$RADAR-dusk" -> true
-        else -> return
-      }
-  Canvas(Modifier.fillMaxSize()) {
-    val brush =
-        if (dusk)
-            Brush.verticalGradient(
-                0f to Color(0x1FFFF0E2),
-                0.42f to Color.Transparent,
-                0.7f to Color.Transparent,
-                1f to Color(0x14000000),
-            )
-        else Brush.verticalGradient(0f to Color(0x1F000000), 0.45f to Color.Transparent)
-    drawRect(brush)
-  }
+  if (variant != RADAR) return
+  Canvas(Modifier.fillMaxSize()) { drawRect(Brush.verticalGradient(0f to Color(0x1F000000), 0.45f to Color.Transparent)) }
 }
 
 // ---------------------------------------------------------------- turn

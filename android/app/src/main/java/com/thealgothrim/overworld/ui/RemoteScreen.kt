@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,8 @@ import com.thealgothrim.overworld.ui.skin.SkinText
 import com.thealgothrim.overworld.ui.skin.icon
 import com.thealgothrim.overworld.ui.skin.skinPanel
 import com.thealgothrim.overworld.ui.skin.spec
+import com.thealgothrim.overworld.prefs.GuidanceVolume
+import com.thealgothrim.overworld.prefs.VoiceLevel
 
 /** Whether Android Auto is showing the app on a car screen right now. */
 @Composable
@@ -100,6 +103,8 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
   var searchOpen by remember { mutableStateOf(false) }
   val stop by viewModel.stop.collectAsState()
   var added by remember { mutableStateOf<String?>(null) }
+  // The phone's whole Settings over the remote, without leaving it for the phone map.
+  var settingsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
   fun closeSearch() {
     focus.clearFocus()
@@ -109,6 +114,7 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
   BackHandler(!searchOpen && planner.preview == null && planner.destination != null) { viewModel.clearDestination() }
   BackHandler(!searchOpen && planner.preview != null) { viewModel.cancelPreview() }
   BackHandler(searchOpen) { closeSearch() }
+  BackHandler(settingsOpen) { settingsOpen = false }
 
   // A pick: on a trip it becomes a stop on the way, otherwise the place card with Directions.
   val pick: (Place) -> Unit = { place ->
@@ -122,6 +128,8 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
   Box(Modifier.fillMaxSize().background(theme.pageFor(variant))) {
     Column(
         Modifier.fillMaxSize()
+            // Hidden under Settings (its frame is see-through in some worlds), kept so its scroll stays.
+            .graphicsLayer { alpha = if (settingsOpen) 0f else 1f }
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -130,7 +138,7 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
       Header(spec, theme, onShowMap)
       when {
         navigating -> Trip(
-            spec, uiState, extras, viewModel.remainingSeconds(uiState, extras), viewModel.hazardAhead(uiState, extras), viewModel::toggleMute, viewModel::stopNavigation,
+            spec, uiState, extras, viewModel.remainingSeconds(uiState, extras), viewModel.hazardAhead(uiState, extras), viewModel::toggleMute, { viewModel.endTrip("ended on the car remote") },
             stop = stop?.name,
             onSkipStop = { viewModel.skipStop { ok -> added = if (ok) "Stop skipped" else "Couldn't skip the stop" } },
         )
@@ -180,8 +188,99 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
         }
       }
 
-      if (!searchOpen) CarScreenSettings(spec, theme)
+      if (!searchOpen) {
+        CarScreenSettings(spec, theme)
+        DrivingSettings(spec, uiState) { settingsOpen = true }
+      }
       Spacer(Modifier.height(8.dp))
+    }
+    if (settingsOpen) {
+      SettingsScreen(
+          theme = theme,
+          uiState = uiState,
+          testDrive = testDrive,
+          saved = saved,
+          onTestDrive = viewModel::setTestDrive,
+          onMute = viewModel::toggleMute,
+          onClose = { settingsOpen = false },
+          carOn = true,
+      )
+    }
+  }
+}
+
+/**
+ * What's asked for on the road besides the car's look: the voice, how routes go, the units, the
+ * phone-locked setup. Before, only the car's map settings were here and everything else meant
+ * leaving the remote for the phone map. "All settings" opens the rest over the remote.
+ */
+@Composable
+private fun DrivingSettings(spec: SkinSpec, uiState: NavigationUiState, onAll: () -> Unit) {
+  val prefs = AppModule.prefs
+  val vm = AppModule.viewModel
+  val beep by vm.cameraBeep.collectAsState()
+  val muted = uiState.isMuted ?: AppModule.ttsObserver.isMuted
+  val volume by prefs.volume.collectAsState()
+  val avoidTolls by prefs.avoidTolls.collectAsState()
+  val avoidHighways by prefs.avoidHighways.collectAsState()
+  val avoidFerries by prefs.avoidFerries.collectAsState()
+  val fuelSaver by prefs.fuelSaver.collectAsState()
+  val useGoogle by AppModule.themeStore.useGoogle.collectAsState()
+  val units by prefs.units.collectAsState()
+  val (lockedReady, setUpLocked) = com.thealgothrim.overworld.rememberLockedPhoneSetup()
+  val level = when { !muted -> VoiceLevel.ON; beep -> VoiceLevel.ALERTS; else -> VoiceLevel.MUTED }
+  SkinPanel(spec, Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+      SkinText(spec.title("Driving"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, spacing = spec.titleSpacing)
+      Spacer(Modifier.height(10.dp))
+      SkinText("Spoken directions", spec.body, 15.sp, spec.sub)
+      Spacer(Modifier.height(6.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        VoiceLevel.entries.forEach { l ->
+          ChoiceChip(spec, l.label, l == level, {
+            val wantVoice = l == VoiceLevel.ON
+            if (wantVoice == muted) vm.toggleMute()
+            vm.setCameraBeep(l != VoiceLevel.MUTED)
+          }, Modifier.weight(1f))
+        }
+      }
+      Spacer(Modifier.height(10.dp))
+      SkinText("Guidance volume", spec.body, 15.sp, spec.sub)
+      Spacer(Modifier.height(6.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GuidanceVolume.entries.forEach { v -> ChoiceChip(spec, v.label, v == volume, { prefs.setVolume(v) }, Modifier.weight(1f)) }
+      }
+      Spacer(Modifier.height(10.dp))
+      SkinText("Routes keep off, unless there's no other way", spec.body, 15.sp, spec.sub, maxLines = 2)
+      Spacer(Modifier.height(6.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceChip(spec, "No tolls", avoidTolls, { prefs.setAvoidTolls(!avoidTolls) }, Modifier.weight(1f))
+        ChoiceChip(spec, "No highways", avoidHighways, { prefs.setAvoidHighways(!avoidHighways) }, Modifier.weight(1f))
+        ChoiceChip(spec, "No ferries", avoidFerries, { prefs.setAvoidFerries(!avoidFerries) }, Modifier.weight(1f))
+      }
+      Spacer(Modifier.height(4.dp))
+      ToggleRow(spec, "Fuel-efficient routes", "Of two routes about as quick, the shorter one.", checked = fuelSaver) { prefs.setFuelSaver(!fuelSaver) }
+      SkinDivider(spec)
+      ToggleRow(spec, "Google routes and search", if (useGoogle) "Google's routes and traffic times, on the game map." else "Only open map data.", checked = useGoogle) {
+        AppModule.themeStore.setUseGoogle(!useGoogle)
+      }
+      SkinDivider(spec)
+      Spacer(Modifier.height(8.dp))
+      SkinText("Distance units", spec.body, 15.sp, spec.sub)
+      Spacer(Modifier.height(6.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.thealgothrim.overworld.prefs.Units.entries.forEach { u ->
+          ChoiceChip(spec, if (u == com.thealgothrim.overworld.prefs.Units.AUTO) "Auto (${if (u.miles) "mi" else "km"})" else u.label, u == units, { prefs.setUnits(u) }, Modifier.weight(1f))
+        }
+      }
+      Spacer(Modifier.height(4.dp))
+      ToggleRow(
+          spec, "Phone locked",
+          if (lockedReady) "Keeps navigating with the phone locked or in a pocket." else "Tap to let the trip go on with the phone locked.",
+          checked = lockedReady,
+      ) { setUpLocked() }
+      Spacer(Modifier.height(10.dp))
+      SkinSecondaryButton(spec, "All settings", onAll, Modifier.fillMaxWidth(), GameIcon.SETTINGS)
     }
   }
 }

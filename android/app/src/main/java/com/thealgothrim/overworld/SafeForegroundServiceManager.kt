@@ -43,6 +43,7 @@ class SafeForegroundServiceManager(
   private val stopReceiver =
       object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+          DriveLog.note("trip: ended from the notification's Stop")
           stopNavigating?.invoke()
         }
       }

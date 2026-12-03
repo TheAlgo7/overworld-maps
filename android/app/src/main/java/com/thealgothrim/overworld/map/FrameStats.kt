@@ -67,7 +67,8 @@ object FrameStats {
             val fps = frames * 1000.0 / activeMs
             "$name ${"%.0f".format(fps)} fps, $stutters stutters" +
                 (if (stutters > 0) " (longest $longestStutterMs ms)" else "") +
-                ", CPU ${"%.1f".format(cpuSum / frames)}/${"%.0f".format(cpuMax)} ms, GPU ${"%.1f".format(gpuSum / frames)}/${"%.0f".format(gpuMax)} ms"
+                // MapLibre never measures the GPU's side on Android (always 0.0/0 in every drive log): left out.
+                ", CPU ${"%.1f".format(cpuSum / frames)}/${"%.0f".format(cpuMax)} ms"
           }
       frames = 0
       activeMs = 0

@@ -35,8 +35,10 @@ class DaylightTest {
   @Test
   fun phasesFollowTheSun() {
     assertNull(Daylight.phase(altitude(15, 0)))
-    assertEquals("dusk", Daylight.phase(altitude(17, 45)))
+    // No dusk: the day map holds through sunset (GTA VI, 3 Dec clips), night from 4 degrees below.
+    assertNull(Daylight.phase(altitude(17, 45)))
+    assertNull(Daylight.phase(altitude(6, 20)))
     assertEquals("night", Daylight.phase(altitude(19, 0)))
-    assertEquals("dusk", Daylight.phase(altitude(6, 20)))
+    assertEquals("night", Daylight.phase(altitude(5, 30)))
   }
 }

@@ -30,13 +30,9 @@ object Daylight {
   }
 
   /**
-   * The palette for a sun at [altitude] degrees: day (null) above 6 degrees, "dusk" from there to
-   * 4 degrees below the horizon (golden hour into twilight, about 45 minutes at Delhi), then "night".
+   * The palette for a sun at [altitude] degrees: day (null) until the sun is 4 degrees below the
+   * horizon (about 20 minutes after sunset at Delhi), then "night". GTA VI has no dusk map: in
+   * Gaurav's 4K clips (3 Dec) the map at 17:57 is the same as at 15:56, and the night one by 20:09.
    */
-  fun phase(altitude: Double): String? =
-      when {
-        altitude > 6.0 -> null
-        altitude > -4.0 -> "dusk"
-        else -> "night"
-      }
+  fun phase(altitude: Double): String? = if (altitude > -4.0) null else "night"
 }

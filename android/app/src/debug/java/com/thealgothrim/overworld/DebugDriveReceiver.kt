@@ -133,6 +133,8 @@ class DebugDriveReceiver : BroadcastReceiver() {
             route.steps.forEach { st -> Log.i("DebugDrive", "linecheck step ${st.distance.toInt()} m '${st.instruction}' card=${st.visualInstructions.firstOrNull()?.primaryContent?.let { "${it.maneuverType} ${it.maneuverModifier} ${it.text}" }} voice=${st.spokenInstructions.size}") }
           } ?: Log.i("DebugDrive", "linecheck: no route")
         }
+        // --ez grouped false: GTA VI's building grouping off (BuildingShades), to measure without it.
+        if (intent.hasExtra("grouped")) com.thealgothrim.overworld.map.BuildingShades.enabled = intent.getBooleanExtra("grouped", true)
         intent.getStringExtra("carcam")?.let { com.thealgothrim.overworld.ui.DebugUi.carCamera.value = it }
         if (intent.hasExtra("perframe")) com.thealgothrim.overworld.map.FrameStats.perFrame = intent.getBooleanExtra("perframe", false)
         if (intent.getBooleanExtra("frames", false)) {
@@ -209,8 +211,13 @@ class DebugDriveReceiver : BroadcastReceiver() {
         }
       }
       // Free drive: the simulator moves the car along a route to --ef lat/lng (from --ef
-      // from_lat/from_lng) with no trip running. DEBUG_STOP ends it.
-      "com.thealgothrim.overworld.DEBUG_FREEDRIVE" -> {
+      // from_lat/from_lng) with no trip running. DEBUG_STOP ends it. --ez off true hands the car
+      // back to real GPS without ending a trip: a car that drove most of the way, then parked.
+      "com.thealgothrim.overworld.DEBUG_FREEDRIVE" ->
+        if (intent.getBooleanExtra("off", false)) {
+          AppModule.locationProvider.disableSimulation()
+          Log.i("DebugDrive", "free drive off, real GPS again")
+        } else {
         val to = GeographicCoordinate(intent.getFloatExtra("lat", 0f).toDouble(), intent.getFloatExtra("lng", 0f).toDouble())
         val from = GeographicCoordinate(intent.getFloatExtra("from_lat", 0f).toDouble(), intent.getFloatExtra("from_lng", 0f).toDouble())
         val done = goAsync()
@@ -327,7 +334,7 @@ class DebugDriveReceiver : BroadcastReceiver() {
           AppModule.themeStore.select(it)
           AppModule.themeStore.selectCar(it)
         }
-        // --es time night (auto, day, dusk, night): GTA VI's time-of-day palette, as in Settings.
+        // --es time night (auto, day, night): GTA VI's time-of-day palette, as in Settings.
         intent.getStringExtra("time")?.let { t ->
           runCatching { com.thealgothrim.overworld.theme.MapTime.valueOf(t.uppercase()) }.getOrNull()?.let {
             AppModule.themeStore.setMapTime(it)

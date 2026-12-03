@@ -21,7 +21,7 @@ enum class HudFont { CONDENSED, SERIF, SANS }
 /** The palette GTA V and Red Dead use while driving: their radar, not the pause map. */
 const val RADAR = "radar"
 
-/** A radar palette: GTA V's and Red Dead's "radar", or one of GTA VI's ("radar-dusk", "radar-night"). */
+/** A radar palette: GTA V's and Red Dead's "radar", or one of GTA VI's ("radar", "radar-night"). */
 fun isRadar(variant: String?): Boolean = variant == RADAR || variant?.startsWith("$RADAR-") == true
 
 /**
@@ -31,7 +31,7 @@ fun isRadar(variant: String?): Boolean = variant == RADAR || variant?.startsWith
 enum class Skin { GTA, RDR, GTA6, ALGO }
 
 /**
- * A palette of a theme's map with its own style files: GTA VI's dusk and night, or the radar GTA V
+ * A palette of a theme's map with its own style files: GTA VI's night, or the radar GTA V
  * and Red Dead show while driving ("radar").
  */
 data class MapVariant(val page: Color, val land: Color, val dark: Boolean)
@@ -72,7 +72,7 @@ data class OverworldTheme(
     val carCard: Color,
     val page: Color,
     val paperOverlay: Boolean,
-    /** Other palettes by name: time of day ("dusk", "night"; the base is the day) and "radar". */
+    /** Other palettes by name: time of day ("night"; the base is the day) and "radar". */
     val variants: Map<String, MapVariant>,
     /** The map raises its buildings (GTA VI); the Layers sheet can lay them flat. */
     val buildings3d: Boolean,
@@ -90,7 +90,7 @@ data class OverworldTheme(
     return "styles/$id${v?.let { "-$it" }.orEmpty()}${if (car) "-car" else ""}.json"
   }
 
-  /** The map has day, dusk and night palettes (GTA VI), so Settings offers Time of day. */
+  /** The map has day and night palettes (GTA VI), so Settings offers Time of day. */
   val timeOfDay: Boolean
     get() = variants.keys.any { !isRadar(it) }
 
@@ -99,8 +99,8 @@ data class OverworldTheme(
     get() = RADAR in variants
 
   /**
-   * The radar for a phone trip when the time of day says [timeVariant] ("dusk", "night", null for
-   * day): GTA VI keeps a minimap for each ("radar-dusk", "radar-night"); GTA V and Red Dead have one.
+   * The radar for a phone trip when the time of day says [timeVariant] ("night", null for day):
+   * GTA VI keeps a minimap for each ("radar", "radar-night"); GTA V and Red Dead have one.
    */
   fun radarFor(timeVariant: String?): String =
       timeVariant?.let { "$RADAR-$it" }?.takeIf { it in variants } ?: RADAR
@@ -149,11 +149,10 @@ data class MapDetails(
     val placeIcons: Boolean = true,
 )
 
-/** The time-of-day setting for themes with day, dusk and night palettes. */
+/** The time-of-day setting for themes with day and night palettes. A saved "DUSK" (before 3 Dec) reads as Auto. */
 enum class MapTime(val label: String) {
   AUTO("Auto"),
   DAY("Day"),
-  DUSK("Dusk"),
   NIGHT("Night");
 
   /** The palette to use, given what the sun says ([bySun]): null is the day palette. */
@@ -161,7 +160,6 @@ enum class MapTime(val label: String) {
       when (this) {
         AUTO -> bySun
         DAY -> null
-        DUSK -> "dusk"
         NIGHT -> "night"
       }
 
@@ -169,17 +167,12 @@ enum class MapTime(val label: String) {
    * The car screen's palette. There Auto follows the car's headlights, the day and night Android
    * Auto reports from the light switch or light sensor (the same switch that recolours its own
    * cards): the night map the moment the car says night, as Android for Cars rule MR-1 asks of
-   * every map. With the lights off it's the sun's: dusk while the sun is setting, else the day map
-   * (Gaurav, 21 Nov: "dusk stays with time of day like sun"). [carDark] is null until a car has
-   * reported; Auto follows the sun till then.
+   * every map. With the lights off it's the day map. [carDark] is null until a car has reported;
+   * Auto follows the sun till then.
    */
   fun carVariant(carDark: Boolean?, bySun: String?): String? =
       if (this == AUTO && carDark != null) {
-        when {
-          carDark -> "night"
-          bySun == "dusk" -> "dusk"
-          else -> null
-        }
+        if (carDark) "night" else null
       } else variant(bySun)
 
   fun next() = entries[(ordinal + 1) % entries.size]
@@ -482,6 +475,14 @@ object StyleCache {
       key += "+flat"
       laid = cache.getOrPut(key) { flatBuildings(laid) }
     }
+    // GTA VI's two building shades: the app draws its buildings itself, every part of a building in
+    // one shade (map/BuildingShades.kt), so the style's own are hidden. Hidden, not removed: the
+    // app's layers go in above them.
+    if (!flatten && com.thealgothrim.overworld.map.BuildingShades.colours(laid) != null) {
+      val from = laid
+      key += "+grouped"
+      laid = cache.getOrPut(key) { hidden(from, setOf("building", "building-3d")) }
+    }
     if (!places) {
       val from = laid
       key += "+noplaces"
@@ -498,6 +499,16 @@ object StyleCache {
     // The layer and its zoom-in steps ("poi-blips", "poi-blips-near", "poi-blips-close").
     for (i in 0 until layers.length()) layers.getJSONObject(i).takeIf { l -> l.optString("id").let { it != id && !it.startsWith("$id-") } }?.let { out.put(it) }
     root.put("layers", out)
+    return root.toString()
+  }
+
+  private fun hidden(style: String, ids: Set<String>): String {
+    val root = JSONObject(style)
+    val layers = root.getJSONArray("layers")
+    for (i in 0 until layers.length()) {
+      val layer = layers.getJSONObject(i)
+      if (layer.optString("id") in ids) layer.put("layout", (layer.optJSONObject("layout") ?: JSONObject()).put("visibility", "none"))
+    }
     return root.toString()
   }
 

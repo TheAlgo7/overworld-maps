@@ -27,6 +27,9 @@ import kotlinx.coroutines.flow.flow
  */
 class LocationGate(private val inner: NavigationLocationProviding) : NavigationLocationProviding {
   @Volatile private var lastShown: Location? = null
+  // Shared by every collector: the trip's and the map's gates judge the same fixes, and each used to
+  // write the same "gps:" line, so the log showed every one twice.
+  private val lastNote = java.util.concurrent.atomic.AtomicLong(0L)
 
   /** The last place the gate showed, while it's fresh: a trip starting at a light starts there too. */
   override suspend fun lastLocation(): Location? {
@@ -38,7 +41,6 @@ class LocationGate(private val inner: NavigationLocationProviding) : NavigationL
   // Each collector (the trip, the free-drive map) gets its own rules, fed the same fixes.
   override fun locationUpdates(intervalMillis: Long): Flow<Location> = flow {
     val rules = GateRules()
-    var lastNote = 0L
     // The barometer runs while GPS does: heights for the flyover check (LevelCheck) and the track.
     Barometer.acquire(AppModule.context)
     try {
@@ -49,8 +51,8 @@ class LocationGate(private val inner: NavigationLocationProviding) : NavigationL
               is GateVerdict.Pass -> raw
               is GateVerdict.Replace -> raw.replacedBy(verdict)
             }
-        if (verdict.note != null && raw.elapsedRealtimeNanos - lastNote > NOTE_NANOS) {
-          lastNote = raw.elapsedRealtimeNanos
+        val noted = lastNote.get()
+        if (verdict.note != null && raw.elapsedRealtimeNanos - noted > NOTE_NANOS && lastNote.compareAndSet(noted, raw.elapsedRealtimeNanos)) {
           DriveLog.note("gps: ${verdict.note}")
         }
         // Every fix as it came, for a problem report (see Trace).

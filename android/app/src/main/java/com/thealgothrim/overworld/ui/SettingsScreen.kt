@@ -110,6 +110,11 @@ fun SettingsScreen(
     onClose: () -> Unit,
     /** Offline > Download this area: Settings closes and the map shows the area to download. */
     onDownloadArea: () -> Unit = {},
+    /**
+     * Android Auto is on: Display changes the car screen's world and map unless switched to the
+     * phone's. It used to change only the phone's, so with the car running nothing seemed to happen.
+     */
+    carOn: Boolean = false,
 ) {
   val store = AppModule.themeStore
   val prefs = AppModule.prefs
@@ -152,7 +157,7 @@ fun SettingsScreen(
     }, scroll = true)
     Spacer(Modifier.height(12.dp))
     when (tab) {
-      SettingsTab.DISPLAY -> DisplayTab(theme, spec, selected, ::tap)
+      SettingsTab.DISPLAY -> DisplayTab(theme, spec, selected, ::tap, carOn)
       SettingsTab.NAVIGATION -> NavigationTab(theme, spec, uiState, onMute, selected, ::tap)
       SettingsTab.VEHICLE -> VehicleTab(theme, spec, selected, ::tap)
       SettingsTab.PRIVACY -> PrivacyTab(theme, spec, saved, selected, ::tap)
@@ -204,22 +209,45 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun DisplayTab(theme: OverworldTheme, spec: SkinSpec, selected: String?, tap: (Setting) -> Unit) {
+private fun DisplayTab(phoneTheme: OverworldTheme, spec: SkinSpec, selected: String?, tap: (Setting) -> Unit, carOn: Boolean = false) {
   val store = AppModule.themeStore
-  val details by store.details.collectAsState()
-  val mapTime by store.mapTime.collectAsState()
-  val variant by AppModule.viewModel.mapVariant.collectAsState()
+  var forCar by rememberSaveable { mutableStateOf(true) }
+  val car = carOn && forCar
+  val carTheme by store.carTheme.collectAsState()
+  val phoneDetails by store.details.collectAsState()
+  val carDetails by store.carDetails.collectAsState()
+  val phoneTime by store.mapTime.collectAsState()
+  val carTime by store.carMapTime.collectAsState()
+  val phoneVariant by AppModule.viewModel.mapVariant.collectAsState()
+  val carVariant by AppModule.viewModel.carMapVariant.collectAsState()
+  // The car screen keeps its own world and map settings: with Android Auto on, they're the ones
+  // that matter, so they're the ones shown (the phone's are a tap away).
+  val theme = if (car) carTheme else phoneTheme
+  val details = if (car) carDetails else phoneDetails
+  val mapTime = if (car) carTime else phoneTime
+  val variant = if (car) carVariant else phoneVariant
+  val setDetails: (com.thealgothrim.overworld.theme.MapDetails) -> Unit = { if (car) store.setCarDetails(it) else store.setDetails(it) }
   val live = AppModule.traffic.hasLiveTraffic
+  if (carOn) {
+    SkinHelp(spec, "Android Auto is on. Change the look of:")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      ChoiceChip(spec, "Car screen", forCar, { forCar = true }, Modifier.weight(1f), GameIcon.CAR)
+      ChoiceChip(spec, "This phone", !forCar, { forCar = false }, Modifier.weight(1f), GameIcon.LAYERS)
+    }
+  }
   // Four groups, each under its own heading (his 23 Nov "not cluttered"): the world, what the map
   // shows, the route, the app icon. Distance units went to Navigation, beside the speedometer.
   SkinSectionTitle(spec, "World")
   Gap(6)
   // The worlds as pictures: one tap switches (it was a row tapped over and over to cycle).
-  ThemeGrid(spec, theme.id, gap = 10.dp) { store.select(it) }
+  ThemeGrid(spec, theme.id, gap = 10.dp) { if (car) store.selectCar(it) else store.select(it) }
   if (theme.timeOfDay) {
     Gap(6)
     val now = (variant ?: "day").replaceFirstChar { it.uppercase() }
-    LabeledChoices(spec, if (mapTime == com.thealgothrim.overworld.theme.MapTime.AUTO) "Time of day: by the sun, $now now" else "Time of day", com.thealgothrim.overworld.theme.MapTime.entries, mapTime, { it.label }) { store.setMapTime(it) }
+    val auto = if (car) "with the car's day and night" else "by the sun"
+    LabeledChoices(spec, if (mapTime == com.thealgothrim.overworld.theme.MapTime.AUTO) "Time of day: $auto, $now now" else "Time of day", com.thealgothrim.overworld.theme.MapTime.entries, mapTime, { it.label }) {
+      if (car) store.setCarMapTime(it) else store.setMapTime(it)
+    }
   }
   // The route's colour as swatches, the world's main one first, then the others its game draws.
   val looks = store.routeLooks(theme)
@@ -231,13 +259,13 @@ private fun DisplayTab(theme: OverworldTheme, spec: SkinSpec, selected: String?,
   }
   SkinSectionTitle(spec, "On the map")
   Rows(
-      theme.skin,
+      phoneTheme.skin,
       listOfNotNull(
-          Setting("Place icons", "The game's shop, food and petrol icons on the map. Tap one there to go to it.", onOff(details.placeIcons)) { store.setDetails(details.copy(placeIcons = !details.placeIcons)) },
-          if (theme.buildings3d) Setting("3D buildings", "Buildings stand up like on the GTA VI minimap. Off lays them flat, which is lighter work for the phone.", onOff(details.buildings3d)) { store.setDetails(details.copy(buildings3d = !details.buildings3d)) } else null,
-          Setting("Traffic lights", "Signals along your route, from OpenStreetMap.", onOff(details.signals)) { store.setDetails(details.copy(signals = !details.signals)) },
-          if (live) Setting("Incidents", "Accidents, road works, closures and jams, with alerts ahead.", onOff(details.incidents)) { store.setDetails(details.copy(incidents = !details.incidents)) } else null,
-          if (live) Setting("Traffic on every road", "Your route always shows its own traffic. This colours all roads: amber slow, red jammed.", onOff(details.traffic)) { store.setDetails(details.copy(traffic = !details.traffic)) } else null,
+          Setting("Place icons", "The game's shop, food and petrol icons on the map. Tap one there to go to it.", onOff(details.placeIcons)) { setDetails(details.copy(placeIcons = !details.placeIcons)) },
+          if (theme.buildings3d) Setting("3D buildings", "Buildings stand up like on the GTA VI minimap. Off lays them flat, which is lighter work for the phone.", onOff(details.buildings3d)) { setDetails(details.copy(buildings3d = !details.buildings3d)) } else null,
+          Setting("Traffic lights", "Signals along your route, from OpenStreetMap.", onOff(details.signals)) { setDetails(details.copy(signals = !details.signals)) },
+          if (live) Setting("Incidents", "Accidents, road works, closures and jams, with alerts ahead.", onOff(details.incidents)) { setDetails(details.copy(incidents = !details.incidents)) } else null,
+          if (live) Setting("Traffic on every road", "Your route always shows its own traffic. This colours all roads: amber slow, red jammed.", onOff(details.traffic)) { setDetails(details.copy(traffic = !details.traffic)) } else null,
       ),
       selected,
       tap,
@@ -246,22 +274,22 @@ private fun DisplayTab(theme: OverworldTheme, spec: SkinSpec, selected: String?,
   // one is picked by hand; GTA VI has two, plain and with Macca the Gator.
   val icons = AppModule.appIcons
   val iconChoice by icons.choice.collectAsState()
-  val iconNow = iconChoice.forWorld(theme.id)
+  val iconNow = iconChoice.forWorld(phoneTheme.id)
   SkinSectionTitle(spec, "App icon")
   Gap(6)
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    AppIcon.entries.forEach { i -> AppIconTile(spec, i, selected = i == iconNow, modifier = Modifier.weight(1f)) { icons.pick(i, theme.id) } }
+    AppIcon.entries.forEach { i -> AppIconTile(spec, i, selected = i == iconNow, modifier = Modifier.weight(1f)) { icons.pick(i, phoneTheme.id) } }
   }
   Gap(4)
   Rows(
-      theme.skin,
+      phoneTheme.skin,
       listOf(
           Setting(
               "Icon follows the world",
               "On: picking a world switches the app's icon to that world's (GTA VI keeps the one you picked, plain or Macca). Off: the icon stays as picked above. " +
                   "The new icon shows once you leave the app, and waits until a trip ends.",
               onOff(iconChoice.followsWorld),
-          ) { icons.setFollowsWorld(!iconChoice.followsWorld, theme.id) },
+          ) { icons.setFollowsWorld(!iconChoice.followsWorld, phoneTheme.id) },
       ),
       selected,
       tap,
