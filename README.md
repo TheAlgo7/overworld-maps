@@ -28,9 +28,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/readme/drive.webp" alt="The car screen on one drive round Connaught Place, New Delhi, switching from the GTA V world to Red Dead 2 to GTA VI" width="100%">
+  <img src="docs/readme/drive.webp" alt="The car screen with Android Auto's own cards in each world: GTA V in Bandra, Red Dead 2 at Powai Lake, GTA VI at South Beach and Algothrim in Lower Parel" width="100%">
   <br>
-  <sub>One drive round Connaught Place, New Delhi, in all three worlds, on the car's 1920x720 screen.</sub>
+  <sub>One drive per world on the car's 1920x720 screen: Bandra, Powai Lake and Lower Parel in Mumbai, and South Beach in Miami.</sub>
 </p>
 
 ## Why Overworld Maps

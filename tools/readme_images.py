@@ -5,11 +5,11 @@ Stills: every layout in layouts.js becomes docs/readme/<name>.webp. A wide one f
 picture if a font fell back or if any device (phone or car screen) comes within 12 px of an edge,
 so every bezel stays whole.
 
-Clips (animated WebP): drive.webp plays the same Connaught Place drive in GTA V, Red Dead 2 and GTA VI inside the car
+Clips (animated WebP): drive.webp plays the website's four car drives (GTA V, Red Dead 2, GTA VI, Algothrim) inside the car
 screen, with a scan line wiping from one world to the next; real.webp is the dashboard of the real car.
 Their source clips are the website's (Overworld Site/public/video); pass --videos if they live elsewhere.
 
-The assets are real captures: car screens from the debug CarPreviewActivity at 1920x720 (scaled),
+The assets are real captures: car screens from the desktop head unit with Android Auto's own cards, 1920x720 (scaled),
 phones from the emulator with a demo status bar, both at public places, never near home.
 
 Usage:  python tools/readme_images.py            (everything)
@@ -37,7 +37,7 @@ MARGIN = 12
 SCREEN = (20, 28, 920, 345)
 SCREEN_RADIUS = 20
 FPS = 12
-WORLDS = [("car-gta5.mp4", None), ("car-rdr2.mp4", (200, 16, 27)), ("car-gta6.mp4", (251, 116, 165))]
+WORLDS = [("car-gta5.mp4", None), ("car-rdr2.mp4", (200, 16, 27)), ("car-gta6.mp4", (251, 116, 165)), ("car-algo.mp4", (220, 28, 69))]
 WIPE = 0.45  # seconds
 
 

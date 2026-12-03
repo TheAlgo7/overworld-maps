@@ -12,8 +12,7 @@ const WORLDS = {
     color: '#f2f0f6', accent: '#b98cff', line: '#9d5cff', head: ['Drive the', 'dark city'],
     sub: "GTA V's pause map: near-black land, flat grey roads, ice-pale water and a purple waypoint route.",
     car: 'car-gta5.webp', phone: 'phone-gta5-map.webp', glow: '#7c3cff',
-    extras: (m) => [{ type: 'pop', src: 'card-gta5.png', x: m ? 360 : 930, y: m ? 1012 : 474, w: m ? 440 : 400, rot: -3 },
-                    { type: 'sticker', src: 'puck_gta5.png', x: m ? 860 : 1400, y: m ? 1070 : 540, w: m ? 110 : 96, rot: 8 }],
+    extras: (m) => [{ type: 'sticker', src: 'puck_gta5.png', x: m ? 860 : 1400, y: m ? 1070 : 540, w: m ? 110 : 96, rot: 8 }],
   },
   rdr2: {
     bg: 'radial-gradient(1100px 800px at 62% 50%, #ead3ad 0%, #d8bb8c 60%, #c9a874 100%)',
@@ -24,12 +23,11 @@ const WORLDS = {
                     { type: 'sticker', src: 'puck_rdr2.png', x: m ? 660 : 1190, y: m ? 1080 : 570, w: m ? 100 : 90, rot: 6 }],
   },
   gta6: {
-    bg: 'linear-gradient(160deg,#f0a05a 0%,#c8607a 34%,#4b2a6e 66%,#1d1536 100%)',
+    bg: 'linear-gradient(160deg,#5a6f96 0%,#3a3f7a 40%,#1d1f4a 72%,#101433 100%)',
     color: '#fff6ee', accent: '#ffd27a', line: PINK, head: ['It follows', 'the sun'],
-    sub: "GTA VI's minimap: soft raised buildings and a pink route. Near-white by day, warm at golden hour, navy at night.",
+    sub: "GTA VI's map: steel-blue buildings and a pink route. Grey by day, navy at night, with no dusk, as in the game.",
     car: 'car-gta6-night.webp', phone: 'phone-gta6-drive.webp', glow: '#ff8fb5',
-    extras: (m) => [{ type: 'pop', src: 'card-gta6.png', x: m ? 360 : 930, y: m ? 1004 : 468, w: m ? 440 : 400, rot: -3, radius: m ? 16 : 14 },
-                    { type: 'sticker', src: 'limit_gta6_60.png', x: m ? 850 : 1390, y: m ? 1050 : 520, w: m ? 140 : 124, rot: 10 }],
+    extras: (m) => [{ type: 'sticker', src: 'limit_gta6_60.png', x: m ? 850 : 1390, y: m ? 1050 : 520, w: m ? 140 : 124, rot: 10 }],
   },
   // Algothrim: The Algothrim's own world (30 Nov 2026), thealgothrim.com as a map.
   algo: {
