@@ -6,12 +6,12 @@
 </p>
 
 <p align="center">
-  <strong>Turn-by-turn navigation on real roads, drawn like the map in GTA V, Red Dead Redemption 2 or GTA VI.</strong><br>
+  <strong>Turn-by-turn navigation on real roads, drawn like the map in GTA V, Red Dead Redemption 2 or GTA VI, or in The Algothrim's own black and crimson.</strong><br>
   Built for Android Auto on a car's wide screen, with the same worlds on the phone.
 </p>
 
 <p align="center">
-  <a href="#get-it"><img alt="In the car: join Play testing" src="https://img.shields.io/badge/In%20the%20car-Join%20Play%20testing-fb74a5?style=for-the-badge&logo=googleplay&logoColor=white"></a>
+  <a href="https://play.google.com/store/apps/details?id=com.thealgothrim.overworld"><img alt="Get it on Google Play" src="https://img.shields.io/badge/Google%20Play-Get%20it-fb74a5?style=for-the-badge&logo=googleplay&logoColor=white"></a>
   <a href="https://github.com/TheAlgo7/overworld-maps/releases/latest"><img alt="On the phone: download the APK" src="https://img.shields.io/badge/On%20the%20phone-Download%20APK-2a2230?style=for-the-badge&logo=android&logoColor=white"></a>
   <a href="https://overworld.thealgothrim.com"><img alt="Website: overworld.thealgothrim.com" src="https://img.shields.io/badge/Website-overworld.thealgothrim.com-2a2230?style=for-the-badge"></a>
   <a href="https://overworld.thealgothrim.com/fund"><img alt="Support Overworld" src="https://img.shields.io/badge/Support-Overworld-fb74a5?style=for-the-badge"></a>
@@ -47,14 +47,11 @@ No account, no ads, and nothing to pay: the maps, routing and search are free se
 
 ## Get it
 
-**In the car:** Android Auto only lists navigation apps installed from Google Play, so the car needs the Play copy. Overworld is in closed testing on Google Play (India for now):
+**In the car and on the phone:** install [Overworld Maps from Google Play](https://play.google.com/store/apps/details?id=com.thealgothrim.overworld). Android Auto only lists navigation apps installed from Google Play, so the car needs the Play copy. Updates arrive as ordinary Play Store updates.
 
-1. Join the [Algothrim testers group](https://groups.google.com/g/algothrim-testers) with the Gmail account on your phone.
-2. Open the [Play testing page](https://play.google.com/apps/testing/com.thealgothrim.overworld), tap **Become a tester** and install.
+**Early builds:** join the [Algothrim testers group](https://groups.google.com/g/algothrim-testers), then open the [Play testing page](https://play.google.com/apps/testing/com.thealgothrim.overworld) and tap **Become a tester** to get new versions before everyone else.
 
-Updates then arrive as ordinary Play Store updates.
-
-**On the phone:** download the APK from the [latest release](https://github.com/TheAlgo7/overworld-maps/releases/latest) and open it (Android 10 or newer; allow installs from your browser or files app when asked). **The APK is for the phone only: it doesn't show up in Android Auto.** It uses free stand-in fonts in place of the games' own (see [Game fonts and art](#game-fonts-and-art)) and takes live traffic from Google alone.
+**Phone only, without Play:** download the APK from the [latest release](https://github.com/TheAlgo7/overworld-maps/releases/latest) and open it (Android 10 or newer; allow installs from your browser or files app when asked). **The APK is for the phone only: it doesn't show up in Android Auto.** It uses free stand-in fonts in place of the games' own (see [Game fonts and art](#game-fonts-and-art)) and takes live traffic from Google alone.
 
 The APK and the Play copy are signed differently, so uninstall one before installing the other.
 
@@ -65,28 +62,28 @@ The APK and the Play copy are signed differently, so uninstall one before instal
   <img src="docs/readme/world-gta5.webp" alt="Drive the dark city: the GTA V world on the car screen and the phone" width="100%">
 </picture>
 
-**GTA V.** The pause map: near-black land, flat grey roads, ice-pale water that darkens where the sea gets deep, no labels, the game's shop blips, a flat waypoint-purple route, a scale bar and the area name in the corner. The radar's gentle tilt while driving. GTA menus and HUD.
+**GTA V.** The pause map: near-black land, flat grey roads, ice-pale water that darkens where the sea gets deep, no labels, shop blips in the game's style, a flat waypoint-purple route, a scale bar and the area name in the corner. The radar's gentle tilt while driving, its black N disc riding the edge and an off-screen destination waiting there as the waypoint's purple petals. Home, Work and starred places stand on the map as a safehouse, a briefcase and a star. Pass a speed camera over the limit and the map pulses red and blue for three seconds, like the radar with a wanted level (one switch turns it off). GTA menus and HUD.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/readme/world-rdr2-mobile.webp">
   <img src="docs/readme/world-rdr2.webp" alt="Ride the frontier: the Red Dead 2 world on the car screen and the phone" width="100%">
 </picture>
 
-**Red Dead 2.** Parchment and ink: ink roads, dotted railways, pencil place names, hatched forest, paper grain and a red route. Seen from straight above, like the game's minimap. Red Dead menus and HUD.
+**Red Dead 2.** Parchment and ink: ink roads, dotted railways, hatched forest, stippled parks, paper grain and a red chalk route inside the road. Wildlife sketched into the open country the way the game's map draws it, picked by the ground: nilgai in forest, jackals in the woods, boar in scrub, peacocks and monkeys in parks, a kite over the golf course, buffalo in ponds and herons on rivers (twelve animals, drawn for Overworld). Neighbourhoods lettered as its towns in slab capitals, cities as its regions in huge spread letters, landmarks in pencil. Surveyor's bridges, N, E, S and W round the rim, the map's four-tick cursor on a picked place, and your places as ivory pictograms on red-rimmed discs. Seen from straight above, like the game's map. Red Dead menus and HUD, and no police lights: it's 1899.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/readme/world-gta6-mobile.webp">
   <img src="docs/readme/world-gta6.webp" alt="It follows the sun: the GTA VI world at night on the car screen and by day on the phone" width="100%">
 </picture>
 
-**GTA VI.** Coloured from 4K footage of the game's own map, by day and by night: grey towns under pale lilac-grey roads, steel-blue buildings standing in 3D in the game's two shades (one shade per building, however many parts it's mapped in), cyan water that deepens offshore with a darker strip along the banks, deep green parks, gentle hill shading, plain rounded place tiles and the game's big names for countries, states and cities only. Like the game, it has no dusk: the day map holds until after sunset, then the night map takes over, with navy land, indigo water and slate-blue buildings. On a phone trip it switches to the minimap, and the car shows the minimap all the time: the same map without the names, in a steep 3D view close in, with cream interstates, slip roads in the street colour, flyovers standing over the roads below and a pink route that fades in just ahead of the marker. Menus in the game's silver and violet.
+**GTA VI.** Coloured from 4K footage of the game's own map, by day and by night: grey towns under pale lilac-grey roads, steel-blue buildings standing in 3D in the game's two shades (one shade per building, however many parts it's mapped in), cyan water that deepens offshore with a darker strip along the banks, deep green parks, gentle hill shading, plain rounded place tiles and the game's big names for countries, states and cities only. Like the game, it has no dusk: the day map holds until after sunset, then the night map takes over, with navy land, indigo water and slate-blue buildings. On a phone trip it switches to the minimap, and the car shows the minimap all the time: the same map without the names, in a steep 3D view close in, with cream interstates, slip roads in the street colour, flyovers standing over the roads below and a pink route that fades in just ahead of the marker. Speed cameras show as the game's CCTV marker, the map flashes red and blue past one over the limit, and your places sit on the pink tiles of its house blip. Menus in the game's silver and violet.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/readme/world-algo-mobile.webp">
   <img src="docs/readme/world-algo.webp" alt="Black and crimson: the Algothrim world on the car screen and the phone" width="100%">
 </picture>
 
-**Algothrim.** The Algothrim's own world: thealgothrim.com drawn as a map. Black ground, graphite roads, wine-dark water with a crimson glow along the shore, near-black towers with warm and crimson lit windows, and a crimson route (or white with crimson edges). Its own place icons, player marker and app icon, Unbounded and Montserrat type, and menus in black glass with crimson. Not a game: a gift for everyone who drives with Overworld.
+**Algothrim.** The Algothrim's own world: thealgothrim.com drawn as a map. Black ground, graphite roads, wine-dark water with a crimson glow along the shore, near-black towers with warm and crimson lit windows, and a crimson route (or white with crimson edges). Its own ninety-six place and menu icons, player marker, speed sign and app icon, Unbounded and Montserrat type, and menus in black glass with crimson. Not a game: a gift for everyone who drives with Overworld.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/readme/phone-mobile.webp">

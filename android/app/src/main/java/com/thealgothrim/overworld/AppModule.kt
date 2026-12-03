@@ -95,16 +95,17 @@ object AppModule {
         .build()
   }
 
+  /** The test drive's simulated car. Debug builds can change its pace (DebugDriveReceiver --ei warp). */
+  val simulator: SimulatedLocationProvider by lazy {
+    SimulatedLocationProvider(warpFactor = 3u, initialLocation = defaultStartLocation.toAndroidLocation())
+  }
+
   val locationProvider: NavigationLocationProvider by lazy {
     NavigationLocationProvider(
         // Real GPS goes through the gate (a bad fix at a light can't move the car, on a trip or
         // not); the test drive's simulator is exact and goes straight in.
         liveProviding = LocationGate(FusedNavigationLocationProvider(appContext)),
-        simulatedProvider =
-            SimulatedLocationProvider(
-                warpFactor = 3u,
-                initialLocation = defaultStartLocation.toAndroidLocation(),
-            ),
+        simulatedProvider = simulator,
     )
   }
 

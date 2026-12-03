@@ -134,6 +134,9 @@ class DebugDriveReceiver : BroadcastReceiver() {
           } ?: Log.i("DebugDrive", "linecheck: no route")
         }
         // --ez grouped false: GTA VI's building grouping off (BuildingShades), to measure without it.
+        // --ei warp 1: the test drive at the route's own speeds (3, the default, runs three times as fast),
+        // so screenshots don't show the car far over the limit.
+        if (intent.hasExtra("warp")) AppModule.simulator.warpFactor = intent.getIntExtra("warp", 3).coerceIn(1, 10).toUInt()
         if (intent.hasExtra("grouped")) com.thealgothrim.overworld.map.BuildingShades.enabled = intent.getBooleanExtra("grouped", true)
         intent.getStringExtra("carcam")?.let { com.thealgothrim.overworld.ui.DebugUi.carCamera.value = it }
         if (intent.hasExtra("perframe")) com.thealgothrim.overworld.map.FrameStats.perFrame = intent.getBooleanExtra("perframe", false)

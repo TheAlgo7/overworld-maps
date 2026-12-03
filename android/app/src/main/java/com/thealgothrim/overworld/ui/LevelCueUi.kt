@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.LayoutDirection
@@ -130,17 +132,21 @@ fun LevelCallout(camera: CameraState, at: GeographicCoordinate, cue: CueAhead, s
     if (kotlin.math.abs(back.latitude - at.lat) * 111_320.0 > BACK_SLACK_M || kotlin.math.abs(back.longitude - at.lng) * 97_000.0 > BACK_SLACK_M) return@BoxWithConstraints
     Box(Modifier.offset(p.x - STALK / 2, p.y - STALK_LENGTH).size(STALK, STALK_LENGTH).background(spec.accent))
     Box(Modifier.offset(p.x - DOT / 2, p.y - DOT / 2).size(DOT).clip(CircleShape).background(spec.accent))
-    Row(
-        Modifier.offset(p.x - CALLOUT_WIDTH / 2, p.y - STALK_LENGTH - CALLOUT_HEIGHT)
-            .size(CALLOUT_WIDTH, CALLOUT_HEIGHT)
-            .skinPanel(spec)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+    // The card grows to fit its words, centred over the split: Red Dead's wide capitals cut a fixed
+    // 190 dp card to "AVOID FLYOV..." (seen 3 Dec on a Powai test drive).
+    Box(
+        Modifier.offset(p.x - CALLOUT_ROOM / 2, p.y - STALK_LENGTH - CALLOUT_HEIGHT).size(CALLOUT_ROOM, CALLOUT_HEIGHT),
+        contentAlignment = Alignment.Center,
     ) {
-      LevelGlyph(cue.cue.kind, spec.accent, spec.fg.copy(alpha = 0.55f), Modifier.size(26.dp))
-      Spacer(Modifier.width(8.dp))
-      SkinText(spec.title(cue.cue.kind.title), spec.title, spec.titleSize(17.sp, 18.sp), spec.fg, spacing = spec.titleSpacing)
+      Row(
+          Modifier.widthIn(min = CALLOUT_WIDTH).height(CALLOUT_HEIGHT).skinPanel(spec).padding(horizontal = 10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.Center,
+      ) {
+        LevelGlyph(cue.cue.kind, spec.accent, spec.fg.copy(alpha = 0.55f), Modifier.size(26.dp))
+        Spacer(Modifier.width(8.dp))
+        SkinText(spec.title(cue.cue.kind.title), spec.title, spec.titleSize(17.sp, 18.sp), spec.fg, spacing = spec.titleSpacing)
+      }
     }
   }
 }
@@ -148,6 +154,8 @@ fun LevelCallout(camera: CameraState, at: GeographicCoordinate, cue: CueAhead, s
 /** Closer than this the card says it plainly, without the distance. */
 private const val NOW_M = 60.0
 private val CALLOUT_WIDTH = 190.dp
+/** The widest the callout may grow. */
+private val CALLOUT_ROOM = 320.dp
 private val CALLOUT_HEIGHT = 44.dp
 private val STALK = 3.dp
 private val STALK_LENGTH = 26.dp
