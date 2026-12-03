@@ -698,13 +698,16 @@
 
   /**
    * GTA VI's two building shades (B.colors): dark blocks you can go into, light ones you can't. Which
-   * is which is fixed per building, from its OpenStreetMap id (the last digit is the element type, so
-   * it is dropped), about darkShare of them dark.
+   * is which is fixed per building, from its height and base height (the golden ratio spreads them),
+   * about darkShare of them dark. Not from its id: the tiles merge every building of one height into
+   * one feature and pick its id per tile, so a building on a tile edge took both shades and its roof
+   * striped where the tiles overlap (4 Dec). The app's BuildingShades.darkFor does the same sums.
    */
   function buildingColor(B) {
     if (!B.colors) return B.color;
     const C = B.colors;
-    const pick = ["%", ["floor", ["/", ["to-number", ["id"], 0], 10]], 10];
+    const k = ["+", ["floor", ["coalesce", ["get", "render_height"], 5]], ["*", ["floor", ["coalesce", ["get", "render_min_height"], 0]], 13]];
+    const pick = ["floor", ["/", ["%", ["+", ["*", k, 618034], 500000], 1000000], 100000]];
     return ["case", ["<", pick, Math.round(C.darkShare * 10)], C.dark, C.light];
   }
 

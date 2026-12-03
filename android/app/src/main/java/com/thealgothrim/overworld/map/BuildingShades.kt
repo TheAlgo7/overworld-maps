@@ -26,7 +26,6 @@ import org.maplibre.compose.expressions.dsl.asNumber
 import org.maplibre.compose.expressions.dsl.case
 import org.maplibre.compose.expressions.dsl.condition
 import org.maplibre.compose.expressions.dsl.const
-import org.maplibre.compose.expressions.dsl.div
 import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.dsl.floor
 import org.maplibre.compose.expressions.dsl.interpolate
@@ -34,8 +33,10 @@ import org.maplibre.compose.expressions.dsl.linear
 import org.maplibre.compose.expressions.dsl.lt
 import org.maplibre.compose.expressions.dsl.max
 import org.maplibre.compose.expressions.dsl.neq
+import org.maplibre.compose.expressions.dsl.plus
 import org.maplibre.compose.expressions.dsl.rem
 import org.maplibre.compose.expressions.dsl.switch
+import org.maplibre.compose.expressions.dsl.times
 import org.maplibre.compose.expressions.dsl.zoom
 import org.maplibre.compose.expressions.value.ColorValue
 import org.maplibre.compose.layers.Anchor
@@ -46,9 +47,16 @@ import org.maplibre.compose.sources.getBaseSource
 import org.maplibre.compose.util.MaplibreComposable
 
 /**
- * GTA VI's two building shades, one per building. The style picks the shade from each feature's
- * OpenStreetMap id, but a tower mapped in parts (a podium, the tower, a crown) comes as several
- * features with ids of their own, so one building showed both shades (Gaurav, 3 Dec, downtown
+ * GTA VI's two building shades, one per building, picked from its height (see [darkFor]). The
+ * style picked it from each feature's id, but OpenFreeMap's tiles merge every building of one
+ * height into one feature (341 houses in one South Beach tile), and each tile picks the merged
+ * feature's id on its own: one building on a tile edge came with a dark id in one tile and a light
+ * one in the next, and MapLibre draws the roofs in the strip the tiles share twice, so they striped
+ * dark and light (Gaurav, 4 Dec, the site's South Beach drive; 6 of the 16 buildings across one
+ * edge). The height is the same in every tile.
+ *
+ * Also, a tower mapped in parts (a podium, the tower, a crown) comes as several features of
+ * different heights, so one building showed both shades (Gaurav, 3 Dec, downtown
  * Miami; 7 of 17 multi-part towers in one tile). The tiles carry nothing tying a part to its
  * building except the building's outline (hide_3d), so the parts are matched to the outline they
  * sit in here, and each takes the outline's shade.
@@ -74,23 +82,39 @@ internal object BuildingShades {
 
   private fun parse(hex: String) = Color(android.graphics.Color.parseColor(hex))
 
-  /** The style's own pick for a feature: dark for about two in five ids. Kept in step with themes.js. */
-  fun darkById(id: Long): Boolean = (id / 10) % 10 < 4
+  /**
+   * A building's own shade from its render_height and render_min_height (5 and 0 when missing):
+   * dark for about two in five heights (round ones like 10, 20 and 30 m spread too), light for the
+   * 5 m of an untagged house: the golden ratio's fraction spreads the heights, in whole numbers so
+   * the map's expression ([heightPick], themes.js) makes the same sums exactly.
+   */
+  fun darkFor(height: Double, base: Double): Boolean {
+    val k = floor(height).toLong() + floor(base).toLong() * 13
+    return (k * 618_034 + 500_000) % 1_000_000 < 400_000
+  }
 
-  /** A building's shade and the size of the shape it was taken from (a bigger one wins later). */
-  data class Shade(val dark: Boolean, val area: Double)
+  fun darkFor(f: Footprint): Boolean = darkFor(f.height, f.base)
+
+  /** A building's shade, the size of the shape it was taken from (a bigger one wins later) and its [own] pick. */
+  data class Shade(val dark: Boolean, val area: Double, val own: Boolean = dark)
 
   /** One building's id and outer rings, each ring as lon, lat, lon, lat... */
-  class Footprint(val id: Long, val rings: List<DoubleArray>)
+  /** [base] and [height] in metres (render_min_height, render_height); [raised] false for an outline drawn only flat (hide_3d). */
+  class Footprint(val id: Long, val rings: List<DoubleArray>, val base: Double = 0.0, val height: Double = 5.0, val raised: Boolean = true)
 
   /**
    * Feature id to its shade, for every building in [footprints] that sits inside another: each
    * takes the shade of the largest shape its middle lies in (ties to the lower id). That covers a
    * tower mapped in parts inside its outline, and also two shapes mapped over each other at one
    * height, which flickered dark and light where their walls met (Gaurav, 3 Dec, Chhatarpur).
+   *
+   * Then raised pieces that overlap and stand together all take the shade of the biggest of them
+   * (see [joinOverlapping]): a tower standing across two podiums, or two wings mapped over each
+   * other, had its middle outside the others, kept its own shade, and the walls they share striped
+   * dark and light as the car moved (Gaurav, 4 Dec, downtown Miami on the head unit).
    */
   fun group(footprints: List<Footprint>): Map<Long, Shade> {
-    class Shape(val id: Long, val rings: List<DoubleArray>, val w: Double, val s: Double, val e: Double, val n: Double, val x: Double, val y: Double) {
+    class Shape(val id: Long, val rings: List<DoubleArray>, val w: Double, val s: Double, val e: Double, val n: Double, val x: Double, val y: Double, val f: Footprint) {
       val area = (e - w) * (n - s)
     }
     val shapes = ArrayList<Shape>(footprints.size)
@@ -102,7 +126,7 @@ internal object BuildingShades {
       var x = 0.0; var y = 0.0
       for (i in first.indices step 2) { x += first[i]; y += first[i + 1] }
       val count = first.size / 2
-      shapes += Shape(f.id, f.rings, w, s, e, n, x / count, y / count)
+      shapes += Shape(f.id, f.rings, w, s, e, n, x / count, y / count, f)
     }
     val out = HashMap<Long, Shade>()
     for (p in shapes) {
@@ -114,10 +138,97 @@ internal object BuildingShades {
       }
       val root = best ?: continue
       if (root.area < p.area || (root.area == p.area && root.id > p.id)) continue
-      out[p.id] = Shade(darkById(root.id), root.area)
+      out[p.id] = Shade(darkFor(root.f), root.area, darkFor(p.f))
+    }
+    val raised = shapes.filter { it.f.raised }
+    for (members in joinOverlapping(raised.map { Box(it.id, it.w, it.s, it.e, it.n, it.f) })) {
+      val lead = members.maxWith(compareBy<Box>({ areaM2(it.f) }, { -it.id }))
+      val dark = out[lead.id]?.dark ?: darkFor(lead.f)
+      // Bigger than any shade a member had, so the group's shade wins in GroupedBuildingLayers' merge, and the same every query.
+      val area = members.maxOf { out[it.id]?.area ?: ((it.e - it.w) * (it.n - it.s)) } * GROUP_AREA_LEAD
+      for (m in members) out[m.id] = Shade(dark, area, darkFor(m.f))
     }
     return out
   }
+
+  /** A raised piece's bounding box, for [joinOverlapping]. */
+  private class Box(val id: Long, val w: Double, val s: Double, val e: Double, val n: Double, val f: Footprint)
+
+  /**
+   * The groups (two or more ids) of raised pieces joined where two overlap by [MIN_OVERLAP_M2] or
+   * more and stand together for [MIN_SHARED_HEIGHT_M] or more. Measured on OpenFreeMap's zoom 14
+   * tiles (4 Dec): downtown Miami went from 16 striped pairs to none and Midtown Manhattan from 21
+   * to 1, with the share of dark buildings unchanged (0.43 to 0.40, 0.20 to 0.19).
+   */
+  private fun joinOverlapping(boxes: List<Box>): Collection<List<Box>> {
+    val parent = HashMap<Long, Long>()
+    fun find(id: Long): Long {
+      var x = id
+      while (true) {
+        val p = parent[x] ?: return x
+        if (p == x) return x
+        parent[x] = parent[p] ?: p
+        x = p
+      }
+    }
+    val sorted = boxes.sortedBy { it.w }
+    for (i in sorted.indices) {
+      val a = sorted[i]
+      for (j in i + 1 until sorted.size) {
+        val b = sorted[j]
+        if (b.w > a.e) break
+        if (a.id == b.id || b.s > a.n || b.n < a.s) continue
+        if (minOf(a.f.height, b.f.height) - maxOf(a.f.base, b.f.base) < MIN_SHARED_HEIGHT_M) continue
+        val (small, big) = if (areaM2(a.f) <= areaM2(b.f)) a to b else b to a
+        if (overlapM2(small.f, big.f) < MIN_OVERLAP_M2) continue
+        val ra = find(a.id); val rb = find(b.id)
+        if (ra != rb) parent[ra] = rb
+      }
+    }
+    return boxes.groupBy { find(it.id) }.values.filter { g -> g.distinctBy { it.id }.size > 1 }
+  }
+
+  private const val MIN_OVERLAP_M2 = 25.0
+  private const val MIN_SHARED_HEIGHT_M = 3.0
+  private const val GROUP_AREA_LEAD = 1.001
+
+  private fun metresPerDegree(lat: Double) = 111_320.0 * cos(Math.toRadians(lat)) to 110_540.0
+
+  /** A footprint's area in square metres (its outer rings). */
+  private fun areaM2(f: Footprint): Double {
+    var total = 0.0
+    for (r in f.rings) {
+      if (r.size < 6) continue
+      val (mx, my) = metresPerDegree(r[1])
+      var sum = 0.0
+      var j = r.size - 2
+      for (i in r.indices step 2) {
+        sum += (r[j] * mx) * (r[i + 1] * my) - (r[i] * mx) * (r[j + 1] * my)
+        j = i
+      }
+      total += kotlin.math.abs(sum) / 2
+    }
+    return total
+  }
+
+  /** About how many square metres of [small] lie inside [big]: an 8 x 8 grid over each of [small]'s rings. */
+  private fun overlapM2(small: Footprint, big: Footprint): Double {
+    var total = 0.0
+    for (r in small.rings) {
+      var w = Double.MAX_VALUE; var s = Double.MAX_VALUE; var e = -Double.MAX_VALUE; var n = -Double.MAX_VALUE
+      for (i in r.indices step 2) { w = minOf(w, r[i]); e = maxOf(e, r[i]); s = minOf(s, r[i + 1]); n = maxOf(n, r[i + 1]) }
+      val (mx, my) = metresPerDegree((s + n) / 2)
+      val cell = (e - w) * mx * (n - s) * my / (GRID * GRID)
+      for (gx in 0 until GRID) for (gy in 0 until GRID) {
+        val x = w + (e - w) * (gx + 0.5) / GRID
+        val y = s + (n - s) * (gy + 0.5) / GRID
+        if (inside(x, y, r) && big.rings.any { inside(x, y, it) }) total += cell
+      }
+    }
+    return total
+  }
+
+  private const val GRID = 8
 
   /** The zoom 14 tiles (the zoom the buildings come at) that [box] covers, as west, east, north, south. */
   fun tiles(box: org.maplibre.spatialk.geojson.BoundingBox): List<Int> {
@@ -141,7 +252,10 @@ internal object BuildingShades {
               else -> return@mapNotNull null
             }
         val rings = polygons.mapNotNull { rings -> rings.firstOrNull()?.takeIf { it.size >= 3 }?.let { ring -> DoubleArray(ring.size * 2).also { a -> ring.forEachIndexed { i, pt -> a[2 * i] = pt.longitude(); a[2 * i + 1] = pt.latitude() } } } }
-        if (rings.isEmpty()) null else Footprint(id, rings)
+        if (rings.isEmpty()) return@mapNotNull null
+        fun number(key: String) = runCatching { if (f.hasProperty(key)) f.getNumberProperty(key)?.toDouble() else null }.getOrNull()
+        val flatOnly = runCatching { f.hasProperty("hide_3d") && f.getBooleanProperty("hide_3d") == true }.getOrDefault(false)
+        Footprint(id, rings, base = number("render_min_height") ?: 0.0, height = number("render_height") ?: 5.0, raised = !flatOnly)
       }
 
   private fun inside(x: Double, y: Double, ring: DoubleArray): Boolean {
@@ -204,19 +318,15 @@ fun GroupedBuildingLayers(styleJson: String?, camera: CameraState) {
             }
             // Only the buildings whose shade differs from their own pick go into the colour
             // expression, which MapLibre re-runs over every building when it changes.
-            if (changed) groups = known.entries.filter { (id, shade) -> shade.dark != BuildingShades.darkById(id) }.associate { it.key to it.value.dark }
+            if (changed) groups = known.entries.filter { (_, shade) -> shade.dark != shade.own }.associate { it.key to it.value.dark }
           }
         }
   }
   val (dark, light) = shades
-  val byId: Expression<ColorValue> =
-      switch(
-          condition((floor(featureId() / const(10f)) % const(10)) lt const(4), const(dark)),
-          fallback = const(light),
-      )
+  val byHeight: Expression<ColorValue> = switch(condition(heightPick() lt const(400_000), const(dark)), fallback = const(light))
   val colour: Expression<ColorValue> =
-      if (groups.isEmpty()) byId
-      else switch(featureId(), *groups.map { (id, d) -> case(id, const(if (d) dark else light)) }.toTypedArray(), fallback = byId)
+      if (groups.isEmpty()) byHeight
+      else switch(featureId(), *groups.map { (id, d) -> case(id, const(if (d) dark else light)) }.toTypedArray(), fallback = byHeight)
   // Each above the style's own layer of the same kind, which it hides for this (StyleCache.json):
   // the flat one under the roads, the raised one over them. Raised under the roads, streets and
   // bridges were painted across the towers' walls (seen in the car, 3 Dec).
@@ -247,6 +357,10 @@ fun GroupedBuildingLayers(styleJson: String?, camera: CameraState) {
     )
   }
 }
+
+/** [BuildingShades.darkFor] as an expression: 0 to 999 999, dark under 400 000. */
+private fun heightPick() =
+    ((floor(feature["render_height"].asNumber(const(5f))) + floor(feature["render_min_height"].asNumber(const(0f))) * const(13)) * const(618_034) + const(500_000)) % const(1_000_000)
 
 private fun featureId() = feature.id<org.maplibre.compose.expressions.value.NumberValue<Number>>().asNumber(const(0))
 
