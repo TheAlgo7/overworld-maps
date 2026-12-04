@@ -269,6 +269,7 @@ private fun SettingsBody(spec: SkinSpec, theme: OverworldTheme) {
         if (theme.buildings3d) add(Triple("3D buildings", details.buildings3d) { store.setCarDetails(details.copy(buildings3d = !details.buildings3d)) })
         if (live) add(Triple("Traffic everywhere", details.traffic) { store.setCarDetails(details.copy(traffic = !details.traffic)) })
         add(Triple("Traffic lights", details.signals) { store.setCarDetails(details.copy(signals = !details.signals)) })
+        add(Triple("North marker", details.north) { store.setCarDetails(details.copy(north = !details.north)) })
         if (live) add(Triple("Incidents", details.incidents) { store.setCarDetails(details.copy(incidents = !details.incidents)) })
         add(Triple("Game HUD", gameHud) { store.setCarGameHud(!gameHud) })
         add(Triple("Camera beep", beep) { AppModule.viewModel.setCameraBeep(!beep) })

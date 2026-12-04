@@ -416,7 +416,8 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
               // line, so with it N and W huddled round the arrow whenever north was behind (13 Nov).
               bottom = maxOf(mapRoom.calculateBottomPadding(), safe.calculateBottomPadding()),
           )
-      MinimapEdge(theme, mapState.cameraState, uiState.routeGeometry?.lastOrNull(), room, avoid = listOfNotNull(speedBox, streetBox, creditBox))
+      val north = AppModule.themeStore.details.collectAsState().value.north
+      MinimapEdge(theme, mapState.cameraState, uiState.routeGeometry?.lastOrNull(), room, avoid = listOfNotNull(speedBox, streetBox, creditBox), showNorth = north)
     }
 
     // Under You or Settings the map still shows faintly, as behind a game's pause menu, but not the

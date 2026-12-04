@@ -122,8 +122,8 @@ object ProblemReport {
       appendLine()
       appendLine("Car: Car App API ${carApi ?: "?"}, screen ${carScreen ?: "never connected"}, cluster ${clusterScreen ?: "none"}, says ${when (vm.carDarkNow) { true -> "night"; false -> "day"; null -> "nothing" }}")
       appendLine("Car theme ${store.carTheme.value.id}, time of day ${store.carMapTime.value}, palette now ${vm.carMapVariant.value ?: "day"}, game HUD ${store.carGameHud.value}, Overworld's own lists ${store.carThemedLists.value}")
-      appendLine("Car details: place icons ${carDetails.placeIcons}, 3D ${carDetails.buildings3d}, traffic everywhere ${carDetails.traffic}, lights ${carDetails.signals}, incidents ${carDetails.incidents}, + Cam ${store.carCamButton.value}")
-      appendLine("Phone theme ${store.theme.value.id}, time of day ${store.mapTime.value}; details: place icons ${details.placeIcons}, 3D ${details.buildings3d}, traffic ${details.traffic}, lights ${details.signals}, incidents ${details.incidents}")
+      appendLine("Car details: place icons ${carDetails.placeIcons}, 3D ${carDetails.buildings3d}, traffic everywhere ${carDetails.traffic}, lights ${carDetails.signals}, incidents ${carDetails.incidents}, north ${carDetails.north}, + Cam ${store.carCamButton.value}")
+      appendLine("Phone theme ${store.theme.value.id}, time of day ${store.mapTime.value}; details: place icons ${details.placeIcons}, 3D ${details.buildings3d}, traffic ${details.traffic}, lights ${details.signals}, incidents ${details.incidents}, north ${details.north}")
       appendLine("Google routes ${store.useGoogle.value}, voice ${!AppModule.ttsObserver.isMuted}, camera beep ${vm.cameraBeep.value}, live traffic ${AppModule.traffic.hasLiveTraffic}, routes last from ${AppModule.routes.lastSource}")
       appendLine()
       if (state.isNavigating()) {

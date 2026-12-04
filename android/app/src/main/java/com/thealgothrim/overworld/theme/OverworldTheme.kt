@@ -147,6 +147,8 @@ data class MapDetails(
     val buildings3d: Boolean = true,
     /** The game's shop and place icons. */
     val placeIcons: Boolean = true,
+    /** The minimap's north marker on the map's edge (Red Dead: the rim's four letters). */
+    val north: Boolean = true,
 )
 
 /** The time-of-day setting for themes with day and night palettes. A saved "DUSK" (before 3 Dec) reads as Auto. */
@@ -344,6 +346,7 @@ class ThemeStore(context: Context) {
           incidents = prefs.getBoolean("detail_incidents", true),
           buildings3d = prefs.getBoolean("detail_buildings3d", true),
           placeIcons = prefs.getBoolean("detail_place_icons", true),
+          north = prefs.getBoolean("detail_north", true),
       )
   )
   /** Map details, like Google Maps' layers: live traffic, traffic lights and incidents. */
@@ -357,6 +360,7 @@ class ThemeStore(context: Context) {
       putBoolean("detail_incidents", d.incidents)
       putBoolean("detail_buildings3d", d.buildings3d)
       putBoolean("detail_place_icons", d.placeIcons)
+      putBoolean("detail_north", d.north)
     }
   }
 
@@ -371,6 +375,7 @@ class ThemeStore(context: Context) {
             // review 19 Nov; Gaurav 21 Nov). A new key, so every car starts off: the old one
             // ("detail_car_place_icons") was saved as on whenever any other car detail changed.
             placeIcons = prefs.getBoolean("car_detail_place_icons", false),
+            north = prefs.getBoolean("car_detail_north", true),
         )
       }
   )
@@ -385,6 +390,7 @@ class ThemeStore(context: Context) {
       putBoolean("car_detail_incidents", d.incidents)
       putBoolean("car_detail_buildings3d", d.buildings3d)
       putBoolean("car_detail_place_icons", d.placeIcons)
+      putBoolean("car_detail_north", d.north)
     }
   }
 

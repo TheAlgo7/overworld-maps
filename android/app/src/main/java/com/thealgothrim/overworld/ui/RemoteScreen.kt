@@ -406,6 +406,8 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
       SkinDivider(spec)
       ToggleRow(spec, "Traffic lights", "Signals along your route.", checked = details.signals) { store.setCarDetails(details.copy(signals = !details.signals)) }
       SkinDivider(spec)
+      ToggleRow(spec, "North marker", "The N at the edge of the car's map.", checked = details.north) { store.setCarDetails(details.copy(north = !details.north)) }
+      SkinDivider(spec)
       ToggleRow(spec, "Incidents", if (live) "Accidents, works and closures, with alerts." else "Needs a free TomTom key.", checked = details.incidents && live, enabled = live) {
         store.setCarDetails(details.copy(incidents = !details.incidents))
       }

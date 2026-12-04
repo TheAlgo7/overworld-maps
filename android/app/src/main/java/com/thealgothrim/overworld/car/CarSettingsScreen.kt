@@ -67,6 +67,7 @@ internal fun carSettingsTemplate(withBack: Boolean): ListTemplate {
             }
           }
           .addItem(toggle("Place icons", "Shops, food, petrol and more on the map.", details.placeIcons) { store.setCarDetails(details.copy(placeIcons = it)) })
+          .addItem(toggle("North marker", "The N at the map's edge. Off if it distracts you.", details.north) { store.setCarDetails(details.copy(north = it)) })
           .apply {
             if (live) addItem(toggle("Traffic on every road", "Your route always shows its own.", details.traffic) { store.setCarDetails(details.copy(traffic = it)) })
             if (theme.buildings3d) addItem(toggle("3D buildings", null, details.buildings3d) { store.setCarDetails(details.copy(buildings3d = it)) })

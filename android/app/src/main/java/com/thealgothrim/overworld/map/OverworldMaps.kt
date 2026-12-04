@@ -234,6 +234,8 @@ fun OverworldCarMap(
         room = if (gameHud) stable else PaddingValues(bottom = visibleBottom),
         avoid = if (gameHud) com.thealgothrim.overworld.ui.CarHudBlocks.all else listOfNotNull(timeCard, driveInfoBox),
         cards = !gameHud,
+        // The waypoint on the edge stays: it says where the trip ends (Settings > North marker).
+        showNorth = details.north,
     )
     if (!gameHud) {
       // Android Auto's cards hold the turn and the time; the map keeps the drive's own facts, in

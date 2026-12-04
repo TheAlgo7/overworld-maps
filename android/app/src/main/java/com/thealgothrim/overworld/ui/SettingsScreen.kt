@@ -264,6 +264,7 @@ private fun DisplayTab(phoneTheme: OverworldTheme, spec: SkinSpec, selected: Str
           Setting("Place icons", "The game's shop, food and petrol icons on the map. Tap one there to go to it.", onOff(details.placeIcons)) { setDetails(details.copy(placeIcons = !details.placeIcons)) },
           if (theme.buildings3d) Setting("3D buildings", "Buildings stand up like on the GTA VI minimap. Off lays them flat, which is lighter work for the phone.", onOff(details.buildings3d)) { setDetails(details.copy(buildings3d = !details.buildings3d)) } else null,
           Setting("Traffic lights", "Signals along your route, from OpenStreetMap.", onOff(details.signals)) { setDetails(details.copy(signals = !details.signals)) },
+          Setting("North marker", "The N at the map's edge (Red Dead: its N, E, S and W). Off if it distracts you.", onOff(details.north)) { setDetails(details.copy(north = !details.north)) },
           if (live) Setting("Incidents", "Accidents, road works, closures and jams, with alerts ahead.", onOff(details.incidents)) { setDetails(details.copy(incidents = !details.incidents)) } else null,
           if (live) Setting("Traffic on every road", "Your route always shows its own traffic. This colours all roads: amber slow, red jammed.", onOff(details.traffic)) { setDetails(details.copy(traffic = !details.traffic)) } else null,
       ),

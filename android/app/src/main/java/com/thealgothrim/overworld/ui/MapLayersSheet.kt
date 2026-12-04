@@ -127,6 +127,10 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
       ToggleRow(spec, "Place icons", "The game's shop, food and petrol icons. Tap one to go there.", checked = details.placeIcons) {
         store.setDetails(details.copy(placeIcons = !details.placeIcons))
       }
+      SkinDivider(spec)
+      ToggleRow(spec, "North marker", "The N at the map's edge (Red Dead: its N, E, S and W). Off if it distracts you.", checked = details.north) {
+        store.setDetails(details.copy(north = !details.north))
+      }
       if (theme.buildings3d) {
         SkinDivider(spec)
         ToggleRow(
