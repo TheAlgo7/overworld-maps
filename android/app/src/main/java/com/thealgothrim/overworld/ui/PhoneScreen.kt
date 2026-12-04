@@ -111,6 +111,8 @@ fun PhoneScreen(viewModel: OverworldViewModel = AppModule.viewModel) {
 private fun CarRemoteBar(onRemote: () -> Unit) {
   val theme by AppModule.themeStore.theme.collectAsState()
   val spec = theme.spec
+  // The bar sits behind the status icons, in the world's base page colour.
+  StatusBars.Over(darkBehind = theme.dark)
   Row(
       Modifier.fillMaxWidth()
           .background(theme.page)
@@ -142,6 +144,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
   /** The speed readout's and street name's places in the window, for the edge markers to step round. */
   var speedBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
   var streetBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+  var creditBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
   // What the driving cards leave clear of the window (see NavigationLayer).
   var mapRoom by remember { mutableStateOf(PaddingValues(0.dp)) }
   val defaults = navigationCameraOptions()
@@ -413,7 +416,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
               // line, so with it N and W huddled round the arrow whenever north was behind (13 Nov).
               bottom = maxOf(mapRoom.calculateBottomPadding(), safe.calculateBottomPadding()),
           )
-      MinimapEdge(theme, mapState.cameraState, uiState.routeGeometry?.lastOrNull(), room, avoid = listOfNotNull(speedBox, streetBox))
+      MinimapEdge(theme, mapState.cameraState, uiState.routeGeometry?.lastOrNull(), room, avoid = listOfNotNull(speedBox, streetBox, creditBox))
     }
 
     // Under You or Settings the map still shows faintly, as behind a game's pause menu, but not the
@@ -484,6 +487,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                 onMapRoom = { mapRoom = it },
                 onSpeedBox = { speedBox = it },
                 onStreetBox = { streetBox = it },
+                onCreditBox = { creditBox = it },
             )
         pickingArea ->
             OfflineAreaPicker(spec, mapState, mapArea ?: area) { message ->

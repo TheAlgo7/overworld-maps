@@ -125,6 +125,8 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
     } else viewModel.choose(place)
   }
 
+  // Painted in the car's world and time of day, which can differ from the phone's map.
+  StatusBars.Over(darkBehind = theme.isDark(variant))
   Box(Modifier.fillMaxSize().background(theme.pageFor(variant))) {
     Column(
         Modifier.fillMaxSize()

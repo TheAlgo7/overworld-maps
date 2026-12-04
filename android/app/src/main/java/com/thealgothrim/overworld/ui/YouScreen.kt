@@ -105,8 +105,10 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
     SavedPage.Lists -> {
       // Home and Work, side by side like Google's top of the You tab.
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PlaceTile(spec, "Home", saved.home?.name ?: "Set it from a place's Save", GameIcon.HOME, Modifier.weight(1f)) { saved.home?.let(onChoose) }
-        PlaceTile(spec, "Work", saved.work?.name ?: "Set it from a place's Save", GameIcon.WORK, Modifier.weight(1f)) { saved.work?.let(onChoose) }
+        // Unset, the hint may take two lines: on one it lost "Save", the only word that says what to
+        // do (Codex review, 5 Dec). A saved place's name stays on one.
+        PlaceTile(spec, "Home", saved.home?.name ?: "Set it from a place's Save", GameIcon.HOME, Modifier.weight(1f), subLines = if (saved.home == null) 2 else 1) { saved.home?.let(onChoose) }
+        PlaceTile(spec, "Work", saved.work?.name ?: "Set it from a place's Save", GameIcon.WORK, Modifier.weight(1f), subLines = if (saved.work == null) 2 else 1) { saved.work?.let(onChoose) }
       }
       Gap(10)
       SkinPanel(spec, Modifier.fillMaxWidth()) {
@@ -224,14 +226,14 @@ private fun ListRow(spec: SkinSpec, list: SavedList, places: Int, onClick: () ->
 }
 
 @Composable
-private fun PlaceTile(spec: SkinSpec, title: String, sub: String, icon: GameIcon, modifier: Modifier, onClick: () -> Unit) {
+private fun PlaceTile(spec: SkinSpec, title: String, sub: String, icon: GameIcon, modifier: Modifier, subLines: Int = 1, onClick: () -> Unit) {
   val shape = RoundedCornerShape(if (spec.rounded) 12.dp else 0.dp)
   Row(modifier.heightIn(min = 64.dp).clip(shape).background(spec.panel).clickable(onClick = onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
     GameIconView(icon, spec.accent, Modifier.size(24.dp))
     Spacer(Modifier.width(10.dp))
     Column {
       SkinText(spec.title(title), spec.title, spec.titleSize(17.sp, 18.sp), spec.fg, spacing = spec.titleSpacing)
-      SkinText(sub, spec.body, 13.sp, spec.sub, maxLines = 1)
+      SkinText(sub, spec.body, 13.sp, spec.sub, maxLines = subLines)
     }
   }
 }

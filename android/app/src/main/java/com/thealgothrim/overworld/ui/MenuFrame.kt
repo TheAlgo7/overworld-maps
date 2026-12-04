@@ -44,14 +44,7 @@ import com.thealgothrim.overworld.ui.vi.ViPrompts
 fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, violet: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
   // Every world's menu is dark, Red Dead's over its light parchment map too: light status bar
   // icons while it's open (they were black on near-black in Red Dead; review, 5 Dec).
-  val view = androidx.compose.ui.platform.LocalView.current
-  androidx.compose.runtime.DisposableEffect(view) {
-    val window = (view.context as? android.app.Activity)?.window
-    val bars = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
-    val was = bars?.isAppearanceLightStatusBars
-    bars?.isAppearanceLightStatusBars = false
-    onDispose { if (bars != null && was != null) bars.isAppearanceLightStatusBars = was }
-  }
+  StatusBars.Over(darkBehind = true)
   val scrim =
       when (theme.skin) {
         Skin.GTA -> Color(0xEB000000)
@@ -74,8 +67,10 @@ fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, vi
     // mid-scroll, rows slid under the prompt ("MILES", "NEW LIST", a toggle's On; review, 5 Dec).
     Column(
         Modifier.align(Alignment.TopStart)
-            .fillMaxWidth()
+            // Capped first, then filled: the other way round the cap did nothing and menus
+            // stretched across a landscape phone (Codex review, 5 Dec).
             .widthIn(max = 480.dp)
+            .fillMaxWidth()
             .padding(bottom = PROMPT_ROOM)
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, top = 16.dp, end = 16.dp)

@@ -150,7 +150,9 @@ fun BoxScope.PreviewLayer(
             walking -> "Arrive at ${arrivalClock(seconds)}  ·  walking at ${prefs.walkPace.value.kmh} km/h"
             else -> "Arrive at ${arrivalClock(seconds)}${if (eta == null) "  ·  typical traffic" else "  ·  live traffic"}"
           },
-          spec.body, 14.sp, if (testDrive) spec.accent else spec.sub, Modifier.padding(top = 4.dp), maxLines = 2,
+          // In the body colour: Red Dead's and Algothrim's red on their dark panels was hard to read
+          // (Codex review, 5 Dec). The Start button below already says "test drive".
+          spec.body, 14.sp, if (testDrive) spec.fg else spec.sub, Modifier.padding(top = 4.dp), maxLines = 2,
       )
       Spacer(Modifier.height(14.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -198,6 +200,8 @@ fun BoxScope.NavigationLayer(
     onSpeedBox: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
     /** Where the street name sits (px), or null: the edge markers step round it too. */
     onStreetBox: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
+    /** The OpenStreetMap credit's line, for the edge markers to step round (null when gone). */
+    onCreditBox: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
 ) {
   var expanded by remember { mutableStateOf(false) }
   val progress = uiState.progress
@@ -288,7 +292,13 @@ fun BoxScope.NavigationLayer(
         }
       }
     }
-    MapCredit(spec, Modifier.align(Alignment.End).padding(end = 12.dp, top = 2.dp, bottom = 6.dp))
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onCreditBox(null) } }
+    MapCredit(
+        spec,
+        Modifier.align(Alignment.End)
+            .padding(end = 12.dp, top = 2.dp, bottom = 6.dp)
+            .onGloballyPositioned { c -> onCreditBox(c.boundsInRoot().takeIf { it.width > 0f && it.height > 0f }) },
+    )
 
     if (progress != null) {
       // From the sheet itself, not the street line above it: the arrow sits just over that line,
