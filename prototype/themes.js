@@ -40,10 +40,15 @@
     buildings3d: { colors: { light: "#3c507f", dark: "#22345f", darkShare: 0.4 }, opacity: 1, heightScale: 1, minHeight: 4, gradient: false },
     buildingEdge: "#25365c",
     bridge: { lift: 5.0, face: 1.7, faceColor: "#445886", edge: "#a9a9b5", shadow: { color: "#05061a", opacity: 0.5 } },
-    light: { color: "#ffffff", intensity: 0.08 },
+    // Straight overhead: every wall then takes the same light, one flat tone a shade under its roof,
+    // as in the game (clips 06, 16: walls about 3 to 5 in 100 darker than roofs). From the side, each
+    // face of a block came out a different shade (review, 5 Dec).
+    light: { color: "#ffffff", intensity: 0.05, polar: 0 },
     rail: "#5d6080",
     roads: {
-      motorway: { fill: "#9494a0", casing: null },
+      // Square ends: where the interstate stops on Marine Drive a round one bulged past the road it
+      // meets, a blob on the seafront (review, 5 Dec). Within one road the bends join round anyway.
+      motorway: { fill: "#9494a0", casing: null, cap: "butt" },
       ramp: { fill: "#686c83", casing: null },
       major: { fill: "#686c83", casing: null },
       mid: { fill: "#686c83", casing: null },
@@ -149,7 +154,9 @@
         // HUD panels: black at ~73%. Health green for arrival, waypoint purple for accents.
         bg: "rgba(0,0,0,0.73)", fg: "#fefefe", sub: "#b5b5b5", accent: "#a44cf2", good: "#359a47",
         border: "rgba(255,255,255,0.08)", font: "'Barlow Condensed', sans-serif", fontKey: "condensed", weight: 600, upper: true,
-        card: "#522679",
+        // Android Auto's turn card: the world's darkest colour, his pick 21 Nov. It was only ever set in
+        // the generated ThemeTokens.kt, so the next export (23 Nov) brought the coloured cards back.
+        card: "#111111",
       },
       overlay: null,
     },
@@ -252,7 +259,9 @@
       hud: {
         bg: "rgba(10,9,8,0.78)", fg: "#e6e6e6", sub: "#aca8a6", accent: "#cc0000", good: "#fef390",
         border: "rgba(230,230,230,0.22)", font: "'IM Fell English', serif", fontKey: "serif", weight: 400, upper: true,
-        card: "#7a0e1d",
+        // Android Auto's turn card: the world's darkest colour, his pick 21 Nov. It was only ever set in
+        // the generated ThemeTokens.kt, so the next export (23 Nov) brought the coloured cards back.
+        card: "#1b1611",
       },
       overlay: "paper",
     },
@@ -310,14 +319,15 @@
         buildingEdge: "#6d85a6",
         // Flyovers: blue-grey sides like the buildings, white kerbs like the lane lines (clip 06).
         bridge: { lift: 5.0, face: 1.7, faceColor: "#93a7c4", edge: "#e9ebe3", shadow: { color: "#6f7784", opacity: 0.3 } },
-        light: { color: "#ffffff", intensity: 0.08 },
+        // Overhead, as at night (walls one flat tone a shade under the roof).
+        light: { color: "#ffffff", intensity: 0.05, polar: 0 },
         rail: "#b8bcc6",
         roadScale: 1.8,
         ramps: true,
         roads: {
           // Interstates cream #D0C8AA, each lane parted by a white line; every other road #CECFD8;
           // car parks and service lanes a step darker, #BBBBC7.
-          motorway: { fill: "#d0c8aa", casing: null },
+          motorway: { fill: "#d0c8aa", casing: null, cap: "butt" },
           // Slip roads in the street colour, peeling off the cream lanes, the way the game draws
           // them (clip 06), so a ramp and the street it runs into read as one road (Gaurav, 3 Dec,
           // Overtown: the cream ramp ended on the grey street with a sudden change).
@@ -362,7 +372,9 @@
         // Dark slate glass, like the mission HUD's boxes; mint for good news (the ally blip).
         bg: "rgba(28,27,38,0.86)", fg: "#f1f3f7", sub: "#a1a6b4", accent: "#fb74a5", good: "#4be3c4",
         border: "rgba(255,255,255,0.14)", font: "'Barlow Condensed', sans-serif", fontKey: "condensed", weight: 600, upper: true,
-        card: "#7a2d52",
+        // Android Auto's turn card: the world's darkest colour, his pick 21 Nov. It was only ever set in
+        // the generated ThemeTokens.kt, so the next export (23 Nov) brought the coloured cards back.
+        card: "#2a0f1c",
       },
       overlay: null,
     },
@@ -436,7 +448,9 @@
         // pale crimson there read as a warning (emulator, 23 Nov).
         bg: "rgba(10,10,11,0.9)", fg: "#f2f2f2", sub: "#bfbfbf", accent: "#c9183c", good: "#62d394",
         border: "rgba(255,255,255,0.1)", font: "'Montserrat', sans-serif", fontKey: "sans", weight: 600, upper: false,
-        card: "#3b0a17",
+        // Android Auto's turn card: the world's darkest colour, his pick 21 Nov. It was only ever set in
+        // the generated ThemeTokens.kt, so the next export (23 Nov) brought the coloured cards back.
+        card: "#0a0a0b",
       },
       overlay: null,
     },
@@ -633,7 +647,7 @@
       out.push({
         id: `${tag}-${g.key}`, type: "line", source: "omt", "source-layer": "transportation",
         minzoom: g.minzoom, filter: classFilter(g.classes, brunnel, g.ramp),
-        layout: { "line-cap": brunnel || spec.dash ? "butt" : "round", "line-join": "round", ...sortKey },
+        layout: { "line-cap": brunnel || spec.dash ? "butt" : spec.cap || "round", "line-join": "round", ...sortKey },
         paint,
       });
     }
@@ -1232,6 +1246,15 @@
       const hasIcon = ["any",
         ["match", ["get", "class"], [...iconClasses], true, false],
         ["match", ["get", "subclass"], [...iconSubclasses], true, false]];
+      // Everyday services wait for the closest zoom and stay off the car: toilets, cash machines
+      // and banks, post, schools and gyms crowded every block at street zoom in all four worlds,
+      // where the games show only the places you'd go to (both reviews, 5 Dec). Food, fuel, shops,
+      // hospitals, parking and landmarks keep their zooms.
+      const MINOR = ["toilet", "bank", "post", "school", "gym"];
+      const minorClasses = groups.filter(([name]) => MINOR.includes(name)).flatMap(([, classes]) => classes);
+      const notMinor = ["!", ["any",
+        ["match", ["get", "class"], minorClasses, true, false],
+        ["match", ["get", "subclass"], minorClasses.filter((c) => c !== "shop"), true, false]]];
       const rankAtMost = (n) => ["<=", ["coalesce", ["get", "rank"], 99], n];
       // Which icon wins a crowded corner goes by rank in four bands (1-5, 6-15, 16-30, the rest),
       // not by OpenStreetMap's rank itself: MapLibre draws a separate batch for every distinct
@@ -1254,12 +1277,12 @@
       layers.push({
         id: "poi-blips", type: "symbol", source: "omt", "source-layer": "poi", minzoom,
         ...(car ? {} : { maxzoom: 16 }),
-        filter: ["all", hasIcon, rankAtMost(15)], layout: blipLayout,
+        filter: ["all", hasIcon, notMinor, rankAtMost(15)], layout: blipLayout,
       });
       if (!car) {
         layers.push({
           id: "poi-blips-near", type: "symbol", source: "omt", "source-layer": "poi", minzoom: Math.max(16, minzoom), maxzoom: 17,
-          filter: ["all", hasIcon, rankAtMost(30)], layout: blipLayout,
+          filter: ["all", hasIcon, notMinor, rankAtMost(30)], layout: blipLayout,
         });
         layers.push({
           id: "poi-blips-close", type: "symbol", source: "omt", "source-layer": "poi", minzoom: 17,
@@ -1335,7 +1358,7 @@
       layers,
     };
     // Lights the raised buildings: walls a shade darker than roofs, tinted with the time of day.
-    if (m.light) style.light = { anchor: "viewport", color: m.light.color, intensity: m.light.intensity, position: [1.15, 210, 30] };
+    if (m.light) style.light = { anchor: "viewport", color: m.light.color, intensity: m.light.intensity, position: [1.15, 210, m.light.polar ?? 30] };
     return style;
   }
 

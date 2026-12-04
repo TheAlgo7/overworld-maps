@@ -93,7 +93,9 @@ internal fun PlaceSheet(
               lists.takeIf { it.isNotEmpty() }?.let { l -> "Saved in " + l.joinToString(" & ") { listTitle(it.name, it.emoji) } },
               "Labelled".takeIf { mine?.label != null && lists.isEmpty() },
           )
-      if (tags.isNotEmpty()) SkinText(tags.joinToString("  ·  "), spec.body, 14.sp, spec.good, Modifier.padding(top = 6.dp), maxLines = 2)
+      // Algothrim keeps its green for good news (a clear-road ETA); a distance isn't news, so it's
+      // in the brand's white (his call, settled with Codex, 5 Dec). The games keep their own colour.
+      if (tags.isNotEmpty()) SkinText(tags.joinToString("  ·  "), spec.body, 14.sp, if (spec.algo) spec.fg else spec.good, Modifier.padding(top = 6.dp), maxLines = 2)
       mine?.note?.let { note ->
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
           GameIconView(GameIcon.NOTE, spec.sub, Modifier.size(18.dp).padding(top = 1.dp))

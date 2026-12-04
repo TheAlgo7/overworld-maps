@@ -124,18 +124,23 @@ fun LevelCallout(camera: CameraState, at: GeographicCoordinate, cue: CueAhead, s
     val p = projection.screenLocationFromPosition(target)
     val left = room.calculateLeftPadding(LayoutDirection.Ltr)
     val right = maxWidth - room.calculateRightPadding(LayoutDirection.Ltr)
-    val top = room.calculateTopPadding() + CALLOUT_HEIGHT
+    val top = room.calculateTopPadding()
     val bottom = maxHeight - room.calculateBottomPadding()
     if (p.x < left || p.x > right || p.y < top || p.y > bottom) return@BoxWithConstraints
+    // Hung below the split, over the road the car is already on, so the fork ahead stays in view:
+    // above it, the card covered the very carriageways to choose between (both reviews, 5 Dec).
+    // Above only when there's no room below, and not at all when there's room for neither.
+    val below = p.y + STALK_LENGTH + CALLOUT_HEIGHT <= bottom
+    if (!below && p.y - STALK_LENGTH - CALLOUT_HEIGHT < top) return@BoxWithConstraints
     // A point past the horizon of the tilted car map still projects into the frame: check the ground there is the split.
     val back = projection.positionFromScreenLocation(p)
     if (kotlin.math.abs(back.latitude - at.lat) * 111_320.0 > BACK_SLACK_M || kotlin.math.abs(back.longitude - at.lng) * 97_000.0 > BACK_SLACK_M) return@BoxWithConstraints
-    Box(Modifier.offset(p.x - STALK / 2, p.y - STALK_LENGTH).size(STALK, STALK_LENGTH).background(spec.accent))
+    Box(Modifier.offset(p.x - STALK / 2, if (below) p.y else p.y - STALK_LENGTH).size(STALK, STALK_LENGTH).background(spec.accent))
     Box(Modifier.offset(p.x - DOT / 2, p.y - DOT / 2).size(DOT).clip(CircleShape).background(spec.accent))
     // The card grows to fit its words, centred over the split: Red Dead's wide capitals cut a fixed
     // 190 dp card to "AVOID FLYOV..." (seen 3 Dec on a Powai test drive).
     Box(
-        Modifier.offset(p.x - CALLOUT_ROOM / 2, p.y - STALK_LENGTH - CALLOUT_HEIGHT).size(CALLOUT_ROOM, CALLOUT_HEIGHT),
+        Modifier.offset(p.x - CALLOUT_ROOM / 2, if (below) p.y + STALK_LENGTH else p.y - STALK_LENGTH - CALLOUT_HEIGHT).size(CALLOUT_ROOM, CALLOUT_HEIGHT),
         contentAlignment = Alignment.Center,
     ) {
       Row(

@@ -140,8 +140,11 @@ fun MinimapEdge(
       return DpOffset(x, y)
     }
 
-    /** Where a ray from [origin], [angle] degrees clockwise from screen-up, meets the border. */
-    fun border(angle: Double): DpOffset {
+    /**
+     * Where a ray from [origin], [angle] degrees clockwise from screen-up, meets the border. [reach]:
+     * how far past its centre the marker points out along the ray, kept clear of the boxes too.
+     */
+    fun border(angle: Double, reach: Dp = 0.dp): DpOffset {
       val r = Math.toRadians(angle)
       val dx = sin(r)
       val dy = -cos(r)
@@ -152,7 +155,7 @@ fun MinimapEdge(
       // Stop where the ray would enter the box to avoid (grown by a marker's half width), so the
       // marker sits beside it, still in its direction.
       for (a in avoid) {
-        val m = AVOID_MARGIN.value
+        val m = AVOID_MARGIN.value + reach.value
         val x0 = a.left / px - m
         val x1 = a.right / px + m
         val y0 = a.top / px - m
@@ -192,7 +195,9 @@ fun MinimapEdge(
         RdrLetter("E", border(north + 90), 15)
         RdrLetter("S", border(north + 180), 15)
         RdrLetter("W", border(north + 270), 15)
-        val n = border(north)
+        // Its arrow reaches 25 dp out: stopped only a letter's width short of the street plaque, the
+        // arrow ran into it (RDR2 - 09, review 5 Dec).
+        val n = border(north, reach = RDR_ARROW_REACH)
         RdrNorthArrow(n, north)
         RdrLetter("N", n, 19)
       }
@@ -353,3 +358,6 @@ private val AVOID_MARGIN = 15.dp
 private val NORTH_SIZE = 26.dp
 private val WAYPOINT_SIZE = 20.dp
 private val PAPER = Color(0xFFE8D9BC)
+
+/** How far Red Dead's north arrow reaches past its letter's centre, less the margin every marker gets. */
+private val RDR_ARROW_REACH = 16.dp

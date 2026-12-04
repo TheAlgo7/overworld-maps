@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
@@ -211,12 +213,26 @@ fun OverworldCarMap(
     }
     // The minimap's north and, when the destination is off the map, its waypoint on the edge.
     val destination = (uiState.routeGeometry?.takeIf { uiState.isNavigating() } ?: planner.preview?.route?.geometry)?.lastOrNull()
+    // With Android Auto's cards: the time card's box (where Android Auto draws it, the same sums as
+    // CarDriveInfo's place above it) and our speed row, for the markers to step round. They had only
+    // the old game HUD's boxes, so the N slid in under the time card (GTA V - 43; review, 5 Dec).
+    var driveInfoBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val surfaceSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val cardStart = aaCardStart(surfaceArea)
+    val timeCard =
+        with(density) {
+          androidx.compose.ui.geometry.Rect(0f, surfaceSize.height - AA_TIME_CARD_BLOCK.toPx(), (cardStart + AA_CARD_WIDTH).toPx(), surfaceSize.height.toFloat())
+        }
+    // The bottom of what the car shows, plus half a marker: on the screen's very edge the N was cut
+    // in half by the head unit's bottom (Algothrim - 40, 42).
+    val visibleBottom =
+        with(density) { surfaceArea?.visibleArea?.let { (surfaceSize.height - it.bottom).coerceAtLeast(0).toDp() } ?: 0.dp } + 8.dp
     MinimapEdge(
         theme, mapState.cameraState, destination,
         // The old HUD kept the edge clear. With Android Auto's cards the markers ride the screen's
         // own border and step past the cards (see MinimapEdge's cards).
-        room = if (gameHud) stable else PaddingValues(0.dp),
-        avoid = com.thealgothrim.overworld.ui.CarHudBlocks.all,
+        room = if (gameHud) stable else PaddingValues(bottom = visibleBottom),
+        avoid = if (gameHud) com.thealgothrim.overworld.ui.CarHudBlocks.all else listOfNotNull(timeCard, driveInfoBox),
         cards = !gameHud,
     )
     if (!gameHud) {
@@ -228,7 +244,9 @@ fun OverworldCarMap(
       CompositionLocalProvider(LocalIconSkin provides theme.skin) {
         com.thealgothrim.overworld.ui.CarDriveInfo(
             theme, uiState, extras,
-            Modifier.align(Alignment.BottomStart).padding(start = aaCardStart(surfaceArea), bottom = AA_TIME_CARD_BLOCK),
+            Modifier.align(Alignment.BottomStart)
+                .padding(start = aaCardStart(surfaceArea), bottom = AA_TIME_CARD_BLOCK)
+                .onGloballyPositioned { c -> driveInfoBox = c.boundsInRoot().takeIf { it.width > 0f && it.height > 0f } },
         )
       }
     }
@@ -497,7 +515,22 @@ private fun OverworldLayers(
   } else if (previewRoute != null && previewRoute.size >= 2) {
     ThemedRouteLine(previewRoute, theme, car, extras.trafficSpans)
   }
-  RoadFeatureLayers(visibleFeatures(extras, details), theme, car)
+  // A light the arrow is at drew over it, and a junction's two or three piled up on the car's
+  // screen (Android Auto - 41, review 5 Dec). The game's radar shows nothing under the player, so the
+  // lights within a few metres of the arrow are left out until it has passed them.
+  val features = visibleFeatures(extras, details)
+  val underArrow by
+      remember(features, shown) {
+        androidx.compose.runtime.derivedStateOf {
+          val p = shown?.location?.position?.value ?: return@derivedStateOf emptySet<Int>()
+          val at = GeographicCoordinate(p.latitude, p.longitude)
+          features.indices.filterTo(HashSet()) {
+            features[it].kind == com.thealgothrim.overworld.traffic.RoadFeatureKind.TRAFFIC_LIGHT &&
+                com.thealgothrim.overworld.traffic.metres(features[it].at, at) < LIGHT_UNDER_ARROW_METRES
+          }
+        }
+      }
+  RoadFeatureLayers(remember(features, underArrow) { if (underArrow.isEmpty()) features else features.filterIndexed { i, _ -> i !in underArrow } }, theme, car)
   // The games put the waypoint where it was set, which can be off the road the route ends on;
   // Red Dead then dashes the last bit across open ground (Gaurav's capture 26), GTA VI in blocks as
   // wide as its route (launch captures 04, 46, 49), and Algothrim the same in crimson.
@@ -572,6 +605,9 @@ fun visibleFeatures(extras: RouteExtras, details: MapDetails): List<RoadFeature>
     }
   }
 }
+
+/** How near the arrow a traffic light is hidden (see OverworldLayers). */
+private const val LIGHT_UNDER_ARROW_METRES = 40.0
 
 /** The map's own gestures on the phone, all but tilt. */
 private val PHONE_GESTURES = GestureOptions(isTiltEnabled = false)
