@@ -256,8 +256,10 @@ fun BoxScope.NavigationLayer(
           // In landscape the arrow is beside this column, not above it, so it covers nothing of the road.
           .onGloballyPositioned { onBottomBlocked(if (wide) 0.dp else with(density) { it.size.height.toDp() }) }
   ) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-      MapCredit(spec, Modifier.align(Alignment.BottomEnd))
+    // The street line and the OpenStreetMap credit shared one strip and a long street name ran
+    // into the credit ("Inner Circle", "Mahatma Gandhi Marg"; review, 5 Dec): the credit gets its
+    // own line underneath, in the corner.
+    Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
       if (!following) {
         SkinRecenterButton(spec, onRecenter, Modifier.align(Alignment.CenterStart), label = "Re-centre", size = 48.dp)
       }
@@ -286,6 +288,7 @@ fun BoxScope.NavigationLayer(
         }
       }
     }
+    MapCredit(spec, Modifier.align(Alignment.End).padding(end = 12.dp, top = 2.dp, bottom = 6.dp))
 
     if (progress != null) {
       // From the sheet itself, not the street line above it: the arrow sits just over that line,
@@ -358,7 +361,10 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
       ViTurnRow(
           title = if (rerouting) "Rerouting" else content?.let(::viManeuver).orEmpty(),
           // Unnamed roads come through as a sentence ("Bear right."), which the title already says.
-          line = if (rerouting) "" else listOf(distance, road.takeUnless { it.endsWith(".") }.orEmpty()).filter { it.isNotEmpty() }.joinToString("  ·  "),
+          // The distance bold and as big as the move, the street smaller after it, as the game's card
+          // gives the distance its own big line (both reviews, 5 Dec).
+          distance = if (rerouting) "" else distance,
+          line = if (rerouting) "" else road.takeUnless { it.endsWith(".") }.orEmpty(),
           content = content,
           side = uiState.remainingSteps?.firstOrNull()?.drivingSide,
           titleSize = if (spec.algo) 17.sp else 19.sp,

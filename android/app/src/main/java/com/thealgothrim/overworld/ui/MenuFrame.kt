@@ -42,6 +42,16 @@ import com.thealgothrim.overworld.ui.vi.ViPrompts
  */
 @Composable
 fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, violet: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+  // Every world's menu is dark, Red Dead's over its light parchment map too: light status bar
+  // icons while it's open (they were black on near-black in Red Dead; review, 5 Dec).
+  val view = androidx.compose.ui.platform.LocalView.current
+  androidx.compose.runtime.DisposableEffect(view) {
+    val window = (view.context as? android.app.Activity)?.window
+    val bars = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+    val was = bars?.isAppearanceLightStatusBars
+    bars?.isAppearanceLightStatusBars = false
+    onDispose { if (bars != null && was != null) bars.isAppearanceLightStatusBars = was }
+  }
   val scrim =
       when (theme.skin) {
         Skin.GTA -> Color(0xEB000000)
@@ -59,7 +69,17 @@ fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, vi
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
           .windowInsetsPadding(WindowInsets.safeDrawing)
   ) {
-    Column(Modifier.align(Alignment.TopStart).fillMaxWidth().widthIn(max = 480.dp).padding(16.dp).verticalScroll(rememberScrollState())) {
+    // The page scrolls in a window that ends above the Back prompt, the way the games stop their
+    // lists above the button bar. A blank space after the last row only helped at the very end:
+    // mid-scroll, rows slid under the prompt ("MILES", "NEW LIST", a toggle's On; review, 5 Dec).
+    Column(
+        Modifier.align(Alignment.TopStart)
+            .fillMaxWidth()
+            .widthIn(max = 480.dp)
+            .padding(bottom = PROMPT_ROOM)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp)
+    ) {
       when (theme.skin) {
         Skin.GTA -> GtaMenuHeader(title.uppercase())
         Skin.GTA6 -> ViMenuHeader(title, "Overworld", "")
@@ -67,8 +87,7 @@ fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, vi
         Skin.ALGO -> com.thealgothrim.overworld.ui.algo.AlgoMenuHeader(title, "Overworld")
       }
       content()
-      // Room for the Back prompt below the last row.
-      Spacer(Modifier.height(72.dp))
+      Spacer(Modifier.height(16.dp))
     }
     when (theme.skin) {
       Skin.GTA -> GtaInstructionalButtons(listOf(GtaPrompt("B", "Back", onClose)), Modifier.align(Alignment.BottomEnd).padding(16.dp))
@@ -82,3 +101,6 @@ fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, vi
     }
   }
 }
+
+/** The Back prompt's corner: 16 dp from the edge, the prompt's own 40 or so, and a gap above it. */
+private val PROMPT_ROOM = 72.dp

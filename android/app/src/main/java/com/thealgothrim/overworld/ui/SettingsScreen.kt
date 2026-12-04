@@ -154,7 +154,7 @@ fun SettingsScreen(
     GameTabs(spec, SettingsTab.entries.map { it.label }, tab.ordinal, {
       tab = SettingsTab.entries[it]
       selected = null
-    }, scroll = true)
+    }, scroll = true, bleed = 16.dp)
     Spacer(Modifier.height(12.dp))
     when (tab) {
       SettingsTab.DISPLAY -> DisplayTab(theme, spec, selected, ::tap, carOn)

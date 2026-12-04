@@ -41,9 +41,13 @@ class MainActivity : ComponentActivity() {
 
     setContent {
       val theme by AppModule.themeStore.theme.collectAsState()
-      LaunchedEffect(theme.dark) {
+      // By the map in view, not the world: GTA VI's night map is dark under a light world, and its
+      // black status bar icons all but vanished on the navy (review, 5 Dec).
+      val variant by AppModule.viewModel.mapVariant.collectAsState()
+      val darkMap = theme.isDark(variant)
+      LaunchedEffect(darkMap) {
         val bars =
-            if (theme.dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            if (darkMap) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
             else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
       }

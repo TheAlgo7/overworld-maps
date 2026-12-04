@@ -158,7 +158,12 @@ fun BoxScope.BrowseLayer(
       }
     } else if (destination == null) {
       Spacer(Modifier.height(10.dp))
-      Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      // To the screen's edge, past the column's 12 dp, so the last chip in view is cut by the screen
+      // (slide for more, as in Google Maps), not by the margin ("SAV" in Red Dead; review, 5 Dec).
+      Row(
+          Modifier.bleed(12.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
         SkinChip(spec, "Home", GameIcon.HOME) {
           saved.home?.let(onChoose) ?: openSaved("Home isn't set yet. Search for it, then tap Save and choose Home.")
         }

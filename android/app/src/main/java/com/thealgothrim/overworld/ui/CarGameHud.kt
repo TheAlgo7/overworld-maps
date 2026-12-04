@@ -194,7 +194,10 @@ private fun TurnCard(spec: SkinSpec, uiState: NavigationUiState, hazard: HazardA
       ViTurnRow(
           title = if (rerouting) "Rerouting" else content?.let(::viManeuver).orEmpty(),
           // Unnamed roads come through as a sentence ("Bear right."), which the title already says.
-          line = if (rerouting) "" else listOf(distance, road.takeUnless { it.endsWith(".") }.orEmpty()).filter { it.isNotEmpty() }.joinToString("  ·  "),
+          // The distance bold and as big as the move, the street smaller after it, as the game's card
+          // gives the distance its own big line (both reviews, 5 Dec).
+          distance = if (rerouting) "" else distance,
+          line = if (rerouting) "" else road.takeUnless { it.endsWith(".") }.orEmpty(),
           content = content,
           side = uiState.remainingSteps?.firstOrNull()?.drivingSide,
           titleSize = if (spec.algo) 25.sp else 30.sp,

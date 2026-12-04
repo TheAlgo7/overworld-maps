@@ -377,17 +377,29 @@ fun ViTurnRow(
     lineSize: TextUnit,
     modifier: Modifier = Modifier,
     look: RoundLook = Vi.look,
+    /** The distance to the move, leading the second line in the title's weight and size. */
+    distance: String = "",
 ) {
+  val second =
+      androidx.compose.ui.text.buildAnnotatedString {
+        if (distance.isNotEmpty()) {
+          pushStyle(androidx.compose.ui.text.SpanStyle(fontFamily = look.heavy, fontSize = titleSize))
+          append(distance)
+          pop()
+          if (line.isNotEmpty()) append("  ·  ")
+        }
+        append(line)
+      }
   // The row's height changes only when its second line comes or goes (or the type's size does),
   // so the row keeps it between the distance's changes: see TurnRowPolicy.
   val density = LocalDensity.current
-  val policy = remember(line.isEmpty(), titleSize, lineSize, density.density, density.fontScale) { TurnRowPolicy() }
+  val policy = remember(second.isEmpty(), distance.isEmpty(), titleSize, lineSize, density.density, density.fontScale) { TurnRowPolicy() }
   Layout(
       content = {
         // The lines are the row's own children, with no Column or padding round them:
         // TurnRowPolicy stacks them and keeps their margins (see there for why).
         Text(title, style = TextStyle(fontFamily = look.heavy, fontSize = titleSize, color = look.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (line.isNotEmpty()) Text(line, style = TextStyle(fontFamily = look.text, fontSize = lineSize, color = look.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (second.isNotEmpty()) Text(second, style = TextStyle(fontFamily = look.text, fontSize = lineSize, color = look.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.background(look.tile), contentAlignment = Alignment.Center) {
           content?.let { Box(Modifier.fillMaxSize(0.58f), contentAlignment = Alignment.Center) { TurnArrow(it, side, look.onTile) } }
         }

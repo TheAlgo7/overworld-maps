@@ -83,6 +83,9 @@
             [10, "#a4b5b9"], [20, "#8e9fa9"], [30, "#7c8e98"], [50, "#687c85"], [100, "#5b6f78"], [200, "#4f636c"],
             [500, "#475862"], [1000, "#405158"], [2000, "#3a4b52"],
           ],
+          // Kept close up too, as GTA VI's: fading the terraces out by zoom 13 left the Mumbai sea
+          // one flat pale sheet at street zoom, the brightest thing on the map (review, 5 Dec).
+          close: true,
         },
         building: "#424242", buildingLine: null,
         // Flyovers seen from the radar's 45 degree tilt (see bridgeLayers).

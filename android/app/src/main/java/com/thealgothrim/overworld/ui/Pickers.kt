@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thealgothrim.overworld.theme.Skin
@@ -100,7 +102,7 @@ fun ChoiceChip(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, 
  * the row slides sideways like GTA V's pause menu and keeps the open tab in view.
  */
 @Composable
-fun GameTabs(spec: SkinSpec, labels: List<String>, open: Int, onOpen: (Int) -> Unit, scroll: Boolean = false) {
+fun GameTabs(spec: SkinSpec, labels: List<String>, open: Int, onOpen: (Int) -> Unit, scroll: Boolean = false, bleed: Dp = 0.dp) {
   if (!scroll) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (spec.gta) 2.dp else 6.dp)) {
       labels.forEachIndexed { i, label -> GameTab(spec, label, i == open, { onOpen(i) }, Modifier.weight(1f)) }
@@ -109,10 +111,31 @@ fun GameTabs(spec: SkinSpec, labels: List<String>, open: Int, onOpen: (Int) -> U
   }
   val state = rememberLazyListState()
   LaunchedEffect(open) { runCatching { state.animateScrollToItem((open - 1).coerceAtLeast(0)) } }
-  LazyRow(Modifier.fillMaxWidth(), state = state, horizontalArrangement = Arrangement.spacedBy(if (spec.gta) 2.dp else 6.dp)) {
+  LazyRow(
+      Modifier.fillMaxWidth().bleed(bleed),
+      state = state,
+      contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = bleed),
+      horizontalArrangement = Arrangement.spacedBy(if (spec.gta) 2.dp else 6.dp),
+  ) {
     itemsIndexed(labels) { i, label -> GameTab(spec, label, i == open, { onOpen(i) }, Modifier.widthIn(min = 92.dp)) }
   }
 }
+
+/**
+ * Widens a sideways-scrolling row by [x] past its parent's padding on both sides, so it runs to
+ * the screen's edge like Google Maps' chips: the last chip or tab is cut by the screen, which
+ * reads as "slide for more", not by the page margin, which read as clipped ("SAV", "PRIV";
+ * review, 5 Dec). Give the row the same [x] as content padding so it still starts in line.
+ */
+fun Modifier.bleed(x: Dp): Modifier =
+    if (x == 0.dp) this
+    else
+        layout { measurable, constraints ->
+          val extra = x.roundToPx()
+          val width = constraints.maxWidth + 2 * extra
+          val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+          layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+        }
 
 @Composable
 private fun GameTab(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier) {
