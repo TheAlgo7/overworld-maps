@@ -402,7 +402,11 @@
         building: "#111113", buildingLine: null,
         // Raised blocks in near-black: plain walls for houses and shops, rows of windows (a few lit,
         // one in crimson) to 60 m, dark glass with crimson floor lines above, for the towers.
-        buildings3d: { color: "#19191c", opacity: 0.96, heightScale: 1, minHeight: 4, facades: "", facadeSet: "algo" },
+        // In the car, towers stop at 35 m: at Android Auto's tilt the City of London's ran up to the top
+        // of the screen and hid the road ahead (Algothrim - 41, review 5 Dec). Still glass with
+        // crimson floor lines (the facade goes by the real height). Algothrim isn't a game, so no
+        // game look to keep here; GTA VI's towers stay uncapped (Gaurav, 25 Oct).
+        buildings3d: { color: "#19191c", opacity: 0.96, heightScale: 1, minHeight: 4, facades: "", facadeSet: "algo", carMaxHeight: 35 },
         // A dim, barely warm key light: the crimson comes from the windows and the towers' floor
         // lines (a crimson light turned every block plum, 23 Nov render).
         light: { color: "#fff0f2", intensity: 0.3 },
@@ -1046,7 +1050,8 @@
       const B = m.buildings3d;
       const set = B.facadeSet || "vi";
       const raw = ["max", B.minHeight, ["*", B.heightScale, ["coalesce", ["get", "render_height"], 5]]];
-      const height = B.maxHeight ? ["min", B.maxHeight, raw] : raw;
+      const cap = B.maxHeight || (car && B.carMaxHeight);
+      const height = cap ? ["min", cap, raw] : raw;
       layers.push({
         id: "building-3d", type: "fill-extrusion", source: "omt", "source-layer": "building", minzoom: 14.5,
         filter: ["!=", ["get", "hide_3d"], true],
@@ -1320,10 +1325,14 @@
       layout: {
         "text-field": text(NAME), "text-font": [F.city], "text-max-width": towns ? 30 : 8,
         "text-size": towns
-          ? ["interpolate", ["linear"], ["zoom"], 5, 14, 12, 34 * labelScale]
+          ? ["interpolate", ["linear"], ["zoom"], 5, 14, 11, 30 * labelScale, 12, 28 * labelScale]
           : ["interpolate", ["linear"], ["zoom"], 5, 11, 12, (custom ? 22 : 18) * labelScale],
-        // Region names on the RDR2 map are set with very wide spacing.
-        "text-letter-spacing": towns ? 1.1 : L.citySpacing !== undefined ? L.citySpacing : custom ? 0.6 : L.placeSpacing,
+        // Region names on the RDR2 map are set with very wide spacing. Close in, a bit tighter and
+        // smaller: at city zoom "NEW DELHI" ran wider than a phone, cut at both sides (RDR2 - 01,
+        // review 5 Dec).
+        "text-letter-spacing": towns
+          ? ["interpolate", ["linear"], ["zoom"], 10, 1.1, 12, 0.65]
+          : L.citySpacing !== undefined ? L.citySpacing : custom ? 0.6 : L.placeSpacing,
       },
       paint: { "text-color": L.city || L.place, "text-halo-color": L.placeHalo, "text-halo-width": 2, "text-opacity": towns ? 0.72 : 1 },
     });

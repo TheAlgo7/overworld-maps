@@ -415,14 +415,19 @@ fun ThemedLastLeg(from: GeographicCoordinate, to: GeographicCoordinate, theme: O
 
 /**
  * The colour of a traffic stretch from its "level": amber slow, red heavy, darkest where closed.
- * Red Dead's route is already red, so its jams are the darker maroon ink. [tint]: mixed that far
+ * Red Dead and Algothrim have their own (their routes are red already). [tint]: mixed that far
  * towards white, for GTA VI's paler route edge.
  */
 private fun trafficColour(theme: OverworldTheme, tint: Float = 0f) =
     // Red Dead's jam: solid deep crimson, darker than the chalk-red route but clear of the ink
     // round it. The old maroon and black sank into the ink roads (RDR2 - 09; review, 5 Dec).
-    (if (theme.skin == Skin.RDR) listOf(Color(0xFFD08A1E), Color(0xFFA3161A), Color(0xFF5E0C12))
-        else listOf(Color(0xFFFFB020), Color(0xFFFF3B30), Color(0xFF8F0E1A)))
+    // Algothrim's route is already crimson, so its jams go amber to orange, the heaviest burnt
+    // orange: the red jam was the route's own colour, nothing showed (Algothrim - 09).
+    (when (theme.skin) {
+          Skin.RDR -> listOf(Color(0xFFD08A1E), Color(0xFFA3161A), Color(0xFF5E0C12))
+          Skin.ALGO -> listOf(Color(0xFFFFC233), Color(0xFFFF7A1A), Color(0xFFC24A00))
+          else -> listOf(Color(0xFFFFB020), Color(0xFFFF3B30), Color(0xFF8F0E1A))
+        })
         .map { const(lerp(it, Color.White, tint)) }
         .let { (slow, heavy, closed) -> switch(feature["level"].asNumber(), case(3, closed), case(2, heavy), fallback = slow) }
 
