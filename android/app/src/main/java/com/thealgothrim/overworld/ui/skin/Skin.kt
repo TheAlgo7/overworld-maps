@@ -486,7 +486,7 @@ enum class GameIcon {
   // In the generated sets already (tools/make_icons.py names them so): drawn in code without them.
   EDIT, DELETE, SHARE, NEARBY, SPEEDOMETER, ADD_STOP, CHARGING, CNG,
   // Saved lists, Timeline, travel modes and Settings (0.6). Batches 11-12 of each world's icon chat
-  // (Ongoing Apps Assets\Overworld Maps\Icon Generation) bring their art; until then, drawn in code.
+  // (Ongoing Apps Assets\Overworld Maps\Art\Icon Generation) bring their art; until then, drawn in code.
   HEART, SUITCASE, LABEL, LIST, NOTE, TIMELINE, CALENDAR, BIKE, WALK, OFFLINE, DOWNLOAD, BELL, SHIELD, INFO, STATS,
   /** You: a person (13 Nov). The player's arrow was the re-centre button's too, twice on one screen. */
   PROFILE,

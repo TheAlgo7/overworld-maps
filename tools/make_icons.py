@@ -1,7 +1,7 @@
 """Cuts each game's generated icon set into the app.
 
 Gaurav made 80 icons per game with ChatGPT's image generator (the prompts are in his assets folder,
-"Ongoing Apps Assets/Overworld Maps/Icon Generation"): white pictograms with a black edge for GTA V,
+"Ongoing Apps Assets/Overworld Maps/Art/Icon Generation"): white pictograms with a black edge for GTA V,
 and the same list for Red Dead and GTA VI. The originals go in "Reference - <game>/icons", named
 "NN-name.png" by their number in the list (a "-v2" edit of one wins). Like the game blips they
 stay out of the public repo: this writes android/app/src/local/assets/icons/<game>/<name>.png, and

@@ -255,7 +255,7 @@
     },
 
     // GTA VI, since the launch on 19 Nov 2026: the pause map, measured 3 Dec 2026 pixel by pixel from
-    // Gaurav's 19 4K clips of the map zooming in and out ("Desktop\GTA 6 both themes final", 14 by
+    // Gaurav's 19 4K clips of the map zooming in and out ("Desktop\Work\Ongoing Apps Assets\Overworld Maps\GTA VI reference\Pause map 4K clips", 14 by
     // day, 5 by night; method and numbers in "Reference - GTA VI\pause map 4K measurements.md").
     // The game paints in a handful of flat colours that repeat exactly from frame to frame: blue-grey
     // town ground, lavender-white streets, cream interstates with white lane lines, green open land,
