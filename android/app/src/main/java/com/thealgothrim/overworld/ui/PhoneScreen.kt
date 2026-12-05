@@ -423,10 +423,13 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     // Under You or Settings the map still shows faintly, as behind a game's pause menu, but not the
     // map's own cards: an open Save panel read through as ghost text (8 Nov).
     val menuOpen = youOpen || settingsOpen || indexOpen
+    // The tour too: its steps sat across the search bar and its Back beside the scale (review, 5 Dec).
+    val touring by Intro.open.collectAsState()
+    val chromeAway = menuOpen || touring
     // The map's own buttons fade under a menu as it opens and come back as it closes.
     val chrome by androidx.compose.animation.core.animateFloatAsState(
-        if (menuOpen) 0f else 1f,
-        androidx.compose.animation.core.tween(if (menuOpen) Motion.SHORT else Motion.MEDIUM, easing = Motion.Emphasized),
+        if (chromeAway) 0f else 1f,
+        androidx.compose.animation.core.tween(if (chromeAway) Motion.SHORT else Motion.MEDIUM, easing = Motion.Emphasized),
         label = "chrome",
     )
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).graphicsLayer { alpha = chrome }) {

@@ -630,7 +630,7 @@ private fun Unfold(visible: Boolean, content: @Composable () -> Unit) =
     androidx.compose.animation.AnimatedVisibility(
         visible,
         enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(Motion.MEDIUM, easing = Motion.Emphasized)) +
-            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.MEDIUM, Motion.SHORT / 2, Motion.Enter)),
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.MEDIUM - 50, easing = Motion.Enter)),
         exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.SHORT + 50, easing = Motion.Exit)) +
             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.SHORT - 50, easing = Motion.Exit)),
         label = "description",

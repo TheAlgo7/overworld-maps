@@ -98,14 +98,17 @@ fun CarStartUp(
   // The ping's centre, taken once as the map opens: the arrow, where the camera has settled it.
   var origin by remember { mutableStateOf<Offset?>(null) }
   LaunchedEffect(Unit) {
-    if (!named) delay(250) else coroutineScope {
+    // Play build: no name card to read, so the veil opens as soon as the camera is on the car.
+    if (named) {
+      coroutineScope {
       launch { name.animateTo(1f, tween(Motion.LONG, easing = Motion.Enter)) }
       launch {
         delay(Motion.SHORT.toLong())
         line.animateTo(1f, tween(650, easing = Motion.Emphasized))
       }
+      }
+      delay(200)
     }
-    delay(200)
     // A cold start can still be finding the car: hold the veil until the camera is on it (the map
     // under it then has somewhere to open onto), and let the camera's padding ease into place.
     kotlinx.coroutines.withTimeoutOrNull(2_500) {
