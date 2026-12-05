@@ -59,6 +59,7 @@ import com.thealgothrim.overworld.AppModule
 import com.thealgothrim.overworld.LockedPhone
 import com.thealgothrim.overworld.theme.MapTime
 import com.thealgothrim.overworld.theme.OverworldTheme
+import com.thealgothrim.overworld.theme.Skin
 import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.SkinPrimaryButton
@@ -122,7 +123,8 @@ fun IntroScreen(theme: OverworldTheme) {
           .windowInsetsPadding(WindowInsets.safeDrawing)
   ) {
     Column(Modifier.fillMaxSize().widthIn(max = 520.dp).align(Alignment.TopCenter)) {
-      Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+      // Skip's height even on the last page, where it goes: the steps stay put as the last one lights.
+      Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Steps(spec, pager.currentPage, Modifier.weight(1f))
         if (!last) {
           Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable { Intro.finish() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
@@ -137,7 +139,7 @@ fun IntroScreen(theme: OverworldTheme) {
               0 -> WelcomePage(spec)
               1 -> WorldPage(spec, theme)
               2 -> FindPage(spec)
-              3 -> TripPage(spec)
+              3 -> TripPage(spec, theme)
               4 -> CarPage(spec)
               5 -> PrivatePage(spec)
               else -> PermissionsPage(spec)
@@ -231,10 +233,10 @@ private fun ColumnScope.FindPage(spec: SkinSpec) {
 }
 
 @Composable
-private fun ColumnScope.TripPage(spec: SkinSpec) {
+private fun ColumnScope.TripPage(spec: SkinSpec, theme: OverworldTheme) {
   Heading(spec, "On the road")
   Feature(spec, order = 1, GameIcon.NAVIGATE, "Turn by turn", "The next move at the top, the one after it below, and a voice that says them.")
-  if (AppModule.traffic.hasLiveTraffic) Feature(spec, order = 2, GameIcon.ROUTE, "Live traffic", "Slow stretches of your route turn amber and red, and the time to go counts them.")
+  if (AppModule.traffic.hasLiveTraffic) Feature(spec, order = 2, GameIcon.ROUTE, "Live traffic", "Slow stretches of your route turn ${if (theme.skin == Skin.ALGO) "amber and orange" else "amber and red"}, and the time to go counts them.")
   Feature(spec, order = 3, GameIcon.CAMERA, "Speed cameras", "Shown ahead with two short beeps. Passing one we missed? Mark it from the trip's menu, or with + Cam in the car.")
   Feature(spec, order = 4, GameIcon.SPEEDOMETER, "Speed and limit", "Your speed, and the road's limit where it's known.")
   Feature(spec, order = 5, GameIcon.SOUND_OFF, "Quiet", "One tap mutes the voice. The turns still show.")

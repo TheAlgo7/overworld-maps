@@ -306,7 +306,13 @@ fun OverworldCarMap(
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 6.dp),
     )
     // Overworld turning on: the world's name over its darkest colour, lifting off the map.
-    CarStartUp(theme, CarMotion.parked(uiState))
+    CarStartUp(theme, CarMotion.parked(uiState)) {
+      val camera = mapState.cameraState
+      // Zoomed out past a city: the camera is still at its starting place, not on the car.
+      camera.projection?.takeIf { camera.position.zoom > 8.0 }
+          ?.screenLocationFromPosition(camera.position.target)
+          ?.let { with(density) { androidx.compose.ui.geometry.Offset(it.x.toPx(), it.y.toPx()) } }
+    }
   }
 }
 

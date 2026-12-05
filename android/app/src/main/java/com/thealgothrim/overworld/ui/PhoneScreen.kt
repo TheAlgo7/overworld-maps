@@ -643,7 +643,15 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
       // Not in the session the tour runs in: the first launch shows the tour and nothing else.
       mutableStateOf(!Intro.open.value && com.thealgothrim.overworld.ui.algo.AlgoGift.due(AppModule.prefs.algoGiftSeen, theme.id, viewModel.carConnected, navigating))
     }
-    CardMotion(showGift && introClear && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null) {
+    // Already in Algothrim (picked from the layers sheet or Settings while the card was waiting):
+    // that's the gift taken, so it never offers the world you're in.
+    LaunchedEffect(theme.id) {
+      if (showGift && theme.id == "algo") {
+        AppModule.prefs.seeAlgoGift()
+        showGift = false
+      }
+    }
+    CardMotion(showGift && introClear && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null, covered = overlay || searchOpen) {
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         com.thealgothrim.overworld.ui.algo.AlgoGiftCard(
             onTry = {
@@ -668,7 +676,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
               com.thealgothrim.overworld.prefs.SupportAsk.due(AppModule.prefs.finishedTrips, AppModule.prefs.supportAnswered, viewModel.carConnected, navigating)
       )
     }
-    CardMotion(askSupport && introClear && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null) {
+    CardMotion(askSupport && introClear && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null, covered = overlay || searchOpen) {
       val context = androidx.compose.ui.platform.LocalContext.current
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {

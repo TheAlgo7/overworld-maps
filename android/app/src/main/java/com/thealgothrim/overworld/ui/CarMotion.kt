@@ -39,6 +39,7 @@ import com.thealgothrim.overworld.ui.skin.SkinText
 import com.thealgothrim.overworld.ui.skin.spec
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -73,7 +74,15 @@ object CarMotion {
  * (NF-2), so the Play build opens the map with the world's own reveal and no words on it.
  */
 @Composable
-fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
+fun CarStartUp(
+    theme: OverworldTheme,
+    parked: Boolean,
+    /**
+     * Where the car's arrow is on the screen (the camera's padding moves it off the middle), or null
+     * while the map hasn't reached the car yet.
+     */
+    arrowAt: () -> Offset? = { null },
+) {
   // Decided at the first frame: a car already moving gets the map straight away.
   val play = remember { (CarMotion.startUpDue && parked).also { CarMotion.startUpDue = false } }
   if (!play) return
@@ -84,7 +93,10 @@ fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
   val line = remember { Animatable(0f) }
   val open = remember { Animatable(0f) }
   val wipe = theme.skin
-  val named = com.thealgothrim.overworld.BuildConfig.CAR_GAME_HUD
+  // With the game HUD (debug builds only, for reels), never in a Play build: see the note above.
+  val named = remember { com.thealgothrim.overworld.AppModule.themeStore.carGameHud.value }
+  // The ping's centre, taken once as the map opens: the arrow, where the camera has settled it.
+  var origin by remember { mutableStateOf<Offset?>(null) }
   LaunchedEffect(Unit) {
     if (!named) delay(250) else coroutineScope {
       launch { name.animateTo(1f, tween(Motion.LONG, easing = Motion.Enter)) }
@@ -94,6 +106,13 @@ fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
       }
     }
     delay(200)
+    // A cold start can still be finding the car: hold the veil until the camera is on it (the map
+    // under it then has somewhere to open onto), and let the camera's padding ease into place.
+    kotlinx.coroutines.withTimeoutOrNull(2_500) {
+      androidx.compose.runtime.snapshotFlow { arrowAt() != null }.first { it }
+      delay(Motion.MEDIUM.toLong())
+    }
+    origin = arrowAt()
     open.animateTo(1f, tween(if (wipe == Skin.GTA) 950 else 850, easing = if (wipe == Skin.GTA) Motion.Enter else Motion.Emphasized))
     done = true
   }
@@ -110,7 +129,7 @@ fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
           .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
           .drawWithContent {
             drawContent()
-            openVeil(wipe, open.value, accent)
+            openVeil(wipe, open.value, accent, origin, loud = named)
           }
           .background(theme.carCard),
       contentAlignment = Alignment.Center,
@@ -142,17 +161,21 @@ fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
   }
 }
 
-/** Cuts the veil away as the world opens ([p] 0 to 1), with each world's edge drawn on what's left. */
-private fun DrawScope.openVeil(skin: Skin, p: Float, accent: Color) {
+/**
+ * Cuts the veil away as the world opens ([p] 0 to 1), with each world's edge drawn on what's left.
+ * [loud]: the glowing bands (debug builds, for reels). The Play build keeps every edge a thin line,
+ * so nothing on the car screen reads as decoration rather than the map opening (rule NF-2).
+ */
+private fun DrawScope.openVeil(skin: Skin, p: Float, accent: Color, arrow: Offset?, loud: Boolean) {
   if (p <= 0f) return
   val w = size.width
   val h = size.height
   val soft = 60.dp.toPx()
   when (skin) {
     Skin.GTA -> {
-      // The radar ping: from the car (the map's middle when parked), a circle out to the corners.
-      val c = Offset(w / 2f, h / 2f)
-      val far = kotlin.math.hypot(w / 2f, h / 2f) + soft
+      // The radar ping: from the car's arrow, a circle out to the farthest corner.
+      val c = arrow?.takeIf { it.x in 0f..w && it.y in 0f..h } ?: Offset(w / 2f, h / 2f)
+      val far = kotlin.math.hypot(maxOf(c.x, w - c.x), maxOf(c.y, h - c.y)) + soft
       val r = (p * far).coerceAtLeast(1f)
       val edge = (r / (r + soft)).coerceIn(0f, 0.999f)
       drawRect(Brush.radialGradient(0f to Color.Black, edge to Color.Black, 1f to Color.Transparent, center = c, radius = r + soft), blendMode = BlendMode.DstOut)
@@ -174,15 +197,22 @@ private fun DrawScope.openVeil(skin: Skin, p: Float, accent: Color) {
       val a = origin + dir * d
       val b = origin + dir * (d + soft)
       drawRect(Brush.linearGradient(0f to Color.Black, 1f to Color.Transparent, start = a, end = b), blendMode = BlendMode.DstOut)
-      val glow = accent.copy(alpha = 0.75f * (1f - p * 0.6f))
-      drawRect(Brush.linearGradient(0f to Color.Transparent, 0.5f to glow, 1f to Color.Transparent, start = a + dir * (soft * 0.4f), end = b + dir * (soft * 0.6f)))
+      if (loud) {
+        val glow = accent.copy(alpha = 0.75f * (1f - p * 0.6f))
+        drawRect(Brush.linearGradient(0f to Color.Transparent, 0.5f to glow, 1f to Color.Transparent, start = a + dir * (soft * 0.4f), end = b + dir * (soft * 0.6f)))
+      } else {
+        // A thin pink line along the edge, across the whole screen.
+        val mid = a + dir * (soft * 0.5f)
+        val along = Offset(-dir.y, dir.x) * (w + h)
+        drawLine(accent.copy(alpha = 0.85f * (1f - p * 0.5f)), mid - along, mid + along, strokeWidth = 2.dp.toPx())
+      }
     }
     Skin.ALGO -> {
       // A stage light: a crimson scan line sweeping down, the map lit behind it.
       val y = p * (h + soft) - soft
       drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = y, endY = y + soft), blendMode = BlendMode.DstOut)
       val bar = y + soft * 0.8f
-      drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.6f to accent.copy(alpha = 0.5f), 1f to Color.Transparent, startY = bar - 24.dp.toPx(), endY = bar + 6.dp.toPx()))
+      if (loud) drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.6f to accent.copy(alpha = 0.5f), 1f to Color.Transparent, startY = bar - 24.dp.toPx(), endY = bar + 6.dp.toPx()))
       drawRect(accent.copy(alpha = 0.95f), topLeft = Offset(0f, bar), size = Size(w, 2.dp.toPx()))
     }
   }

@@ -2,6 +2,7 @@ package com.thealgothrim.overworld.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
@@ -63,13 +64,18 @@ fun MenuMotion(visible: Boolean, content: @Composable AnimatedVisibilityScope.()
         content = content,
     )
 
-/** A card at the foot of the map (a prompt, an offer): it rises from below and drops away. */
+/**
+ * A card at the foot of the map (a prompt, an offer): it rises from below and drops away.
+ * [covered]: something is opening over it (a sheet, a menu), so it goes at once instead of
+ * fading out under the newcomer, where its words would show through.
+ */
 @Composable
-fun CardMotion(visible: Boolean, content: @Composable AnimatedVisibilityScope.() -> Unit) =
+fun CardMotion(visible: Boolean, covered: Boolean = false, content: @Composable AnimatedVisibilityScope.() -> Unit) =
     AnimatedVisibility(
         visible,
         enter = fadeIn(tween(Motion.MEDIUM - 50, easing = Motion.Enter)) + slideInVertically(tween(Motion.LONG, easing = Motion.Enter)) { it / 3 },
-        exit = fadeOut(tween(Motion.SHORT, easing = Motion.Exit)) + slideOutVertically(tween(Motion.MEDIUM - 50, easing = Motion.Exit)) { it / 4 },
+        exit = if (covered) ExitTransition.None
+        else fadeOut(tween(Motion.SHORT, easing = Motion.Exit)) + slideOutVertically(tween(Motion.MEDIUM - 50, easing = Motion.Exit)) { it / 4 },
         label = "card",
         content = content,
     )
