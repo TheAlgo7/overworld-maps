@@ -53,6 +53,9 @@ import com.thealgothrim.overworld.ui.LevelCallout
 import com.thealgothrim.overworld.ui.CarTapTargets
 import com.thealgothrim.overworld.ui.CarPanelActions
 import com.thealgothrim.overworld.ui.CarPanelView
+import com.thealgothrim.overworld.ui.CarMotion
+import com.thealgothrim.overworld.ui.CarStartUp
+import com.thealgothrim.overworld.ui.entrance
 import com.thealgothrim.overworld.ui.CarPanels
 import com.thealgothrim.overworld.ui.skin.spec
 import com.thealgothrim.overworld.ui.PaperOverlay
@@ -284,7 +287,11 @@ fun OverworldCarMap(
       // Settings, Saved or Nearby, in the theme, in the left column.
       val panel = CarPanels.open
       if (panelUp && panel != null && panelActions != null) {
-        CarPanelView(panel, theme, theme.spec, panelActions, Modifier.align(Alignment.TopStart))
+        // Each list slides in from the cards' side, parked only (rule SA-1); driving, it just shows.
+        val slide = remember(panel) { CarMotion.parked(uiState) }
+        androidx.compose.runtime.key(panel) {
+          CarPanelView(panel, theme, theme.spec, panelActions, Modifier.align(Alignment.TopStart).then(if (slide) Modifier.entrance(rise = 0, shift = -32) else Modifier))
+        }
       }
     }
     }
@@ -298,6 +305,8 @@ fun OverworldCarMap(
         fontSize = 10.sp,
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 6.dp),
     )
+    // Overworld turning on: the world's name over its darkest colour, lifting off the map.
+    CarStartUp(theme, CarMotion.parked(uiState))
   }
 }
 

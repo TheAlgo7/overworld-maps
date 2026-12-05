@@ -75,16 +75,16 @@ fun CardMotion(visible: Boolean, content: @Composable AnimatedVisibilityScope.()
     )
 
 /**
- * Comes in once, when first shown: fades in while rising [rise] dp into place, after [order] rows
+ * Comes in once, when first shown: fades in while rising [rise] dp (and sliding [shift] dp) into place, after [order] rows
  * of [Motion.STAGGER] ms. For sheets and list rows whose leaving needs no animation. Drawn in the
  * draw phase only, so it costs no layout.
  */
-fun Modifier.entrance(order: Int = 0, rise: Int = 14): Modifier =
+fun Modifier.entrance(order: Int = 0, rise: Int = 14, shift: Int = 0): Modifier =
     this.then(
-        Modifier.composedEntrance(order.coerceAtMost(Motion.STAGGER_ROWS) * Motion.STAGGER, rise)
+        Modifier.composedEntrance(order.coerceAtMost(Motion.STAGGER_ROWS) * Motion.STAGGER, rise, shift)
     )
 
-private fun Modifier.composedEntrance(delayMs: Int, rise: Int): Modifier =
+private fun Modifier.composedEntrance(delayMs: Int, rise: Int, shift: Int): Modifier =
     composed {
       val progress = remember { Animatable(0f) }
       LaunchedEffect(Unit) {
@@ -92,10 +92,12 @@ private fun Modifier.composedEntrance(delayMs: Int, rise: Int): Modifier =
         progress.animateTo(1f, tween(Motion.LONG, easing = Motion.Enter))
       }
       val px = with(LocalDensity.current) { rise.dp.toPx() }
+      val sx = with(LocalDensity.current) { shift.dp.toPx() }
       graphicsLayer {
         val p = progress.value
         alpha = p
         translationY = (1f - p) * px
+        translationX = (1f - p) * sx
       }
     }
 

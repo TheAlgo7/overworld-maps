@@ -48,6 +48,8 @@ class OverworldCarSession : Session() {
 
   override fun onCreateScreen(intent: Intent): Screen {
     AppModule.init(carContext)
+    // Overworld turning on in the car: the world comes up once as its map opens (parked only).
+    com.thealgothrim.overworld.ui.CarMotion.startUpDue = true
     // Voice prompts must work even if the phone app was never opened this session.
     AppModule.startVoice()
     AppModule.ferrostarCore.spokenInstructionObserver = AppModule.spokenInstructions

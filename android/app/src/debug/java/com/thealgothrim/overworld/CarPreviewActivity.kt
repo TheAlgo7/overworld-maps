@@ -41,6 +41,8 @@ class CarPreviewActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     AppModule.init(this)
+    // Like a car session opening its map: the start-up plays (CarMotion).
+    if (savedInstanceState == null) com.thealgothrim.overworld.ui.CarMotion.startUpDue = true
     WindowCompat.setDecorFitsSystemWindows(window, false)
     WindowInsetsControllerCompat(window, window.decorView).apply {
       hide(WindowInsetsCompat.Type.systemBars())
