@@ -1,6 +1,8 @@
 package com.thealgothrim.overworld.ui.skin
 
 import com.thealgothrim.overworld.search.Nearby
+import com.thealgothrim.overworld.ui.pressScale
+import com.thealgothrim.overworld.ui.rememberPress
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -204,8 +206,9 @@ fun SkinPanel(spec: SkinSpec, modifier: Modifier = Modifier, content: @Composabl
 /** Round map button (locate, compass, sound, overview, settings). */
 @Composable
 fun SkinRoundButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = spec.fg) {
+  val press = rememberPress(0.9f)
   Box(
-      modifier.size(42.dp).mapButtonFace(spec, CircleShape).clickable(onClick = onClick),
+      modifier.pressScale(press).size(42.dp).mapButtonFace(spec, CircleShape).clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
       contentAlignment = Alignment.Center,
   ) {
     GameIconView(icon, tint, Modifier.size(21.dp))
@@ -219,8 +222,9 @@ fun SkinRoundButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit, modifie
 @Composable
 fun SkinPillButton(spec: SkinSpec, icon: GameIcon, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
   val shape = RoundedCornerShape(percent = 50)
+  val press = rememberPress()
   Row(
-      modifier.height(52.dp).mapButtonFace(spec, shape).clickable(onClick = onClick).padding(start = 18.dp, end = 22.dp),
+      modifier.pressScale(press).height(52.dp).mapButtonFace(spec, shape).clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick).padding(start = 18.dp, end = 22.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     GameIconView(icon, spec.fg, Modifier.size(24.dp))
@@ -248,13 +252,15 @@ val SkinSpec.puck: Int
 fun SkinRecenterButton(spec: SkinSpec, onClick: () -> Unit, modifier: Modifier = Modifier, label: String? = null, size: Dp = 52.dp) {
   val shape = if (label != null) RoundedCornerShape(percent = 50) else CircleShape
   val ring = (size.value / 20f).coerceAtLeast(2f).dp
+  val press = rememberPress(0.92f)
   Row(
       modifier
+          .pressScale(press)
           .height(size)
           .then(if (label == null) Modifier.width(size) else Modifier)
           .mapButtonFace(spec, shape)
           .border(ring, spec.accent, shape)
-          .clickable(onClick = onClick)
+          .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
           .padding(start = if (label != null) size * 0.22f else 0.dp, end = if (label != null) size * 0.4f else 0.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = if (label == null) Arrangement.Center else Arrangement.Start,
@@ -298,8 +304,10 @@ private fun Modifier.mapButtonFace(spec: SkinSpec, shape: androidx.compose.ui.gr
 @Composable
 fun SkinPrimaryButton(spec: SkinSpec, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: GameIcon? = null) {
   val ink = if (spec.vi) Vi.Ink else Color.White
+  val press = rememberPress()
   Row(
       modifier
+          .pressScale(press)
           .height(50.dp)
           .then(
               when (spec.skin) {
@@ -310,7 +318,7 @@ fun SkinPrimaryButton(spec: SkinSpec, label: String, onClick: () -> Unit, modifi
                 Skin.ALGO -> Modifier.clip(RoundedCornerShape(percent = 50)).background(spec.accent)
               }
           )
-          .clickable(onClick = onClick)
+          .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
           .padding(horizontal = 18.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.Center,
@@ -325,8 +333,10 @@ fun SkinPrimaryButton(spec: SkinSpec, label: String, onClick: () -> Unit, modifi
 
 @Composable
 fun SkinSecondaryButton(spec: SkinSpec, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: GameIcon? = null) {
+  val press = rememberPress()
   Row(
       modifier
+          .pressScale(press)
           .height(50.dp)
           .then(
               when (spec.skin) {
@@ -337,7 +347,7 @@ fun SkinSecondaryButton(spec: SkinSpec, label: String, onClick: () -> Unit, modi
                 Skin.ALGO -> Modifier.clip(RoundedCornerShape(percent = 50)).background(Color(0x14FFFFFF)).border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(percent = 50))
               }
           )
-          .clickable(onClick = onClick)
+          .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
           .padding(horizontal = 16.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.Center,
@@ -396,8 +406,9 @@ fun SkinRow(
 ) {
   val fg = when { highlighted && spec.gta -> Color.Black; highlighted && spec.vi -> Vi.OnSilver; else -> spec.fg }
   val sub = when { highlighted && spec.gta -> Color(0xFF555555); highlighted && spec.vi -> Vi.OnSilver.copy(alpha = 0.7f); else -> spec.sub }
+  val press = rememberPress(0.985f)
   Row(
-      Modifier.fillMaxWidth()
+      Modifier.pressScale(press).fillMaxWidth()
           .heightIn(min = 56.dp)
           .then(
               when {
@@ -410,7 +421,7 @@ fun SkinRow(
                 else -> Modifier
               }
           )
-          .clickable(onClick = onClick)
+          .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
           .padding(horizontal = 14.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -452,8 +463,9 @@ fun SkinDivider(spec: SkinSpec, modifier: Modifier = Modifier) {
 /** A small chip under the search bar (Home, Work, Saved). */
 @Composable
 fun SkinChip(spec: SkinSpec, label: String, icon: GameIcon, onClick: () -> Unit) {
+  val press = rememberPress(0.93f)
   Row(
-      Modifier.height(38.dp)
+      Modifier.pressScale(press).height(38.dp)
           .then(
               when (spec.skin) {
                 Skin.GTA -> Modifier.shadow(6.dp, RoundedCornerShape(0.dp), clip = false).background(spec.panel)
@@ -462,7 +474,7 @@ fun SkinChip(spec: SkinSpec, label: String, icon: GameIcon, onClick: () -> Unit)
                 Skin.ALGO -> Modifier.algoGlass(corner = 19.dp)
               }
           )
-          .clickable(onClick = onClick)
+          .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
           .padding(horizontal = if (spec.rounded) 14.dp else 12.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {

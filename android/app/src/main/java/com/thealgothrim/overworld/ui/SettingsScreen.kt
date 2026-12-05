@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -156,6 +157,20 @@ fun SettingsScreen(
       selected = null
     }, scroll = true, bleed = 16.dp)
     Spacer(Modifier.height(12.dp))
+    // The next tab slides in from the side it sits on, like a game menu's pages.
+    androidx.compose.animation.AnimatedContent(
+        tab,
+        transitionSpec = {
+          val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+          (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.MEDIUM - 50, Motion.SHORT / 3, Motion.Enter)) +
+              androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(Motion.MEDIUM, easing = Motion.Enter)) { dir * it / 8 }) togetherWith
+              (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.SHORT - 50, easing = Motion.Exit)) +
+                  androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(Motion.SHORT, easing = Motion.Exit)) { -dir * it / 12 }) using
+              androidx.compose.animation.SizeTransform(clip = true) { _, _ -> androidx.compose.animation.core.tween(Motion.MEDIUM, easing = Motion.Emphasized) }
+        },
+        label = "settings tab",
+    ) { tab ->
+    androidx.compose.foundation.layout.Column {
     when (tab) {
       SettingsTab.DISPLAY -> DisplayTab(theme, spec, selected, ::tap, carOn)
       SettingsTab.NAVIGATION -> NavigationTab(theme, spec, uiState, onMute, selected, ::tap)
@@ -177,6 +192,13 @@ fun SettingsScreen(
                 ) {
                   AppModule.prefs.answerSupport()
                   open(com.thealgothrim.overworld.prefs.SupportAsk.URL)
+                },
+                Setting("Rate Overworld", "Tell others what you think on Google Play. Tap again to open its page.", confirm = true) {
+                  com.thealgothrim.overworld.prefs.ReviewAsk.openStorePage(context)
+                },
+                Setting("Show the tour again", "The first-run tour: the worlds, finding places, trips, Android Auto and the permissions.") {
+                  onClose()
+                  Intro.open.value = true
                 },
                 Setting(
                     "Report a problem",
@@ -202,6 +224,8 @@ fun SettingsScreen(
             ::tap,
         )
       }
+    }
+    }
     }
     // On every tab, at the foot: the row in About was seven tabs deep, where nobody looks.
     SupportLine(spec)
@@ -597,6 +621,18 @@ private fun AlertsTab(theme: OverworldTheme, spec: SkinSpec, selected: String?, 
   )
 }
 
+/** A row's explanation: it unfolds under the row and folds away when another row is picked. */
+@Composable
+private fun Unfold(visible: Boolean, content: @Composable () -> Unit) =
+    androidx.compose.animation.AnimatedVisibility(
+        visible,
+        enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(Motion.MEDIUM, easing = Motion.Emphasized)) +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.MEDIUM, Motion.SHORT / 2, Motion.Enter)),
+        exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.SHORT + 50, easing = Motion.Exit)) +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.SHORT - 50, easing = Motion.Exit)),
+        label = "description",
+    ) { content() }
+
 /** A tab's rows in the game's menu style, each explained under it when tapped. */
 @Composable
 private fun Rows(skin: Skin, rows: List<Setting>, selected: String?, tap: (Setting) -> Unit) {
@@ -607,19 +643,19 @@ private fun Rows(skin: Skin, rows: List<Setting>, selected: String?, tap: (Setti
     when (skin) {
       Skin.GTA -> {
         GtaMenuRow(r.label, isSelected, { tap(r) }, value = r.value, labelColor = if (armed) Gta.Red else null)
-        if (isSelected) GtaDescription(r.description, color = if (armed) Gta.Red else Gta.White)
+        Unfold(isSelected) { GtaDescription(r.description, color = if (armed) Gta.Red else Gta.White) }
       }
       Skin.GTA6 -> {
         ViMenuRow(r.label, isSelected, { tap(r) }, value = r.value, labelColor = if (armed) Vi.Red else null)
-        if (isSelected) ViDescription(r.description, color = if (armed) Vi.Red else Vi.White)
+        Unfold(isSelected) { ViDescription(r.description, color = if (armed) Vi.Red else Vi.White) }
       }
       Skin.RDR -> {
         RdrMenuRow(r.label, isSelected, { tap(r) }, value = r.value, labelColor = if (armed) Rdr.Red else null)
-        if (isSelected) RdrDescription(r.description, color = if (armed) Rdr.Red else Rdr.GreyLight)
+        Unfold(isSelected) { RdrDescription(r.description, color = if (armed) Rdr.Red else Rdr.GreyLight) }
       }
       Skin.ALGO -> {
         com.thealgothrim.overworld.ui.algo.AlgoMenuRow(r.label, isSelected, { tap(r) }, value = r.value, labelColor = if (armed && !isSelected) com.thealgothrim.overworld.ui.algo.Algo.CrimsonText else null)
-        if (isSelected) com.thealgothrim.overworld.ui.algo.AlgoDescription(r.description, color = if (armed) com.thealgothrim.overworld.ui.algo.Algo.CrimsonText else com.thealgothrim.overworld.ui.algo.Algo.Sub)
+        Unfold(isSelected) { com.thealgothrim.overworld.ui.algo.AlgoDescription(r.description, color = if (armed) com.thealgothrim.overworld.ui.algo.Algo.CrimsonText else com.thealgothrim.overworld.ui.algo.Algo.Sub) }
       }
     }
   }

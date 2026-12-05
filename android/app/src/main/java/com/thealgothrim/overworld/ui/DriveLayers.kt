@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import androidx.compose.animation.animateContentSize
 import com.thealgothrim.overworld.shownInstruction
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
@@ -90,7 +91,7 @@ fun BoxScope.PreviewLayer(
     saved: Boolean = false,
     onSaveTrip: (() -> Unit)? = null,
 ) {
-  Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp).skinPanel(spec).padding(horizontal = 14.dp, vertical = 12.dp)) {
+  Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().entrance(rise = -16).padding(12.dp).skinPanel(spec).padding(horizontal = 14.dp, vertical = 12.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.size(28.dp).clickable(onClick = onBack)) { GameIconView(GameIcon.BACK, spec.fg, Modifier.size(26.dp)) }
       Spacer(Modifier.width(14.dp))
@@ -119,7 +120,7 @@ fun BoxScope.PreviewLayer(
     }
   }
 
-  SkinPanel(spec, Modifier.align(Alignment.BottomCenter).sheetFloat(spec).fillMaxWidth()) {
+  SkinPanel(spec, Modifier.align(Alignment.BottomCenter).entrance(rise = 40).sheetFloat(spec).fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
       val walking = preview.mode == com.thealgothrim.overworld.routing.TravelMode.WALK
       // Live-traffic time when TomTom is set up, otherwise the routing engine's estimate. A walk has no traffic.
@@ -236,6 +237,7 @@ fun BoxScope.NavigationLayer(
   // ---- top: turn banner, then map buttons on the right
   Column(
       (if (wide) Modifier.align(Alignment.TopStart).width(LANDSCAPE_COLUMN) else Modifier.align(Alignment.TopCenter).fillMaxWidth())
+          .entrance(rise = -16)
           .padding(horizontal = 12.dp, vertical = 10.dp)
   ) {
     Box(
@@ -258,6 +260,7 @@ fun BoxScope.NavigationLayer(
   Column(
       (if (wide) Modifier.align(Alignment.BottomStart).width(LANDSCAPE_COLUMN) else Modifier.align(Alignment.BottomCenter).fillMaxWidth())
           // In landscape the arrow is beside this column, not above it, so it covers nothing of the road.
+          .entrance(rise = 32)
           .onGloballyPositioned { onBottomBlocked(if (wide) 0.dp else with(density) { it.size.height.toDp() }) }
   ) {
     // The street line and the OpenStreetMap credit shared one strip and a long street name ran
@@ -362,9 +365,13 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
   val next = uiState.remainingSteps?.getOrNull(1)
   val then = next?.visualInstructions?.firstOrNull()?.primaryContent?.takeIf { next.distance < 500 }
 
+  // A new move fades up in place; the card grows and shrinks smoothly as "Then" and alerts come and go.
+  // Steps left drops by one at each turn passed, and changes on a new route.
+  val swap = Modifier.swapIn(uiState.remainingSteps?.size to (uiState.isCalculatingNewRoute == true))
+
   // One card, like Google's: the turn, then "Then", then any alert, split by hairlines.
-  Column(Modifier.fillMaxWidth().skinPanel(spec)) {
-    if (spec.rounded) {
+  Column(Modifier.fillMaxWidth().animateContentSize(androidx.compose.animation.core.tween(Motion.MEDIUM, easing = Motion.Emphasized)).skinPanel(spec)) {
+    if (spec.rounded) Box(swap) {
       // GTA VI: the game's own card, the move in words over the distance and the pink arrow square on
       // the right. Algothrim: the same card in Unbounded with a crimson square.
       val rerouting = uiState.isCalculatingNewRoute == true
@@ -382,7 +389,7 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
           look = spec.look,
       )
     } else Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().then(swap).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -406,7 +413,7 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
     }
     then?.let {
       CardDivider(spec)
-      Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.fillMaxWidth().entrance(rise = 6).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         if (spec.vi) SkinText("THEN", Vi.condensed, 13.sp, spec.sub, spacing = 0.8.sp) else SkinText("Then", spec.body, 13.sp, spec.sub)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { TurnArrow(it, next?.drivingSide, spec.fg) }
@@ -414,7 +421,7 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
     }
     hazard?.let {
       CardDivider(spec)
-      HazardRow(spec, it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp))
+      HazardRow(spec, it, Modifier.fillMaxWidth().entrance(rise = 6).padding(horizontal = 16.dp, vertical = 12.dp))
     }
   }
 }

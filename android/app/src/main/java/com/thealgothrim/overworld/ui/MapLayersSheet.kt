@@ -75,12 +75,14 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
   // Tap outside to close.
   Box(
       Modifier.fillMaxSize()
+          .entrance(rise = 0)
           .background(Color(0x66000000))
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
   )
   SkinPanel(
       spec,
       Modifier.align(Alignment.BottomCenter)
+          .entrance(rise = 48)
           // GTA VI's sheet floats above the gesture bar; the others reach the screen edge.
           .then(if (spec.rounded) Modifier.windowInsetsPadding(WindowInsets.navigationBars).sheetFloat(spec) else Modifier)
           .fillMaxWidth()

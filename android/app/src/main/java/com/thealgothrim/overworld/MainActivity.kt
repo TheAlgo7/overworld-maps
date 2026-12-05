@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
     // 0.6: notification channels, Timeline auto-delete and last month's recap, offline areas.
     com.thealgothrim.overworld.notify.Notices.channels(this)
     if (savedInstanceState == null) {
+      // A fresh install starts with the tour, which asks for the permissions itself.
+      com.thealgothrim.overworld.ui.Intro.atStart()
       AppModule.timeline.startUp()
       AppModule.offline.refresh()
     }
@@ -71,17 +73,36 @@ class MainActivity : ComponentActivity() {
               battery.launch(ask)
             }
           }
-      LaunchedEffect(Unit) {
+      // The tour's last page asks, beside the reasons (IntroScreen). Skipped, or closed with something
+      // still not allowed, the usual ask follows as the tour goes.
+      val touring by com.thealgothrim.overworld.ui.Intro.open.collectAsState()
+      LaunchedEffect(touring) {
+        if (touring) return@LaunchedEffect
         val wanted =
             buildList {
               add(Manifest.permission.ACCESS_FINE_LOCATION)
               add(Manifest.permission.ACCESS_COARSE_LOCATION)
               if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
             }
+        // Already allowed, Android answers at once with no dialog, and the result still reaches the map.
         permissions.launch(wanted.toTypedArray())
       }
 
-      CompositionLocalProvider(LocalIconSkin provides theme.skin) { PhoneScreen() }
+      CompositionLocalProvider(LocalIconSkin provides theme.skin) {
+        androidx.compose.foundation.layout.Box {
+          PhoneScreen()
+          // Over the map and the car remote alike, in the phone's world (it changes on page 2).
+          val intro by com.thealgothrim.overworld.ui.Intro.open.collectAsState()
+          // The tour fades in over the map at the first start, and away into it when done.
+          androidx.compose.animation.AnimatedVisibility(
+              intro,
+              enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(com.thealgothrim.overworld.ui.Motion.LONG, easing = com.thealgothrim.overworld.ui.Motion.Enter)),
+              exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(com.thealgothrim.overworld.ui.Motion.MEDIUM, easing = com.thealgothrim.overworld.ui.Motion.Exit)) +
+                  androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(com.thealgothrim.overworld.ui.Motion.MEDIUM, easing = com.thealgothrim.overworld.ui.Motion.Exit), targetScale = 1.04f),
+              label = "tour",
+          ) { com.thealgothrim.overworld.ui.IntroScreen(theme) }
+        }
+      }
     }
     // Not again after the screen is rebuilt (dark mode switched, say): the place is already shown.
     if (savedInstanceState == null) openPlace(intent)

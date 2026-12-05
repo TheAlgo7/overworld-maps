@@ -90,6 +90,8 @@ class DebugDriveReceiver : BroadcastReceiver() {
         if (intent.hasExtra("settings")) com.thealgothrim.overworld.ui.DebugUi.settingsTab.value = intent.getIntExtra("settings", 0)
         intent.getStringExtra("day")?.let { com.thealgothrim.overworld.ui.DebugUi.day.value = it }
         if (intent.getBooleanExtra("area", false)) com.thealgothrim.overworld.ui.DebugUi.pickArea.value = true
+        if (intent.hasExtra("intro")) com.thealgothrim.overworld.ui.Intro.open.value = intent.getBooleanExtra("intro", false)
+        if (intent.getBooleanExtra("review", false)) com.thealgothrim.overworld.ui.DebugUi.review.value = true
         intent.getStringExtra("mode")?.let { m -> runCatching { com.thealgothrim.overworld.routing.TravelMode.valueOf(m.uppercase()) }.getOrNull()?.let { AppModule.prefs.setMode(it) } }
         intent.getStringExtra("units")?.let { u -> runCatching { com.thealgothrim.overworld.prefs.Units.valueOf(u.uppercase()) }.getOrNull()?.let { AppModule.prefs.setUnits(it) } }
         intent.getStringExtra("engine")?.let { e -> runCatching { com.thealgothrim.overworld.prefs.EngineType.valueOf(e.uppercase()) }.getOrNull()?.let { AppModule.prefs.setEngine(it) } }

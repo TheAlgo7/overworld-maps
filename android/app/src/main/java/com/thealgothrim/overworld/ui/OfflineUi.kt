@@ -89,7 +89,7 @@ fun BoxScope.OfflineAreaPicker(spec: SkinSpec, mapState: NavigationMapState, sug
     SkinPanel(spec, Modifier.align(Alignment.TopCenter).padding(12.dp).fillMaxWidth()) {
       SkinText(spec.title("Download this area?"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 22.sp), spec.fg, Modifier.padding(14.dp), spacing = spec.titleSpacing)
     }
-    SkinPanel(spec, Modifier.align(Alignment.BottomCenter).sheetFloat(spec).fillMaxWidth()) {
+    SkinPanel(spec, Modifier.align(Alignment.BottomCenter).entrance(rise = 40).sheetFloat(spec).fillMaxWidth()) {
       Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
         val b = box
         val tiles = b?.let { OfflineMaps.tileCount(it[0], it[1], it[2], it[3]) } ?: 0

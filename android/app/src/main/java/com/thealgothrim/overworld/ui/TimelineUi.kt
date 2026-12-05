@@ -355,7 +355,7 @@ private fun TripsView(spec: SkinSpec, changed: Long) {
  */
 @Composable
 fun BoxScope.TimelineDayCard(spec: SkinSpec, date: LocalDate, segments: List<Segment>, onDate: (LocalDate) -> Unit, onClose: () -> Unit) {
-  SkinPanel(spec, Modifier.align(Alignment.BottomCenter).sheetFloat(spec).fillMaxWidth()) {
+  SkinPanel(spec, Modifier.align(Alignment.BottomCenter).entrance(rise = 40).sheetFloat(spec).fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
       Stepper(spec, dayTitle(date), onPrev = { onDate(date.minusDays(1)) }, onNext = { if (date < LocalDate.now()) onDate(date.plusDays(1)) })
       Gap(8)

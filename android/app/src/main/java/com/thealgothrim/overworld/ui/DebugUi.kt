@@ -19,6 +19,9 @@ object DebugUi {
   /** Show this day ("today", "yesterday" or yyyy-mm-dd) on the map. */
   val day = MutableStateFlow<String?>(null)
 
+  /** Ask Play for its review sheet now, skipping ReviewAsk's wait (a debug build shows nothing). */
+  val review = MutableStateFlow(false)
+
   /** Open the offline download frame. */
   val pickArea = MutableStateFlow(false)
 

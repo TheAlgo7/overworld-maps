@@ -73,7 +73,7 @@ internal fun PlaceSheet(
     return
   }
   var saving by remember(place) { mutableStateOf(false) }
-  SkinPanel(spec, Modifier.sheetFloat(spec).fillMaxWidth()) {
+  SkinPanel(spec, Modifier.entrance(rise = 40).sheetFloat(spec).fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
       if (saving) {
         SavePanel(spec, place, saved) { saving = false }
@@ -236,7 +236,7 @@ internal fun ParkingSheet(spec: SkinSpec, spot: ParkingSpot, here: GeographicCoo
   val vm = AppModule.viewModel
   var note by remember(spot.savedAt) { mutableStateOf(spot.note ?: "") }
   var clearing by remember { mutableStateOf(false) }
-  SkinPanel(spec, Modifier.sheetFloat(spec).fillMaxWidth()) {
+  SkinPanel(spec, Modifier.entrance(rise = 40).sheetFloat(spec).fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         GameIconView(GameIcon.PARKING, spec.accent, Modifier.size(28.dp))

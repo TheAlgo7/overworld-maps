@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,13 +67,21 @@ fun <T> ChoiceRow(spec: SkinSpec, options: List<T>, selected: T, label: (T) -> S
 fun ChoiceChip(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: GameIcon? = null) {
   val shape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
   val ink = if (on) spec.onAccent else spec.fg
+  val press = rememberPress(0.94f)
+  // The chosen one's fill eases over instead of snapping between chips.
+  val fill by androidx.compose.animation.animateColorAsState(
+      if (on) spec.accent else spec.fg.copy(alpha = 0.1f),
+      androidx.compose.animation.core.tween(Motion.SHORT + 50, easing = Motion.Emphasized),
+      label = "choice",
+  )
   Column(
       modifier
+          .pressScale(press)
           .heightIn(min = if (icon != null) 58.dp else 42.dp)
           .clip(shape)
-          .background(if (on) spec.accent else spec.fg.copy(alpha = 0.1f))
+          .background(fill)
           .then(if (spec.rdr && on) Modifier.border(1.5.dp, Rdr.White.copy(alpha = 0.8f)) else Modifier)
-          .clickable(onClick = onClick)
+          .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
           .padding(horizontal = 6.dp, vertical = 6.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center,

@@ -102,6 +102,39 @@ class NavPrefs(context: Context) {
 
   fun answerSupport() = prefs.edit { putBoolean("support_answered", true) }
 
+  // ------------------------------------------------------------ the intro (see IntroScreen)
+  /** The first-run tour was finished or skipped. */
+  val introDone: Boolean
+    get() = prefs.getBoolean("intro_done", false)
+
+  fun finishIntro() = prefs.edit { putBoolean("intro_done", true) }
+
+  /**
+   * Opened before the intro existed (0.6.8): MainActivity's first-run ask for location leaves
+   * "askedBattery" behind, and trips count. They skip the tour; Settings > About replays it.
+   */
+  val usedBefore: Boolean
+    get() = prefs.contains("askedBattery") || finishedTrips > 0
+
+  // ------------------------------------------------------------ Play review (see ReviewAsk)
+  /** When the app was first opened (or first opened since the review ask came in), in ms. */
+  val firstOpened: Long
+    get() =
+        prefs.getLong("first_opened", 0L).takeIf { it > 0L }
+            ?: System.currentTimeMillis().also { now -> prefs.edit { putLong("first_opened", now) } }
+
+  /** Times the Play review sheet was asked for, and the last time (ms). */
+  val reviewAsks: Int
+    get() = prefs.getInt("review_asks", 0)
+
+  val lastReviewAsk: Long
+    get() = prefs.getLong("review_last", 0L)
+
+  fun reviewAsked(now: Long = System.currentTimeMillis()) = prefs.edit {
+    putInt("review_asks", reviewAsks + 1)
+    putLong("review_last", now)
+  }
+
   // ------------------------------------------------------------ Algothrim (see AlgoGift)
   /** The card that tells about Algothrim, his birthday world, was answered: it never comes back. */
   val algoGiftSeen: Boolean

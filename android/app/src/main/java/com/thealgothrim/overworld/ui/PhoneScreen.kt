@@ -423,7 +423,13 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     // Under You or Settings the map still shows faintly, as behind a game's pause menu, but not the
     // map's own cards: an open Save panel read through as ghost text (8 Nov).
     val menuOpen = youOpen || settingsOpen || indexOpen
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).graphicsLayer { alpha = if (menuOpen) 0f else 1f }) {
+    // The map's own buttons fade under a menu as it opens and come back as it closes.
+    val chrome by androidx.compose.animation.core.animateFloatAsState(
+        if (menuOpen) 0f else 1f,
+        androidx.compose.animation.core.tween(if (menuOpen) Motion.SHORT else Motion.MEDIUM, easing = Motion.Emphasized),
+        label = "chrome",
+    )
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).graphicsLayer { alpha = chrome }) {
       when {
         navigating && addingStop ->
             // The usual search (Home, Work, recents, place kinds) with the trip still running under
@@ -608,7 +614,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     // Android Auto closed mid-trip away from the destination: the trip is still running here, so
     // say so and ask, instead of it guiding (and fetching traffic) unseen until it times out.
     val carLeft by viewModel.carLeftTrip.collectAsState()
-    if (carLeft && navigating && !overlay) {
+    CardMotion(carLeft && navigating && !overlay) {
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
           SkinText("Android Auto closed", spec.body, 17.sp, spec.fg)
@@ -623,10 +629,21 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
 
     // Algothrim, his birthday world, told about once (see AlgoGift), the same way as the support
     // card below and before it: never both in one session.
-    var showGift by remember {
-      mutableStateOf(com.thealgothrim.overworld.ui.algo.AlgoGift.due(AppModule.prefs.algoGiftSeen, theme.id, viewModel.carConnected, navigating))
+    // The tour, opened again from Settings, covers the map: the cards wait until it closes.
+    val introUp by Intro.open.collectAsState()
+    // ...and until it has faded away, so the card doesn't rise through it.
+    val introClear by androidx.compose.runtime.produceState(!introUp, introUp) {
+      if (introUp) value = false
+      else {
+        kotlinx.coroutines.delay(Motion.MEDIUM.toLong())
+        value = true
+      }
     }
-    if (showGift && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null) {
+    var showGift by remember {
+      // Not in the session the tour runs in: the first launch shows the tour and nothing else.
+      mutableStateOf(!Intro.open.value && com.thealgothrim.overworld.ui.algo.AlgoGift.due(AppModule.prefs.algoGiftSeen, theme.id, viewModel.carConnected, navigating))
+    }
+    CardMotion(showGift && introClear && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null) {
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         com.thealgothrim.overworld.ui.algo.AlgoGiftCard(
             onTry = {
@@ -647,11 +664,11 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     // never comes up in the middle of the session a trip ended in, and only over the plain map.
     var askSupport by remember {
       mutableStateOf(
-          !showGift &&
+          !showGift && !Intro.open.value &&
               com.thealgothrim.overworld.prefs.SupportAsk.due(AppModule.prefs.finishedTrips, AppModule.prefs.supportAnswered, viewModel.carConnected, navigating)
       )
     }
-    if (askSupport && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null) {
+    CardMotion(askSupport && introClear && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null) {
       val context = androidx.compose.ui.platform.LocalContext.current
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -677,8 +694,32 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
       }
     }
 
+    // Google Play's review sheet, asked for now and then (see ReviewAsk): decided when the screen
+    // first opens, never in a session that showed the gift or the support card, and only over the
+    // plain map for a few seconds running, so it never lands on someone mid-tap.
+    var askReview by remember {
+      mutableStateOf(
+          !showGift && !askSupport && !Intro.open.value &&
+              com.thealgothrim.overworld.prefs.ReviewAsk.due(
+                  AppModule.prefs.finishedTrips, AppModule.prefs.firstOpened, AppModule.prefs.reviewAsks, AppModule.prefs.lastReviewAsk,
+                  viewModel.carConnected, navigating,
+              )
+      )
+    }
+    val forceReview by DebugUi.review.collectAsState()
+    if ((askReview || forceReview) && !navigating && !overlay && !searchOpen && !offerParking && !introUp && planner.destination == null && planner.preview == null) {
+      val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+      LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(if (forceReview) 500 else 4_000)
+        AppModule.prefs.reviewAsked()
+        askReview = false
+        DebugUi.review.value = false
+        activity?.let { com.thealgothrim.overworld.prefs.ReviewAsk.launch(it) }
+      }
+    }
+
     // Arrived by car: save the parking here, one tap (it goes after 30 s).
-    if (offerParking && !navigating && saved.parking?.let { p -> uiState.location?.coordinates?.let { metres(it, p.at) < 60.0 } } != true) {
+    CardMotion(offerParking && !navigating && saved.parking?.let { p -> uiState.location?.coordinates?.let { metres(it, p.at) < 60.0 } } != true) {
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(
             Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -695,7 +736,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
       }
     }
 
-    if (settingsOpen) {
+    MenuMotion(settingsOpen) {
       SettingsScreen(
           theme = theme,
           uiState = uiState,
@@ -713,7 +754,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
       )
     }
 
-    if (youOpen) {
+    MenuMotion(youOpen) {
       YouScreen(
           theme = theme,
           saved = saved,
@@ -739,7 +780,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
 
     if (layersOpen) MapLayersSheet(theme, onClose = { layersOpen = false })
 
-    if (indexOpen) {
+    MenuMotion(indexOpen) {
       MapIndexPanel(
           theme,
           mapState.cameraState,
