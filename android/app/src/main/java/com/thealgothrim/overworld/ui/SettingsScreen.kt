@@ -162,9 +162,9 @@ fun SettingsScreen(
         tab,
         transitionSpec = {
           val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
-          (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.MEDIUM - 50, Motion.SHORT / 3, Motion.Enter)) +
+          (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.MEDIUM - 50, TAB_GAP, Motion.Enter)) +
               androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(Motion.MEDIUM, easing = Motion.Enter)) { dir * it / 8 }) togetherWith
-              (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.SHORT - 50, easing = Motion.Exit)) +
+              (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(TAB_GAP, easing = Motion.Exit)) +
                   androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(Motion.SHORT, easing = Motion.Exit)) { -dir * it / 12 }) using
               androidx.compose.animation.SizeTransform(clip = true) { _, _ -> androidx.compose.animation.core.tween(Motion.MEDIUM, easing = Motion.Emphasized) }
         },
@@ -620,6 +620,9 @@ private fun AlertsTab(theme: OverworldTheme, spec: SkinSpec, selected: String?, 
       tap,
   )
 }
+
+/** The old tab is gone before the new one shows: crossed, their rows printed over each other. */
+private const val TAB_GAP = 90
 
 /** A row's explanation: it unfolds under the row and folds away when another row is picked. */
 @Composable

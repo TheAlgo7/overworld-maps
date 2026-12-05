@@ -67,6 +67,10 @@ object CarMotion {
  * - GTA VI: a sunset wipe, diagonal from the bottom-left with a pink glow along its edge.
  * - Algothrim: a stage light, a crimson scan line sweeping down with the map lit behind it.
  * About 1.8 s, once a session, only while parked (rule SA-1); the car moving cuts it at once.
+ *
+ * The name card is in debug builds only (reels and the game HUD's look). Play's review flagged the
+ * car surface in November for drawing "something other than a map or driving-related information"
+ * (NF-2), so the Play build opens the map with the world's own reveal and no words on it.
  */
 @Composable
 fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
@@ -80,8 +84,9 @@ fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
   val line = remember { Animatable(0f) }
   val open = remember { Animatable(0f) }
   val wipe = theme.skin
+  val named = com.thealgothrim.overworld.BuildConfig.CAR_GAME_HUD
   LaunchedEffect(Unit) {
-    coroutineScope {
+    if (!named) delay(250) else coroutineScope {
       launch { name.animateTo(1f, tween(Motion.LONG, easing = Motion.Enter)) }
       launch {
         delay(Motion.SHORT.toLong())
@@ -110,7 +115,7 @@ fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
           .background(theme.carCard),
       contentAlignment = Alignment.Center,
   ) {
-    Column(
+    if (named) Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         // The name steps back as the map opens; the wipes carry it off with the veil.
