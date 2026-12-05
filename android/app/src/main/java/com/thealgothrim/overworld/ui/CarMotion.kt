@@ -19,7 +19,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.thealgothrim.overworld.theme.Skin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,9 +59,14 @@ object CarMotion {
 }
 
 /**
- * Overworld turning on in the car, like a game loading into its world: the screen in the world's
- * darkest colour, its name rising in over a short accent line that draws out, then the veil lifts
- * off the map. About 1.4 s, once a session, only while parked; the car moving cuts it at once.
+ * Overworld turning on in the car, a different way in each world. The name comes up first over the
+ * world's darkest colour with an accent line drawing out under it, then the map opens the way that
+ * world would open it:
+ * - GTA V: a radar ping, a ring sent out from the car with the map opening in a circle behind it.
+ * - Red Dead: the map unrolled, a soft edge drawn left to right with a red rule at its edge.
+ * - GTA VI: a sunset wipe, diagonal from the bottom-left with a pink glow along its edge.
+ * - Algothrim: a stage light, a crimson scan line sweeping down with the map lit behind it.
+ * About 1.8 s, once a session, only while parked (rule SA-1); the car moving cuts it at once.
  */
 @Composable
 fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
@@ -61,19 +76,20 @@ fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
   var done by remember { mutableStateOf(false) }
   if (done) return
   val stillParked by rememberUpdatedState(parked)
-  val veil = remember { Animatable(1f) }
   val name = remember { Animatable(0f) }
   val line = remember { Animatable(0f) }
+  val open = remember { Animatable(0f) }
+  val wipe = theme.skin
   LaunchedEffect(Unit) {
     coroutineScope {
       launch { name.animateTo(1f, tween(Motion.LONG, easing = Motion.Enter)) }
       launch {
         delay(Motion.SHORT.toLong())
-        line.animateTo(1f, tween(700, easing = Motion.Emphasized))
+        line.animateTo(1f, tween(650, easing = Motion.Emphasized))
       }
     }
-    delay(150)
-    veil.animateTo(0f, tween(Motion.LONG + 50, easing = Motion.Emphasized))
+    delay(200)
+    open.animateTo(1f, tween(if (wipe == Skin.GTA) 950 else 850, easing = if (wipe == Skin.GTA) Motion.Enter else Motion.Emphasized))
     done = true
   }
   // Moving off mid-way: no animation while driving, so the map shows at once.
@@ -82,8 +98,24 @@ fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
   }
 
   val spec = theme.spec
-  Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.background(theme.carCard), contentAlignment = Alignment.Center) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+  val accent = spec.accent
+  Box(
+      Modifier.fillMaxSize()
+          // Its own layer, so the opening can cut the veil away (DstOut) to the map below.
+          .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+          .drawWithContent {
+            drawContent()
+            openVeil(wipe, open.value, accent)
+          }
+          .background(theme.carCard),
+      contentAlignment = Alignment.Center,
+  ) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        // The name steps back as the map opens; the wipes carry it off with the veil.
+        modifier = Modifier.graphicsLayer { alpha = (1f - open.value * if (wipe == Skin.GTA) 2.5f else 1.2f).coerceIn(0f, 1f) },
+    ) {
       SkinText(
           spec.title(theme.name), spec.title, spec.titleSize(34.sp, 38.sp), spec.fg,
           Modifier.graphicsLayer {
@@ -99,8 +131,54 @@ fun CarStartUp(theme: OverworldTheme, parked: Boolean) {
                 scaleX = line.value
                 transformOrigin = TransformOrigin(0.5f, 0.5f)
               }
-              .background(spec.accent)
+              .background(accent)
       )
+    }
+  }
+}
+
+/** Cuts the veil away as the world opens ([p] 0 to 1), with each world's edge drawn on what's left. */
+private fun DrawScope.openVeil(skin: Skin, p: Float, accent: Color) {
+  if (p <= 0f) return
+  val w = size.width
+  val h = size.height
+  val soft = 60.dp.toPx()
+  when (skin) {
+    Skin.GTA -> {
+      // The radar ping: from the car (the map's middle when parked), a circle out to the corners.
+      val c = Offset(w / 2f, h / 2f)
+      val far = kotlin.math.hypot(w / 2f, h / 2f) + soft
+      val r = (p * far).coerceAtLeast(1f)
+      val edge = (r / (r + soft)).coerceIn(0f, 0.999f)
+      drawRect(Brush.radialGradient(0f to Color.Black, edge to Color.Black, 1f to Color.Transparent, center = c, radius = r + soft), blendMode = BlendMode.DstOut)
+      // The ping's ring runs ahead of the opening and fades as it reaches the edges.
+      drawCircle(accent.copy(alpha = (1f - p) * 0.9f), radius = r + soft * 0.6f, center = c, style = Stroke(3.dp.toPx()))
+    }
+    Skin.RDR -> {
+      // The map unrolled from the left, a thin red rule along the paper's edge.
+      val x = p * (w + soft) - soft
+      drawRect(Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = x, endX = x + soft), blendMode = BlendMode.DstOut)
+      drawRect(accent.copy(alpha = 0.85f * (1f - p * 0.5f)), topLeft = Offset(x + soft - 2.dp.toPx(), 0f), size = Size(2.dp.toPx(), h))
+    }
+    Skin.GTA6 -> {
+      // A sunset wipe, bottom-left to top-right, the edge glowing pink.
+      val dir = Offset(1f, -0.62f).let { it / it.getDistance() }
+      val length = w * dir.x + h * -dir.y + soft
+      val d = p * (length + soft) - soft
+      val origin = Offset(0f, h)
+      val a = origin + dir * d
+      val b = origin + dir * (d + soft)
+      drawRect(Brush.linearGradient(0f to Color.Black, 1f to Color.Transparent, start = a, end = b), blendMode = BlendMode.DstOut)
+      val glow = accent.copy(alpha = 0.75f * (1f - p * 0.6f))
+      drawRect(Brush.linearGradient(0f to Color.Transparent, 0.5f to glow, 1f to Color.Transparent, start = a + dir * (soft * 0.4f), end = b + dir * (soft * 0.6f)))
+    }
+    Skin.ALGO -> {
+      // A stage light: a crimson scan line sweeping down, the map lit behind it.
+      val y = p * (h + soft) - soft
+      drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = y, endY = y + soft), blendMode = BlendMode.DstOut)
+      val bar = y + soft * 0.8f
+      drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.6f to accent.copy(alpha = 0.5f), 1f to Color.Transparent, startY = bar - 24.dp.toPx(), endY = bar + 6.dp.toPx()))
+      drawRect(accent.copy(alpha = 0.95f), topLeft = Offset(0f, bar), size = Size(w, 2.dp.toPx()))
     }
   }
 }
