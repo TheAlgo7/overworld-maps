@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
@@ -82,6 +84,9 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
   SkinPanel(
       spec,
       Modifier.align(Alignment.BottomCenter)
+          // Never under the status bar: when it was taller than the screen its title went under it.
+          .windowInsetsPadding(WindowInsets.statusBars)
+          .padding(top = 24.dp)
           .entrance(rise = 48)
           // GTA VI's sheet floats above the gesture bar; the others reach the screen edge.
           .then(if (spec.rounded) Modifier.windowInsetsPadding(WindowInsets.navigationBars).sheetFloat(spec) else Modifier)
@@ -109,37 +114,43 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
       ThemeGrid(spec, theme.id) { store.select(it) }
       Spacer(Modifier.height(18.dp))
       SkinText(spec.title("Map details"), spec.title, spec.titleSize(if (spec.vi) 18.sp else 16.sp, 19.sp), spec.sub, spacing = spec.titleSpacing)
-      Spacer(Modifier.height(4.dp))
-      ToggleRow(
-          spec, "Traffic on every road",
-          if (live) "Your route always shows its own traffic. This colours all roads: amber slow, red jammed." else "Needs a free TomTom key (see Settings, About).",
-          checked = details.traffic && live, enabled = live,
-      ) { store.setDetails(details.copy(traffic = !details.traffic)) }
-      SkinDivider(spec)
-      ToggleRow(spec, "Traffic lights", "Signals along your route, from OpenStreetMap.", checked = details.signals) {
-        store.setDetails(details.copy(signals = !details.signals))
+      Spacer(Modifier.height(10.dp))
+      // Tiles, as Google's Layers sheet has them, lit in the accent when on: six rows with two lines
+      // of words each ran the sheet past the top of the screen (Gaurav, 5 Dec). What a tile does
+      // shows in one line under them once it's tapped.
+      val tiles =
+          listOfNotNull(
+              Detail("All traffic", if (live) "Every road in traffic colours: amber slow, red jammed. Your route always shows its own." else "Traffic on every road needs a free TomTom key (Settings > About).", details.traffic && live, live) {
+                store.setDetails(details.copy(traffic = !details.traffic))
+              },
+              Detail("Signals", "Traffic lights along your route, from OpenStreetMap.", details.signals) { store.setDetails(details.copy(signals = !details.signals)) },
+              Detail("Incidents", if (live) "Accidents, road works, closures and jams, with alerts ahead." else "Incidents need a free TomTom key (Settings > About).", details.incidents && live, live) {
+                store.setDetails(details.copy(incidents = !details.incidents))
+              },
+              Detail("Place icons", "The game's shop, food and petrol icons. Tap one to go there.", details.placeIcons) { store.setDetails(details.copy(placeIcons = !details.placeIcons)) },
+              Detail("North", "The N on the map's edge while driving (Red Dead: N, E, S and W).", details.north) { store.setDetails(details.copy(north = !details.north)) },
+              if (theme.buildings3d) Detail("3D buildings", "Buildings stand up like on the GTA VI minimap. Off lays them flat, lighter work for the phone.", details.buildings3d) {
+                store.setDetails(details.copy(buildings3d = !details.buildings3d))
+              } else null,
+          )
+      var told by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.chunked(3).forEach { row ->
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { d ->
+              DetailTile(spec, d, Modifier.weight(1f)) {
+                told = d.about
+                if (d.enabled) d.toggle()
+              }
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+          }
+        }
       }
-      SkinDivider(spec)
-      ToggleRow(
-          spec, "Incidents",
-          if (live) "Accidents, road works, closures and jams, with alerts ahead." else "Needs a free TomTom key.",
-          checked = details.incidents && live, enabled = live,
-      ) { store.setDetails(details.copy(incidents = !details.incidents)) }
-      SkinDivider(spec)
-      ToggleRow(spec, "Place icons", "The game's shop, food and petrol icons. Tap one to go there.", checked = details.placeIcons) {
-        store.setDetails(details.copy(placeIcons = !details.placeIcons))
-      }
-      SkinDivider(spec)
-      ToggleRow(spec, "North marker", "The N at the map's edge (Red Dead: its N, E, S and W). Off if it distracts you.", checked = details.north) {
-        store.setDetails(details.copy(north = !details.north))
-      }
-      if (theme.buildings3d) {
-        SkinDivider(spec)
-        ToggleRow(
-            spec, "3D buildings",
-            "Buildings stand up like on the GTA VI minimap. Off lays them flat, which is lighter work for the phone.",
-            checked = details.buildings3d,
-        ) { store.setDetails(details.copy(buildings3d = !details.buildings3d)) }
+      Spacer(Modifier.height(10.dp))
+      // Two lines' room held, so the sheet doesn't change height as the words change.
+      Box(Modifier.fillMaxWidth().heightIn(min = 36.dp)) {
+        SkinText(told ?: "Tap a detail to turn it on or off.", spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = 2)
       }
     }
     }
@@ -281,4 +292,29 @@ fun MapCredit(spec: SkinSpec, modifier: Modifier = Modifier) {
       fontSize = 10.sp,
       modifier = modifier.padding(horizontal = 4.dp),
   )
+}
+
+private class Detail(val label: String, val about: String, val on: Boolean, val enabled: Boolean = true, val toggle: () -> Unit)
+
+/** One map detail: its name, and On or Off under it; on, the tile takes the world's accent. Never a tick. */
+@Composable
+private fun DetailTile(spec: SkinSpec, d: Detail, modifier: Modifier, onClick: () -> Unit) {
+  val lit = d.on && d.enabled
+  val shape = RoundedCornerShape(if (spec.rounded) 10.dp else if (spec.algo) com.thealgothrim.overworld.ui.algo.Algo.corner else 0.dp)
+  val press = rememberPress(0.95f)
+  Column(
+      modifier
+          .pressScale(press)
+          .heightIn(min = 60.dp)
+          .clip(shape)
+          .background(if (lit) spec.accent else spec.fg.copy(alpha = 0.08f))
+          .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+          .padding(horizontal = 8.dp, vertical = 8.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center,
+  ) {
+    val ink = when { lit -> spec.onAccent; d.enabled -> spec.fg; else -> spec.sub }
+    SkinFitText(spec.title(d.label), spec.title, spec.titleSize(if (spec.vi) 16.sp else 15.sp, 17.sp), ink, spacing = spec.titleSpacing)
+    SkinText(if (!d.enabled) "Needs a key" else if (d.on) "On" else "Off", spec.body, 12.sp, if (lit) spec.onAccent.copy(alpha = 0.8f) else spec.sub, maxLines = 1)
+  }
 }

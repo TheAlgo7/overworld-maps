@@ -82,6 +82,12 @@ fun MinimapEdge(
     cards: Boolean = false,
     /** The north marker (Red Dead: the rim's four letters). Off on the cluster: Gaurav, 24 Nov. */
     showNorth: Boolean = true,
+    /**
+     * Where north (Red Dead: its four letters) rides instead: the screen's own edge, inside only the
+     * system bars, stepping round nothing, so a card simply covers it, as the game's radar rim does
+     * (Gaurav, 5 Dec: "make them on edge, even if they hide behind cards"). Null: [room] and [avoid].
+     */
+    northRoom: PaddingValues? = null,
 ) {
   val skin = theme.skin
   val waypoint =
@@ -144,13 +150,21 @@ fun MinimapEdge(
      * Where a ray from [origin], [angle] degrees clockwise from screen-up, meets the border. [reach]:
      * how far past its centre the marker points out along the ray, kept clear of the boxes too.
      */
+    val pinned = northRoom != null
+    val nLeft = northRoom?.let { it.calculateLeftPadding(LayoutDirection.Ltr) + EDGE_INSET } ?: left
+    val nRight = northRoom?.let { maxWidth - it.calculateRightPadding(LayoutDirection.Ltr) - EDGE_INSET } ?: right
+    val nTop = northRoom?.let { it.calculateTopPadding() + EDGE_INSET } ?: top
+    val nBottom = northRoom?.let { maxHeight - it.calculateBottomPadding() - EDGE_INSET } ?: bottom
+
     fun border(angle: Double, reach: Dp = 0.dp): DpOffset {
       val r = Math.toRadians(angle)
       val dx = sin(r)
       val dy = -cos(r)
-      val tx = when { dx > 1e-6 -> (right - origin.x).value / dx; dx < -1e-6 -> (left - origin.x).value / dx; else -> Double.MAX_VALUE }
-      val ty = when { dy > 1e-6 -> (bottom - origin.y).value / dy; dy < -1e-6 -> (top - origin.y).value / dy; else -> Double.MAX_VALUE }
+      val (lo, hi, up, down) = if (pinned) listOf(nLeft, nRight, nTop, nBottom) else listOf(left, right, top, bottom)
+      val tx = when { dx > 1e-6 -> (hi - origin.x).value / dx; dx < -1e-6 -> (lo - origin.x).value / dx; else -> Double.MAX_VALUE }
+      val ty = when { dy > 1e-6 -> (down - origin.y).value / dy; dy < -1e-6 -> (up - origin.y).value / dy; else -> Double.MAX_VALUE }
       var t = min(tx, ty)
+      if (pinned) return DpOffset(origin.x + (dx * t).dp, origin.y + (dy * t).dp)
       if (cards) return clearOfCards(DpOffset(origin.x + (dx * t).dp, origin.y + (dy * t).dp))
       // Stop where the ray would enter the box to avoid (grown by a marker's half width), so the
       // marker sits beside it, still in its direction.

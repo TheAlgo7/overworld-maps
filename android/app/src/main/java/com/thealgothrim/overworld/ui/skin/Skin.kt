@@ -205,13 +205,14 @@ fun SkinPanel(spec: SkinSpec, modifier: Modifier = Modifier, content: @Composabl
 
 /** Round map button (locate, compass, sound, overview, settings). */
 @Composable
-fun SkinRoundButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = spec.fg) {
+fun SkinRoundButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = spec.fg, size: Dp = 48.dp) {
   val press = rememberPress(0.9f)
   Box(
-      modifier.pressScale(press).size(42.dp).mapButtonFace(spec, CircleShape).clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
+      // 48 dp, Android's touch size: at 42 they read as a smaller set beside the 52 dp bar (Gaurav, 5 Dec).
+      modifier.pressScale(press).size(size).mapButtonFace(spec, CircleShape).clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
       contentAlignment = Alignment.Center,
   ) {
-    GameIconView(icon, tint, Modifier.size(21.dp))
+    GameIconView(icon, tint, Modifier.size(size / 2))
   }
 }
 

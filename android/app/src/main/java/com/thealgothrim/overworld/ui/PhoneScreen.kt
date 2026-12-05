@@ -145,6 +145,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
   var speedBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
   var streetBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
   var creditBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+  var previewTop by remember { mutableStateOf<Float?>(null) }
   // What the driving cards leave clear of the window (see NavigationLayer).
   var mapRoom by remember { mutableStateOf(PaddingValues(0.dp)) }
   val defaults = navigationCameraOptions()
@@ -417,7 +418,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
               bottom = maxOf(mapRoom.calculateBottomPadding(), safe.calculateBottomPadding()),
           )
       val north = AppModule.themeStore.details.collectAsState().value.north
-      MinimapEdge(theme, mapState.cameraState, uiState.routeGeometry?.lastOrNull(), room, avoid = listOfNotNull(speedBox, streetBox, creditBox), showNorth = north)
+      MinimapEdge(theme, mapState.cameraState, uiState.routeGeometry?.lastOrNull(), room, avoid = listOfNotNull(speedBox, streetBox, creditBox), showNorth = north, northRoom = safe)
     }
 
     // Under You or Settings the map still shows faintly, as behind a game's pause menu, but not the
@@ -530,6 +531,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                 onMode = viewModel::setPreviewMode,
                 saved = saved.trips.any { it.to.coordinate == planner.preview!!.place.coordinate && it.mode == planner.preview!!.mode },
                 onSaveTrip = viewModel::saveTrip,
+                onTopCard = { previewTop = it },
             )
         else ->
             BrowseLayer(
@@ -579,7 +581,15 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     val turnOn = rememberWithLocationOn {}
     if (lost && !searchOpen && !settingsOpen && !layersOpen && !youOpen && dayOnMap == null && !pickingArea) {
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val top = if (navigating) mapRoom.calculateTopPadding() + 8.dp else 124.dp
+        // Under whatever card is on top, a margin clear of it: at a fixed 124 dp it touched the
+        // route preview's taller card (Gaurav, 5 Dec).
+        val safeTop = WindowInsets.safeDrawing.getTop(LocalDensity.current)
+        val top =
+            when {
+              navigating -> mapRoom.calculateTopPadding() + 8.dp
+              planner.preview != null && previewTop != null -> with(LocalDensity.current) { (previewTop!! - safeTop).toDp() }
+              else -> 124.dp
+            }
         Row(
             Modifier.align(Alignment.TopCenter)
                 .padding(top = top)

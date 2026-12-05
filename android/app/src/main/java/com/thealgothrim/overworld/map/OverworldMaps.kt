@@ -239,6 +239,7 @@ fun OverworldCarMap(
         cards = !gameHud,
         // The waypoint on the edge stays: it says where the trip ends (Settings > North marker).
         showNorth = details.north,
+        northRoom = PaddingValues(bottom = visibleBottom),
     )
     if (!gameHud) {
       // Android Auto's cards hold the turn and the time; the map keeps the drive's own facts, in
@@ -666,7 +667,10 @@ fun rememberMapStyle(key: StyleKey, build: (StyleKey) -> BaseStyle): BaseStyle =
  */
 @Composable
 fun rememberBuiltStyle(key: StyleKey, build: (StyleKey) -> BaseStyle): Pair<StyleKey, BaseStyle> {
-  val built = remember { mutableStateOf(key to build(key)) }
+  // A new world is built at once, here: through the background build, a fast run of world picks
+  // left GTA VI's buttons over Red Dead's map, the new world never built (Gaurav, 5 Dec). Only a
+  // change within the world (dusk, a Layers switch) is built in the background.
+  val built = remember(key.theme.id, key.car) { mutableStateOf(key to build(key)) }
   val latest by rememberUpdatedState(build)
   LaunchedEffect(key) {
     if (built.value.first == key) return@LaunchedEffect

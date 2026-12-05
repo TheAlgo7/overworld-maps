@@ -90,8 +90,10 @@ fun BoxScope.PreviewLayer(
     /** This route is already a saved trip: its star is lit. */
     saved: Boolean = false,
     onSaveTrip: (() -> Unit)? = null,
+    /** The top card's bottom edge with its margin, px in the window: the location pill goes under it. */
+    onTopCard: (Float) -> Unit = {},
 ) {
-  Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().entrance(rise = -16).padding(12.dp).skinPanel(spec).padding(horizontal = 14.dp, vertical = 12.dp)) {
+  Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().onGloballyPositioned { onTopCard(it.boundsInRoot().bottom) }.entrance(rise = -16).padding(12.dp).skinPanel(spec).padding(horizontal = 14.dp, vertical = 12.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.size(28.dp).clickable(onClick = onBack)) { GameIconView(GameIcon.BACK, spec.fg, Modifier.size(26.dp)) }
       Spacer(Modifier.width(14.dp))
@@ -251,7 +253,15 @@ fun BoxScope.NavigationLayer(
     }
     if (!wide) {
       Spacer(Modifier.height(12.dp))
-      Box(Modifier.align(Alignment.End)) { buttons() }
+      // The map's credit in the corner under the turn card, opposite the buttons: at the bottom it
+      // shared a line with the street name and both read as loose (Gaurav, 5 Dec).
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Box(Modifier.weight(1f)) {
+          androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onCreditBox(null) } }
+          MapCredit(spec, Modifier.padding(start = 2.dp).onGloballyPositioned { c -> onCreditBox(c.boundsInRoot().takeIf { it.width > 0f && it.height > 0f }) })
+        }
+        buttons()
+      }
     }
   }
   if (wide) Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 12.dp, vertical = 10.dp)) { buttons() }
@@ -266,7 +276,7 @@ fun BoxScope.NavigationLayer(
     // The street line and the OpenStreetMap credit shared one strip and a long street name ran
     // into the credit ("Inner Circle", "Mahatma Gandhi Marg"; review, 5 Dec): the credit gets its
     // own line underneath, in the corner.
-    Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
+    Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (wide) 0.dp else 8.dp)) {
       if (!following) {
         SkinRecenterButton(spec, onRecenter, Modifier.align(Alignment.CenterStart), label = "Re-centre", size = 48.dp)
       }
@@ -284,7 +294,9 @@ fun BoxScope.NavigationLayer(
           }
           val street = listOfNotNull(uiState.currentStepRoadName?.takeIf { it.isNotBlank() }, area)
           Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            if (street.isNotEmpty()) Box(Modifier.onGloballyPositioned { c -> onStreetBox(c.boundsInRoot()) }) {
+            // On a plate of the world's panel, sat just over the trip sheet like Google's road-name
+            // chip: bare words floating over the map read as loose (Gaurav, 5 Dec).
+            if (street.isNotEmpty()) Box(Modifier.onGloballyPositioned { c -> onStreetBox(c.boundsInRoot()) }.skinPanel(spec, elevated = false).padding(horizontal = 12.dp, vertical = 6.dp)) {
               when {
                 spec.gta -> GtaText(street.joinToString("  |  "), 15.sp, align = TextAlign.Center)
                 spec.rounded -> ViText(street.joinToString("  ·  "), 14.sp, font = spec.look.street, align = TextAlign.Center)
@@ -295,8 +307,8 @@ fun BoxScope.NavigationLayer(
         }
       }
     }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onCreditBox(null) } }
-    MapCredit(
+    // Landscape keeps it here, under the column: the top-left corner is the turn card's there.
+    if (wide) MapCredit(
         spec,
         Modifier.align(Alignment.End)
             .padding(end = 12.dp, top = 2.dp, bottom = 6.dp)

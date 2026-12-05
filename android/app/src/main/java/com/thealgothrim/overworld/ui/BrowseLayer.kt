@@ -136,13 +136,14 @@ fun BoxScope.BrowseLayer(
           modifier = Modifier.weight(1f),
       )
       Spacer(Modifier.width(8.dp))
-      YouButton(spec, onYou)
+      BarButton(spec, GameIcon.PROFILE, onYou)
       Spacer(Modifier.width(8.dp))
       // A dot when a newer Overworld is out (Settings says which and where).
       val update by AppModule.updates.available.collectAsState()
       val dot by AppModule.prefs.notifyUpdates.collectAsState()
       Box {
-        SkinRoundButton(spec, GameIcon.SETTINGS, onSettings)
+        // The bar's own square, like You: a 42 dp circle beside them looked a size too small (5 Dec).
+        BarButton(spec, GameIcon.SETTINGS, onSettings)
         if (update != null && dot) Box(Modifier.align(Alignment.TopEnd).size(14.dp).background(spec.accent, CircleShape).border(2.dp, Color.Black, CircleShape))
       }
     }
@@ -202,8 +203,9 @@ fun BoxScope.BrowseLayer(
           if (!spec.rdr && destination == null && metresPerDp != null) GtaMapCorner(spec, mapArea, metresPerDp)
         }
         when {
-          compass -> SkinRoundButton(spec, GameIcon.NAVIGATE, onLocate, tint = spec.accent)
-          following -> SkinRoundButton(spec, GameIcon.LOCATE, onLocate, tint = spec.accent)
+          // The Re-centre button's 52 dp, so the corner button keeps its size as it changes.
+          compass -> SkinRoundButton(spec, GameIcon.NAVIGATE, onLocate, tint = spec.accent, size = 52.dp)
+          following -> SkinRoundButton(spec, GameIcon.LOCATE, onLocate, tint = spec.accent, size = 52.dp)
           else -> SkinRecenterButton(spec, onLocate)
         }
       }
@@ -220,9 +222,14 @@ fun BoxScope.BrowseLayer(
  * re-centre button wears that, and the two read as one button twice (13 Nov).
  */
 @Composable
-private fun YouButton(spec: SkinSpec, onClick: () -> Unit) {
-  Box(Modifier.size(52.dp).skinPanel(spec).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-    GameIconView(GameIcon.PROFILE, spec.fg, Modifier.size(26.dp))
+private fun BarButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit) {
+  val press = com.thealgothrim.overworld.ui.rememberPress(0.92f)
+  Box(
+      Modifier.pressScale(press).size(52.dp).skinPanel(spec)
+          .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
+      contentAlignment = Alignment.Center,
+  ) {
+    GameIconView(icon, spec.fg, Modifier.size(26.dp))
   }
 }
 
