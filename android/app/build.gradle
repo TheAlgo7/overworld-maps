@@ -74,6 +74,7 @@ android {
         minified {
             initWith release
             applicationIdSuffix ".minified"
+            resValue "string", "app_name", "Overworld R8"
             signingConfig signingConfigs.debug
             matchingFallbacks = ['release']
         }
@@ -86,6 +87,7 @@ android {
     buildFeatures {
         compose true
         buildConfig true
+        resValues true
     }
     sourceSets {
         // Personal-use game fonts live in src/local (gitignored). Missing files fall back to free fonts.
