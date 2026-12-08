@@ -21,8 +21,8 @@ android {
         // The Car App Library needs 29 (Android 10).
         minSdk 29
         targetSdk 36
-        versionCode 34
-        versionName "0.7.0"
+        versionCode 35
+        versionName "0.7.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         // Live traffic (TomTom free tier). Put tomtomKey=... in local.properties.
@@ -62,9 +62,20 @@ android {
             applicationIdSuffix ".debug"
             buildConfigField "boolean", "CAR_GAME_HUD", "true"
         }
+        // Shrunk and obfuscated since 0.7.1: Play counts unobfuscated code against the app (Android
+        // vitals, fix by Feb 2027). Resources aren't shrunk: TurnArrow finds its drawables by name.
         release {
-            minifyEnabled false
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (props.getProperty("uploadStoreFile")) signingConfig signingConfigs.upload
+        }
+        // The release build's R8 output with the debug build's adb hooks, under its own package, so
+        // a shrinking mistake shows up in a scripted drive before it reaches Play.
+        minified {
+            initWith release
+            applicationIdSuffix ".minified"
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
         }
     }
     compileOptions {
@@ -79,6 +90,10 @@ android {
     sourceSets {
         // Personal-use game fonts live in src/local (gitignored). Missing files fall back to free fonts.
         if (!publicBuild) main { assets.srcDirs += 'src/local/assets' }
+        minified {
+            kotlin.srcDirs += 'src/debug/java'
+            manifest.srcFile 'src/debug/AndroidManifest.xml'
+        }
     }
     packagingOptions {
         resources {

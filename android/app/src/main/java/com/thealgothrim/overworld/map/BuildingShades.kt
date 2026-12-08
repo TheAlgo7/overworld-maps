@@ -284,8 +284,8 @@ fun GroupedBuildingLayers(styleJson: String?, camera: CameraState) {
   if (!BuildingShades.enabled) return
   val shades = remember(styleJson) { styleJson?.let(BuildingShades::colours) } ?: return
   val source = getBaseSource("omt") as? VectorSource ?: return
-  // The MapLibre source under maplibre-compose's wrapper (its field is internal; release builds
-  // aren't shrunk, so the name holds).
+  // The MapLibre source under maplibre-compose's wrapper (its field is internal;
+  // proguard-rules.pro keeps the name through R8).
   val native = remember(source) { runCatching { VectorSource::class.java.getDeclaredField("impl").apply { isAccessible = true }.get(source) as org.maplibre.android.style.sources.VectorSource }.getOrNull() } ?: return
   // Part id to dark, kept across pans (most recent last) so a building never flips back.
   val known = remember(source) { object : LinkedHashMap<Long, BuildingShades.Shade>(1024, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, BuildingShades.Shade>?) = size > MAX_PARTS } }
