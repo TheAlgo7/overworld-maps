@@ -115,13 +115,10 @@ fun BoxScope.CarGameHud(
           actions?.let { CarMenuReveal(spec, trip = false, actions = it) }
         }
         val speed = rememberSpeedNow(uiState)
-        // The speedometer in the same corner as on a trip, over the limit sign and + Cam.
-        Column(Modifier.align(Alignment.BottomStart)) {
-          Speedometer(spec, speed, Modifier.padding(start = 6.dp, bottom = 8.dp))
-          Row(verticalAlignment = Alignment.Bottom) {
-            SpeedLimitSign(spec, speed, Modifier.padding(end = 12.dp))
-            CameraButton(spec, Modifier)
-          }
+        // The speed circle in the same corner as on a trip, beside + Cam.
+        Row(Modifier.align(Alignment.BottomStart), verticalAlignment = Alignment.Bottom) {
+          SpeedCircle(spec, speed, CAR_SPEED_CIRCLE, Modifier.padding(end = 12.dp))
+          CameraButton(spec, Modifier)
         }
       }
       else -> Appear(Modifier.align(Alignment.TopStart)) { if (actions != null) CarWhereToCard(spec, actions) else ParkedCard(spec, Modifier) }
@@ -147,11 +144,11 @@ fun BoxScope.CarGameHud(
   Row(Modifier.align(Alignment.BottomStart).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
     val left = remaining ?: progress.durationRemaining
     val speed = rememberSpeedNow(uiState)
-    // The speedometer stands on the time card, like a car's speedometer over its trip computer;
-    // the limit sign and + Cam stand on the card's bottom line, like everything along the bottom.
+    // The speed circle stands on the time card, like a car's speedometer over its trip computer;
+    // + Cam stands on the card's bottom line, like everything along the bottom.
     Row(Modifier.onGloballyPositioned { CarHudBlocks.bottom = it.boundsInRoot() }, verticalAlignment = Alignment.Bottom) {
       Column {
-        Speedometer(spec, speed, Modifier.padding(start = 6.dp, bottom = 8.dp))
+        SpeedCircle(spec, speed, CAR_SPEED_CIRCLE, Modifier.padding(start = 6.dp, bottom = 8.dp))
         Column(
             Modifier.widthIn(min = 230.dp).skinPanel(spec).padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
@@ -161,7 +158,6 @@ fun BoxScope.CarGameHud(
           trafficNote(extras.eta)?.let { SkinText(it, spec.body, 16.sp, spec.sub) }
         }
       }
-      SpeedLimitSign(spec, speed, Modifier.padding(start = 12.dp))
       CameraButton(spec, Modifier.padding(start = 12.dp))
     }
     BoxWithConstraints(Modifier.weight(1f).padding(bottom = 6.dp), contentAlignment = Alignment.Center) {

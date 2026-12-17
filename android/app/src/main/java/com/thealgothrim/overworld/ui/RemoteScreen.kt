@@ -48,14 +48,12 @@ import com.thealgothrim.overworld.theme.THEMES
 import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.SkinChip
 import com.thealgothrim.overworld.ui.skin.SkinDivider
-import com.thealgothrim.overworld.ui.skin.SkinPanel
 import com.thealgothrim.overworld.ui.skin.SkinPrimaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSecondaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSpec
 import com.thealgothrim.overworld.ui.skin.SkinFitText
 import com.thealgothrim.overworld.ui.skin.SkinText
 import com.thealgothrim.overworld.ui.skin.icon
-import com.thealgothrim.overworld.ui.skin.skinPanel
 import com.thealgothrim.overworld.ui.skin.spec
 import com.thealgothrim.overworld.prefs.GuidanceVolume
 import com.thealgothrim.overworld.prefs.VoiceLevel
@@ -157,14 +155,15 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
             onOpen = { searchOpen = true },
             onBack = ::closeSearch,
             onQuery = viewModel::onQueryChange,
+            onSubmit = { AppModule.history.searched(it) },
             onClear = { if (searchOpen) viewModel.onQueryChange("") else viewModel.clearDestination() },
             modifier = Modifier.fillMaxWidth(),
             // On a trip a pick here is a stop on the way: say so before the bar is opened.
             hint = if (navigating) "Add a stop on the way" else "Search here",
         )
         if (searchOpen) {
-          SkinPanel(spec, Modifier.fillMaxWidth()) {
-            if (planner.query.isBlank()) SavedList(spec, saved, here, if (navigating) "Pick a place to stop at on the way." else null, pick)
+          WorldPanel(spec, Modifier.fillMaxWidth()) {
+            if (planner.query.isBlank() && planner.nearby == null) SavedList(spec, saved, here, if (navigating) "Pick a place to stop at on the way." else null, pick, onQuery = viewModel::onQueryChange)
             else SearchResults(spec, planner, here, pick)
           }
         } else {
@@ -183,10 +182,10 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
             }
           }
           (added?.takeIf { navigating } ?: planner.error)?.let { note ->
-            SkinPanel(spec, Modifier.fillMaxWidth()) { SkinText(note, spec.body, 15.sp, spec.accent, Modifier.padding(14.dp), maxLines = 3) }
+            WorldPanel(spec, Modifier.fillMaxWidth()) { SkinText(note, spec.body, 15.sp, spec.accent, Modifier.padding(14.dp), maxLines = 3) }
           }
           // The remote plans the car's trips: always a car's route.
-          planner.destination?.takeIf { !navigating }?.let { PlaceSheet(spec, it, planner, saved, here, { viewModel.directions(com.thealgothrim.overworld.routing.TravelMode.CAR) }) }
+          planner.destination?.takeIf { !navigating }?.let { PlaceSheet(spec, it, planner, saved, here, { viewModel.directions(com.thealgothrim.overworld.routing.TravelMode.CAR) }, embedded = true) }
         }
       }
 
@@ -231,7 +230,7 @@ private fun DrivingSettings(spec: SkinSpec, uiState: NavigationUiState, onAll: (
   val units by prefs.units.collectAsState()
   val (lockedReady, setUpLocked) = com.thealgothrim.overworld.rememberLockedPhoneSetup()
   val level = when { !muted -> VoiceLevel.ON; beep -> VoiceLevel.ALERTS; else -> VoiceLevel.MUTED }
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
       SkinText(spec.title("Driving"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, spacing = spec.titleSpacing)
       Spacer(Modifier.height(10.dp))
@@ -290,7 +289,8 @@ private fun DrivingSettings(spec: SkinSpec, uiState: NavigationUiState, onAll: (
 @Composable
 private fun Header(spec: SkinSpec, theme: OverworldTheme, onShowMap: () -> Unit) {
   // In a panel: the page is the map's ground colour, pale in GTA VI's day and Red Dead's paper.
-  Column(Modifier.fillMaxWidth().skinPanel(spec).padding(horizontal = 16.dp, vertical = 12.dp)) {
+  Column(Modifier.fillMaxWidth().instrument(spec).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    SectionLabel(spec, theme.name, Modifier.padding(bottom = 6.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
       // Red Dead's wide type cut it to "CAR REM…" beside the button (8 Nov sweep): it steps down instead.
       SkinFitText(spec.title("Car remote"), spec.title, spec.titleSize(if (spec.vi) 28.sp else 26.sp, 30.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing, minSize = 18.sp)
@@ -317,16 +317,10 @@ private fun Trip(
     onSkipStop: () -> Unit = {},
 ) {
   TurnBanner(spec, uiState, hazard)
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
       remaining?.let { seconds ->
-        Row(verticalAlignment = Alignment.Bottom) {
-          SkinText(formatDuration(seconds).uppercase(), spec.big, 34.sp, spec.trafficColor(extras.eta))
-          uiState.progress?.distanceRemaining?.let {
-            Spacer(Modifier.width(10.dp))
-            SkinText("(${formatDistance(it)})", spec.body, 18.sp, spec.sub, Modifier.padding(bottom = 4.dp))
-          }
-        }
+        TripMetrics(spec, seconds, uiState.progress?.distanceRemaining, extras.eta)
         SkinText(listOfNotNull("Arrive at ${arrivalClock(seconds)}", trafficNote(extras.eta)).joinToString("  ·  "), spec.body, 14.sp, spec.sub, Modifier.padding(top = 2.dp))
       }
       Spacer(Modifier.height(14.dp))
@@ -345,15 +339,12 @@ private fun Trip(
 
 @Composable
 private fun Preview(spec: SkinSpec, preview: RoutePreview, extras: RouteExtras, testDrive: Boolean, onCancel: () -> Unit, onStart: () -> Unit) {
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
       SkinText(spec.title(preview.place.name), spec.title, spec.titleSize(if (spec.vi) 24.sp else 22.sp, 26.sp), spec.fg, maxLines = 2, spacing = spec.titleSpacing)
       val seconds = extras.eta?.travelSeconds ?: preview.durationSeconds
-      Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 6.dp)) {
-        SkinText(formatDuration(seconds).uppercase(), spec.big, 34.sp, spec.trafficColor(extras.eta))
-        Spacer(Modifier.width(10.dp))
-        SkinText("(${formatDistance(preview.distanceMeters)})", spec.body, 18.sp, spec.sub, Modifier.padding(bottom = 4.dp))
-      }
+      Spacer(Modifier.height(6.dp))
+      TripMetrics(spec, seconds, preview.distanceMeters, extras.eta)
       val facts = listOfNotNull(preview.via?.let { "via $it" }, trafficNote(extras.eta), "on the car screen now")
       SkinText(facts.joinToString("  ·  "), spec.body, 15.sp, spec.sub, Modifier.padding(top = 2.dp), maxLines = 2)
       Spacer(Modifier.height(14.dp))
@@ -378,10 +369,10 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
   val linked by store.linked.collectAsState()
   val wantedFlash by AppModule.prefs.wantedFlash.collectAsState()
   val live = AppModule.traffic.hasLiveTraffic
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
       SkinText(spec.title("Car screen"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, spacing = spec.titleSpacing)
-      SkinText("Only the car's map. The phone keeps its own.", spec.body, 13.sp, spec.sub)
+      SkinText(if (linked) "Linked to the phone map" else "Car map only", spec.body, 13.sp, spec.sub)
       Spacer(Modifier.height(12.dp))
       ThemeGrid(spec, theme.id) { store.selectCar(it) }
       Spacer(Modifier.height(8.dp))
@@ -408,7 +399,7 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
         Spacer(Modifier.height(14.dp))
         SkinText("Route colour", spec.body, 15.sp, spec.sub)
         Spacer(Modifier.height(6.dp))
-        RouteSwatches(spec, looks, store.routeColourOf(theme)) { store.setRouteColour(theme, it) }
+        RouteSwatches(spec, looks, store.routeColourOf(theme), compact = true) { store.setRouteColour(theme, it) }
       }
       Spacer(Modifier.height(8.dp))
       ToggleRow(spec, "Place icons", "Shops, food and petrol on the car's map.", checked = details.placeIcons) {

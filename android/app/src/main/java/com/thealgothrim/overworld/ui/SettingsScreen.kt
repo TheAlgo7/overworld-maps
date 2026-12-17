@@ -157,7 +157,7 @@ fun SettingsScreen(
 
   fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
-  PauseMenuFrame(theme, "Settings", onClose, violet = true) {
+  PauseMenuFrame(theme, "Settings", onClose, settings = true) {
     // A newer Overworld is out: above the tabs, so it's seen whichever tab is open.
     update?.let { u ->
       Rows(theme.skin, listOf(Setting("Update available", "A newer Overworld is out. Tap to get it.", u.label) { AppModule.updates.open(u) }), selected, ::tap)
@@ -277,7 +277,6 @@ private fun DisplayTab(phoneTheme: OverworldTheme, spec: SkinSpec, selected: Str
   // shows, the route, the app icon. Distance units went to Navigation, beside the speedometer.
   SkinSectionTitle(spec, "World")
   Gap(6)
-  // The worlds as pictures: one tap switches (it was a row tapped over and over to cycle).
   ThemeGrid(spec, theme.id, gap = 10.dp) { if (car) store.selectCar(it) else store.select(it) }
   if (theme.timeOfDay) {
     Gap(6)
@@ -293,7 +292,7 @@ private fun DisplayTab(phoneTheme: OverworldTheme, spec: SkinSpec, selected: Str
     store.routeColourChanged.collectAsState().value
     SkinSectionTitle(spec, "Route colour")
     Gap(6)
-    RouteSwatches(spec, looks, store.routeColourOf(theme)) { store.setRouteColour(theme, it) }
+    RouteSwatches(spec, looks, store.routeColourOf(theme), compact = true) { store.setRouteColour(theme, it) }
   }
   SkinSectionTitle(spec, "On the map")
   Rows(
@@ -385,7 +384,7 @@ private fun AppIconRow(
             androidx.compose.ui.text.TextStyle(fontFamily = appIconLabelFont(spec), letterSpacing = spec.titleSpacing),
             (maxWidth - 8.dp * 4) / 5 - 6.dp,
             appIconLabelMax(spec),
-            8.sp,
+            7.sp,
         )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       row.forEach { i ->

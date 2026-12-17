@@ -30,4 +30,7 @@ object DebugUi {
 
   /** A scripted pan to measure the phone map's frames: lat, lng, zoom, tilt, seconds (see FrameBenchEffect). */
   val bench = MutableStateFlow<DoubleArray?>(null)
+
+  /** The road's speed limit as if the route said so (km/h; 0 clears), to see the speed circle's badge. */
+  val limit = MutableStateFlow<Int?>(null)
 }

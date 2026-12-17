@@ -37,12 +37,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -144,7 +146,8 @@ fun rememberSpeedNow(uiState: NavigationUiState): SpeedNow {
     value = false
   }
   val kmh = if (!fresh) null else uiState.location?.speed?.value?.let { (it * 3.6).roundToInt().coerceAtLeast(0) } ?: estimate
-  val limit = (uiState.currentAnnotation?.speed as? Speed.Value)?.let {
+  val forced by DebugUi.limit.collectAsState()
+  val limit = forced ?: (uiState.currentAnnotation?.speed as? Speed.Value)?.let {
     if (it.unit.name.contains("MILE", ignoreCase = true)) (it.value * 1.609).roundToInt() else it.value.roundToInt()
   }
   // Both in the chosen units (mph with miles), the limit to the nearest 5 like a real sign.
@@ -163,76 +166,83 @@ private fun SkinSpec.speedFont() = when (skin) { Skin.GTA -> GameFonts.condensed
 private fun SkinSpec.unitFont() = when (skin) { Skin.GTA -> GameFonts.condensed; Skin.GTA6 -> Vi.condensed; Skin.RDR -> GameFonts.hapna; Skin.ALGO -> com.thealgothrim.overworld.ui.algo.Algo.sansSemiBold }
 
 /**
- * Speed on the phone, floating on the map with no box: the current speed in outlined numerals
- * (like the street name) with the road's limit sign beside it, in the theme's own sign. Over the
- * limit, the sign's ring and the speed turn red.
+ * The speed, everywhere it shows (phone and car): one circle in the world's own sign art with the
+ * live speed as the big number inside, and the road's limit as a smaller sign overlapping its
+ * lower-right rim. Over the limit the circle takes the world's red sign and the number turns red,
+ * fading across like the signs. No limit known: the circle alone. Settings > Navigation turns the
+ * speed and the limit off on their own; on a walk neither shows.
  */
 @Composable
-fun SpeedBadge(spec: SkinSpec, uiState: NavigationUiState, modifier: Modifier = Modifier) {
-  val speed = rememberSpeedNow(uiState)
-  // Settings > Navigation: the speedometer and the limit sign each turn off on their own. On a
-  // walk neither means anything.
+fun SpeedBadge(spec: SkinSpec, uiState: NavigationUiState, modifier: Modifier = Modifier, size: Dp = 64.dp) {
   val walking = AppModule.viewModel.tripMode.collectAsState().value == com.thealgothrim.overworld.routing.TravelMode.WALK && uiState.isNavigating()
   if (walking) return
+  SpeedCircle(spec, rememberSpeedNow(uiState), size, modifier.padding(horizontal = 4.dp))
+}
+
+/** The circle's size on the car screen: a glance-size dial, a little bigger than the phone's. */
+val CAR_SPEED_CIRCLE = 76.dp
+
+/** Where the badge centres, as a share of the dial: past the 45-degree rim point (0.854), so it
+ * clears the dial's number and its "KM/H" while still overlapping the ring. */
+private const val BADGE_AT = 0.93f
+
+@Composable
+fun SpeedCircle(spec: SkinSpec, speed: SpeedNow, size: Dp, modifier: Modifier = Modifier) {
   val showSpeed by AppModule.prefs.showSpeed.collectAsState()
   val showLimit by AppModule.prefs.showLimit.collectAsState()
   val kmh = speed.kmh.takeIf { showSpeed }
   val limit = speed.limit.takeIf { showLimit }
-  if (kmh == null && limit == null) return
-  Row(modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    if (kmh != null) {
-      SpeedReadout(spec, kmh, color = if (speed.over) spec.overRed() else spec.hudWhite(), height = 38.dp)
-      if (limit != null) Spacer(Modifier.width(6.dp))
+  if (kmh == null) {
+    // No speed (none yet, or the setting is off): the limit sign on its own, as before.
+    if (limit != null) LimitSign(spec, limit, speed.over, size * 0.72f, modifier)
+    return
+  }
+  // The badge is the old limit sign at about its old size (33 dp on a 64 dp dial), not a token.
+  val badge = size * 0.52f
+  // Lower right, overlapping the rim (see BADGE_AT).
+  val reach = size * BADGE_AT + badge / 2
+  Box(modifier.size(if (limit != null) reach else size)) {
+    SpeedDial(spec, kmh, speed.over, size)
+    if (limit != null) {
+      val at = size * BADGE_AT - badge / 2
+      // A dark collar cuts the badge out of the circle's rim so the two read as separate signs.
+      Box(Modifier.padding(start = at, top = at).size(badge).background(Color(0xCC000000), CircleShape).padding(1.5.dp)) {
+        LimitSign(spec, limit, speed.over, badge - 3.dp, Modifier)
+      }
     }
-    if (limit != null) LimitSign(spec, limit, speed.over, 36.dp, Modifier)
   }
 }
 
 /**
- * The car screen's speedometer: the speed in big outlined numerals with the unit beside it on the
- * same line, like a car's digital speedometer. It stands above the time card in the bottom-left
- * corner; red past the limit. Nothing when there's no speed yet.
+ * The circle itself: the world's blank limit sign with the live speed in it, set exactly as the
+ * numbers on Gaurav's signs are (same font, same box, same place: see [signNumber]), so the dial
+ * and the limit badge on its rim read as one set. GTA V's "LIMIT" and "KM/H" both stay, as on his
+ * signs (Gaurav, 18 Dec: without "LIMIT" the dial looked empty and its number wide).
  */
 @Composable
-fun Speedometer(spec: SkinSpec, speed: SpeedNow, modifier: Modifier = Modifier) {
-  val showSpeed by AppModule.prefs.showSpeed.collectAsState()
-  if (!showSpeed) return
-  val kmh = speed.kmh ?: return
-  val measurer = rememberTextMeasurer()
-  val density = androidx.compose.ui.platform.LocalDensity.current
-  val outline = with(density) { (if (spec.rdr) 1.5.dp else 2.dp).toPx() }
-  val text = kmh.toString()
-  val number = measurer.measure(text, TextStyle(fontFamily = spec.speedFont(), fontSize = 30.sp))
-  val unitText = speedUnit(spec.rdr)
-  val unit = measurer.measure(unitText, TextStyle(fontFamily = spec.unitFont(), fontSize = 12.sp))
-  // Placed by the letters' own outlines: line boxes carry uneven space above and below.
-  val numberInk = number.multiParagraph.getPathForRange(0, text.length).getBounds()
-  val unitInk = unit.multiParagraph.getPathForRange(0, unitText.length).getBounds()
-  val gap = with(density) { 6.dp.toPx() }
-  val width = with(density) { (numberInk.width + gap + unitInk.width + outline * 2).toDp() }
-  val height = with(density) { (numberInk.height + outline * 2).toDp() }
-  val fill = if (speed.over) spec.overRed() else spec.hudWhite()
-  Canvas(modifier.width(width).height(height)) {
-    // Number and unit stand on one line (their ink bottoms).
-    val foot = size.height - outline
-    val numberAt = Offset(outline - numberInk.left, foot - numberInk.bottom)
-    val unitAt = Offset(outline + numberInk.width + gap - unitInk.left, foot - unitInk.bottom)
-    val edge = Stroke(width = outline * 2, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-    drawText(number, Color.Black, numberAt, drawStyle = edge)
-    // The stroke style sticks to the laid-out text, so the fill has to be asked for explicitly.
-    drawText(number, fill, numberAt, drawStyle = Fill)
-    drawText(unit, Color.Black, unitAt, drawStyle = Stroke(width = 1.5.dp.toPx() * 2, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-    drawText(unit, if (spec.rdr) Rdr.GreyLight else fill, unitAt, drawStyle = Fill)
+private fun SpeedDial(spec: SkinSpec, kmh: Int, over: Boolean, size: Dp) {
+  val redness by animateFloatAsState(if (over) 1f else 0f, tween(350), label = "speed")
+  val blank =
+      when (spec.skin) {
+        Skin.GTA -> R.drawable.limit_blank_gta to R.drawable.limit_blank_gta_over
+        Skin.GTA6 -> R.drawable.limit_blank_gta6 to R.drawable.limit_blank_gta6_over
+        Skin.RDR, Skin.ALGO -> R.drawable.limit_blank_rdr to R.drawable.limit_blank_rdr_over
+      }
+  val normal = ImageBitmap.imageResource(blank.first)
+  val red = ImageBitmap.imageResource(blank.second)
+  val face = rememberSignFace(spec)
+  Canvas(Modifier.size(size)) {
+    val d = this.size.minDimension
+    if (spec.algo) {
+      drawAlgoSign(spec, kmh.toString(), redness, d, face)
+      return@Canvas
+    }
+    val box = androidx.compose.ui.unit.IntSize(d.toInt(), d.toInt())
+    drawImage(normal, dstSize = box, filterQuality = FilterQuality.High)
+    if (redness > 0f) drawImage(red, dstSize = box, alpha = redness, filterQuality = FilterQuality.High)
+    val ink = if (spec.rdr) Color(0xFFE9DDC6) else Color.White
+    signNumber(spec, kmh.toString(), d, face, androidx.compose.ui.graphics.lerp(ink, spec.overRed(), redness))
   }
-}
-
-/** The road's limit sign on the car screen, in the theme's art; red ring past the limit. */
-@Composable
-fun SpeedLimitSign(spec: SkinSpec, speed: SpeedNow, modifier: Modifier = Modifier) {
-  val showLimit by AppModule.prefs.showLimit.collectAsState()
-  if (!showLimit) return
-  val limit = speed.limit ?: return
-  LimitSign(spec, limit, speed.over, 44.dp, modifier)
 }
 
 /** Gaurav's signs (tools/signs/, cut by tools/make_limit_signs.py): (normal, over the limit). */
@@ -295,37 +305,8 @@ private data class NumberBox(val x: Float, val y: Float, val height: Float, val 
 private val GTA_NUMBER = NumberBox(0.501f, 0.521f, 0.412f, 0.522f) to NumberBox(0.501f, 0.513f, 0.415f, 0.618f)
 private val RDR_NUMBER = NumberBox(0.502f, 0.509f, 0.448f, 0.413f) to NumberBox(0.502f, 0.508f, 0.420f, 0.520f)
 private val GTA6_NUMBER = NumberBox(0.506f, 0.469f, 0.330f, 0.492f) to NumberBox(0.502f, 0.483f, 0.325f, 0.613f)
-
-/**
- * The phone's speed: the number over "km/h", outlined like the street name, drawn as one block
- * centred by the letters' own outlines so it lines up with the limit sign beside it (text line
- * boxes carry uneven space above and below, which left it sitting high).
- */
-@Composable
-private fun SpeedReadout(spec: SkinSpec, kmh: Int, color: Color, height: Dp) {
-  val measurer = rememberTextMeasurer()
-  val density = androidx.compose.ui.platform.LocalDensity.current
-  val outline = with(density) { (if (spec.rdr) 1.5.dp else 2.dp).toPx() }
-  // GTA VI: the mission HUD's bold condensed numerals, like its race timer.
-  val number = measurer.measure(kmh.toString(), TextStyle(fontFamily = spec.speedFont(), fontSize = 21.sp))
-  val unit = measurer.measure(speedUnit(spec.rdr), TextStyle(fontFamily = spec.unitFont(), fontSize = 9.sp))
-  val numberInk = number.multiParagraph.getPathForRange(0, kmh.toString().length).getBounds()
-  val unitInk = unit.multiParagraph.getPathForRange(0, unit.layoutInput.text.length).getBounds()
-  val width = with(density) { (maxOf(numberInk.width, unitInk.width, 30.dp.toPx()) + outline * 2).toDp() }
-  Canvas(Modifier.width(width).height(height)) {
-    val gap = 3.dp.toPx()
-    val block = numberInk.height + gap + unitInk.height
-    val top = (size.height - block) / 2
-    val numberAt = Offset(size.width / 2 - numberInk.center.x, top - numberInk.top)
-    val unitAt = Offset(size.width / 2 - unitInk.center.x, top + numberInk.height + gap - unitInk.top)
-    val edge = Stroke(width = outline * 2, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-    drawText(number, Color.Black, numberAt, drawStyle = edge)
-    // The stroke style sticks to the laid-out text, so the fill has to be asked for explicitly.
-    drawText(number, color, numberAt, drawStyle = Fill)
-    drawText(unit, Color.Black, unitAt, drawStyle = Stroke(width = 1.5.dp.toPx() * 2, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-    drawText(unit, if (spec.rdr) Rdr.GreyLight else spec.hudWhite(), unitAt, drawStyle = Fill)
-  }
-}
+// Algothrim has no drawn set: centred in its ring, about the GTA numbers' size.
+private val ALGO_NUMBER = NumberBox(0.5f, 0.5f, 0.40f, 0.50f) to NumberBox(0.5f, 0.5f, 0.37f, 0.60f)
 
 /**
  * The limit sign, exactly as Gaurav drew it for each game (10 to 120 km/h), fading to his red
@@ -336,7 +317,7 @@ private fun SpeedReadout(spec: SkinSpec, kmh: Int, color: Color, height: Dp) {
 private fun LimitSign(spec: SkinSpec, limit: Int, over: Boolean, size: Dp, modifier: Modifier) {
   val redness by animateFloatAsState(if (over) 1f else 0f, tween(350), label = "limit")
   if (spec.algo) {
-    AlgoLimitSign(limit, redness, size, modifier)
+    AlgoLimitSign(spec, limit, redness, size, modifier)
     return
   }
   val art = when (spec.skin) { Skin.GTA -> GTA_SIGNS; Skin.GTA6 -> GTA6_SIGNS; Skin.RDR, Skin.ALGO -> RDR_SIGNS }[limit]
@@ -349,7 +330,7 @@ private fun LimitSign(spec: SkinSpec, limit: Int, over: Boolean, size: Dp, modif
   val (normalId, overId) = art ?: blank
   val normal = ImageBitmap.imageResource(normalId)
   val red = ImageBitmap.imageResource(overId)
-  val measurer = rememberTextMeasurer()
+  val face = rememberSignFace(spec)
   Canvas(modifier.size(size)) {
     val d = this.size.minDimension.toInt()
     val box = androidx.compose.ui.unit.IntSize(d, d)
@@ -357,22 +338,51 @@ private fun LimitSign(spec: SkinSpec, limit: Int, over: Boolean, size: Dp, modif
     if (redness > 0f) drawImage(red, dstSize = box, alpha = redness, filterQuality = FilterQuality.High)
     if (art != null) return@Canvas
 
-    // An odd limit: the number fills exactly the box the art's numbers fill (height and width),
-    // so it reads like the rest of the set: bold and wide for the GTAs, tall and narrow for Red Dead.
-    val digits = limit.toString()
-    val place = when (spec.skin) { Skin.GTA -> GTA_NUMBER; Skin.GTA6 -> GTA6_NUMBER; Skin.RDR, Skin.ALGO -> RDR_NUMBER }.let { if (digits.length > 2) it.second else it.first }
-    val style =
-        TextStyle(
-            fontFamily = when (spec.skin) { Skin.GTA -> GTA_SIGN_FONT; Skin.GTA6 -> GTA6_SIGN_FONT; Skin.RDR, Skin.ALGO -> GameFonts.lino },
-            color = if (spec.rdr) Color(0xFFE9DDC6) else Color.White,
-            fontSize = 100.sp,
-        )
-    val layout = measurer.measure(digits, style)
-    val ink = layout.multiParagraph.getPathForRange(0, digits.length).getBounds()
-    val sy = place.height * d / ink.height
-    val sx = (place.width * d / ink.width).coerceIn(sy * 0.7f, sy * 1.3f)
-    val at = Offset(place.x * d, place.y * d)
-    scale(sx, sy, pivot = at) { drawText(layout, topLeft = at - ink.center) }
+    signNumber(spec, limit.toString(), d.toFloat(), face, if (spec.rdr) Color(0xFFE9DDC6) else Color.White)
+  }
+}
+
+/**
+ * A number set as Gaurav's signs set theirs: it fills exactly the box the art's numbers fill
+ * (height and width, measured by tools/make_limit_signs.py), bold and wide for the GTAs, tall and
+ * narrow for Red Dead. For a limit his set doesn't have (25, 65...) and for the speed dial.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.signNumber(
+    spec: SkinSpec, digits: String, d: Float, face: android.graphics.Typeface, color: Color,
+) {
+  val place = when (spec.skin) { Skin.GTA -> GTA_NUMBER; Skin.GTA6 -> GTA6_NUMBER; Skin.RDR -> RDR_NUMBER; Skin.ALGO -> ALGO_NUMBER }.let { if (digits.length > 2) it.second else it.first }
+  // Measured by the digits' own ink (Paint.getTextBounds). Compose's getPathForRange is the line's
+  // box, ascent to descent, which set every number at about half the height of Gaurav's.
+  val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+    typeface = face
+    textSize = 100f
+    this.color = color.toArgb()
+  }
+  val ink = android.graphics.Rect().also { paint.getTextBounds(digits, 0, digits.length, it) }
+  val sy = place.height * d / ink.height()
+  // One digit (a crawl at 5 km/h) keeps the two-digit height; its width follows its own shape.
+  val sx = if (digits.length == 1) sy else (place.width * d / ink.width()).coerceIn(sy * 0.7f, sy * 1.3f)
+  drawIntoCanvas { canvas ->
+    val n = canvas.nativeCanvas
+    n.save()
+    n.translate(place.x * d, place.y * d)
+    n.scale(sx, sy)
+    n.drawText(digits, -ink.exactCenterX(), -ink.exactCenterY(), paint)
+    n.restore()
+  }
+}
+
+/** The typeface each world's sign numbers are set in (see [signNumber]). */
+@Composable
+private fun rememberSignFace(spec: SkinSpec): android.graphics.Typeface {
+  val context = androidx.compose.ui.platform.LocalContext.current
+  return androidx.compose.runtime.remember(spec.skin) {
+    when (spec.skin) {
+      Skin.GTA -> runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.barlow_semibold) }.getOrNull()
+      Skin.GTA6 -> runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.inter_bold) }.getOrNull()
+      Skin.RDR -> runCatching { android.graphics.Typeface.createFromAsset(context.assets, "fonts/rdr-lino.ttf") }.getOrNull()
+      Skin.ALGO -> runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.montserrat_bold) }.getOrNull()
+    } ?: android.graphics.Typeface.DEFAULT_BOLD
   }
 }
 
@@ -382,24 +392,21 @@ private fun LimitSign(spec: SkinSpec, limit: Int, over: Boolean, size: Dp, modif
  * white, fading across like the other worlds' signs.
  */
 @Composable
-private fun AlgoLimitSign(limit: Int, redness: Float, size: Dp, modifier: Modifier) {
-  val measurer = rememberTextMeasurer()
-  val digits = limit.toString()
-  Canvas(modifier.size(size)) {
-    val d = this.size.minDimension
-    val c = Offset(this.size.width / 2f, this.size.height / 2f)
-    val ring = d * 0.11f
-    val fill = androidx.compose.ui.graphics.lerp(Color(0xFF0A0A0B), com.thealgothrim.overworld.ui.algo.Algo.Crimson, redness)
-    val rim = androidx.compose.ui.graphics.lerp(com.thealgothrim.overworld.ui.algo.Algo.Crimson, Color.White, redness)
-    drawCircle(fill, d / 2f, c)
-    drawCircle(rim, d / 2f - ring / 2f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(ring))
-    val style = TextStyle(fontFamily = com.thealgothrim.overworld.ui.algo.Algo.sans, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Color.White, fontSize = 100.sp)
-    val layout = measurer.measure(digits, style)
-    val ink = layout.multiParagraph.getPathForRange(0, digits.length).getBounds()
-    // The number fills about 40% of the sign's height, narrower for three digits.
-    val k = minOf(d * 0.40f / ink.height, d * (if (digits.length > 2) 0.58f else 0.5f) / ink.width)
-    scale(k, k, pivot = c) { drawText(layout, topLeft = c - ink.center) }
-  }
+private fun AlgoLimitSign(spec: SkinSpec, limit: Int, redness: Float, size: Dp, modifier: Modifier) {
+  val face = rememberSignFace(spec)
+  Canvas(modifier.size(size)) { drawAlgoSign(spec, limit.toString(), redness, this.size.minDimension, face) }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAlgoSign(
+    spec: SkinSpec, digits: String, redness: Float, d: Float, face: android.graphics.Typeface,
+) {
+  val c = Offset(d / 2f, d / 2f)
+  val ring = d * 0.11f
+  val fill = androidx.compose.ui.graphics.lerp(Color(0xFF0A0A0B), com.thealgothrim.overworld.ui.algo.Algo.Crimson, redness)
+  val rim = androidx.compose.ui.graphics.lerp(com.thealgothrim.overworld.ui.algo.Algo.Crimson, Color.White, redness)
+  drawCircle(fill, d / 2f, c)
+  drawCircle(rim, d / 2f - ring / 2f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(ring))
+  signNumber(spec, digits, d, face, Color.White)
 }
 
 /** A camera's limit for a small chip: "60", "~50" when guessed from the road's type, null unknown. */

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -56,7 +59,6 @@ import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.SkinChip
 import com.thealgothrim.overworld.ui.skin.SkinDivider
-import com.thealgothrim.overworld.ui.skin.SkinPanel
 import com.thealgothrim.overworld.ui.skin.SkinRecenterButton
 import com.thealgothrim.overworld.ui.skin.SkinRoundButton
 import com.thealgothrim.overworld.ui.skin.SkinRow
@@ -64,7 +66,6 @@ import com.thealgothrim.overworld.ui.skin.SkinSpec
 import com.thealgothrim.overworld.ui.skin.SkinText
 import com.thealgothrim.overworld.ui.skin.icon
 import com.thealgothrim.overworld.ui.skin.puck
-import com.thealgothrim.overworld.ui.skin.skinPanel
 import uniffi.ferrostar.GeographicCoordinate
 
 /**
@@ -92,7 +93,7 @@ fun BoxScope.BrowseLayer(
     /** The map Index: every place on screen by kind (Red Dead's Index, GTA V's pause-map legend). */
     onIndex: () -> Unit = {},
     /** You: saved lists, Timeline and history (his pick, 8 Nov: a button beside Settings). */
-    onYou: () -> Unit = {},
+    onYou: (() -> Unit)? = null,
     /** The map turns with the phone (locate tapped twice): the locate button shows the arrow. */
     compass: Boolean = false,
     /** The map follows the arrow; moved away, locate becomes the player's marker to come back to. */
@@ -102,18 +103,24 @@ fun BoxScope.BrowseLayer(
     metresPerDp: Double? = null,
     /** The empty search bar's words (see SearchBar). */
     searchHint: String = "Search here",
+    /** The note over the saved list ("Home isn't set yet..."), kept by the screen so You can set it too. */
+    shortcutHint: String? = null,
+    onShortcutHint: ((String?) -> Unit)? = null,
 ) {
   val focus = LocalFocusManager.current
   val destination = planner.destination
-  var shortcutHint by remember { mutableStateOf<String?>(null) }
+  var localHint by remember { mutableStateOf<String?>(null) }
+  val note = if (onShortcutHint != null) shortcutHint else localHint
 
   fun openSaved(hint: String? = null) {
-    shortcutHint = hint
+    if (onShortcutHint != null) onShortcutHint(hint) else localHint = hint
     onSearchOpen(true)
   }
 
   // ---- top: search bar, You and Settings, then chips or results
-  Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+  Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+      .then(if (searchOpen) Modifier.imePadding() else Modifier)
+      .padding(horizontal = 12.dp, vertical = 10.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       SearchBar(
           spec = spec,
@@ -121,7 +128,7 @@ fun BoxScope.BrowseLayer(
           placeName = destination?.let { saved.savedFor(it)?.name ?: it.name }.takeIf { !searchOpen },
           open = searchOpen,
           searching = planner.searching,
-          onOpen = { onSearchOpen(true) },
+          onOpen = { openSaved() },
           onBack = {
             focus.clearFocus()
             onQuery("")
@@ -135,26 +142,30 @@ fun BoxScope.BrowseLayer(
           hint = searchHint,
           modifier = Modifier.weight(1f),
       )
-      Spacer(Modifier.width(8.dp))
-      BarButton(spec, GameIcon.PROFILE, onYou)
-      Spacer(Modifier.width(8.dp))
-      // A dot when a newer Overworld is out (Settings says which and where).
-      val update by AppModule.updates.available.collectAsState()
-      val dot by AppModule.prefs.notifyUpdates.collectAsState()
-      Box {
-        // The bar's own square, like You: a 42 dp circle beside them looked a size too small (5 Dec).
-        BarButton(spec, GameIcon.SETTINGS, onSettings)
-        if (update != null && dot) Box(Modifier.align(Alignment.TopEnd).size(14.dp).background(spec.accent, CircleShape).border(2.dp, Color.Black, CircleShape))
+      if (!searchOpen) {
+        Spacer(Modifier.width(8.dp))
+        if (onYou != null) BarButton(spec, GameIcon.PROFILE, onYou)
+        Spacer(Modifier.width(8.dp))
+        val update by AppModule.updates.available.collectAsState()
+        val dot by AppModule.prefs.notifyUpdates.collectAsState()
+        Box {
+          BarButton(spec, GameIcon.SETTINGS, onSettings)
+          if (update != null && dot) Box(Modifier.align(Alignment.TopEnd).size(14.dp).background(spec.accent, CircleShape).border(2.dp, Color.Black, CircleShape))
+        }
       }
     }
 
     if (searchOpen) {
       Spacer(Modifier.height(8.dp))
-      SkinPanel(spec, Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-        if (planner.query.isBlank()) {
-          SavedList(spec, saved, here, shortcutHint, onChoose, onQuery = onQuery, onYou = onYou)
-        } else {
-          SearchResults(spec, planner, here) { focus.clearFocus(); onChoose(it) }
+      val resultsScroll = rememberScrollState()
+      LaunchedEffect(planner.query, planner.nearby) { resultsScroll.scrollTo(0) }
+      WorldPanel(spec, Modifier.fillMaxWidth().heightIn(max = 460.dp), raised = true) {
+        Column(Modifier.verticalScroll(resultsScroll)) {
+          if (planner.query.isBlank() && planner.nearby == null) {
+            SavedList(spec, saved, here, note, onChoose, onQuery = onQuery, onYou = onYou)
+          } else {
+            SearchResults(spec, planner, here) { focus.clearFocus(); onChoose(it) }
+          }
         }
       }
     } else if (destination == null) {
@@ -166,37 +177,41 @@ fun BoxScope.BrowseLayer(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         SkinChip(spec, "Home", GameIcon.HOME) {
-          saved.home?.let(onChoose) ?: openSaved("Home isn't set yet. Search for it, then tap Save and choose Home.")
+          saved.home?.let(onChoose) ?: openSaved(HOME_NOT_SET)
         }
         SkinChip(spec, "Work", GameIcon.WORK) {
-          saved.work?.let(onChoose) ?: openSaved("Work isn't set yet. Search for it, then tap Save and choose Work.")
+          saved.work?.let(onChoose) ?: openSaved(WORK_NOT_SET)
         }
         // The parked car, once saved: one tap to its card.
         saved.parking?.let { p -> SkinChip(spec, "My car", GameIcon.PARKING) { onChoose(Place(PARKED_NAME, p.near ?: "", p.at)) } }
-        SkinChip(spec, "Saved", GameIcon.STAR, onYou)
+        if (onYou != null) SkinChip(spec, "Saved", GameIcon.STAR, onYou)
         // Nearby in an emergency, closest first: fuel (or chargers), food, parking, toilets, hospitals, hotels.
         Nearby.shown().forEach { kind -> SkinChip(spec, kind.label, kind.icon) { onNearby(kind) } }
       }
       planner.error?.let {
         Spacer(Modifier.height(8.dp))
-        SkinPanel(spec, Modifier.fillMaxWidth()) { SkinText(it, spec.body, 15.sp, spec.accent, Modifier.padding(14.dp), maxLines = 3) }
+        WorldPanel(spec, Modifier.fillMaxWidth()) { SkinText(it, spec.body, 15.sp, spec.fg, Modifier.padding(14.dp), maxLines = 3) }
       }
     }
 
     // Right column under the search bar, like Google Maps: layers, then the compass when rotated.
     if (!searchOpen) {
       Spacer(Modifier.height(10.dp))
-      Column(Modifier.align(Alignment.End), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SkinRoundButton(spec, GameIcon.LAYERS, onLayers)
-        SkinRoundButton(spec, GameIcon.LIST, onIndex)
-        if (rotated) SkinRoundButton(spec, GameIcon.NORTH, onNorthUp)
+      MapTools(spec, Modifier.align(Alignment.End)) {
+        MapTool(spec, GameIcon.LAYERS, "Map layers", onLayers, first = true)
+        MapTool(spec, GameIcon.LIST, "Map index", onIndex)
+        if (rotated) MapTool(spec, GameIcon.NORTH, "North up", onNorthUp)
       }
     }
   }
 
   // ---- bottom: locate button, then the place sheet
   if (!searchOpen) {
-    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+    // The sheet stops below the search bar and the map tools, so a tall card (the save panel,
+    // big text) scrolls instead of pushing the locate button up over them.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    val sheetMax = (maxHeight - (if (rotated) 350.dp else 300.dp)).coerceAtLeast(220.dp)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
       // The corner box and the locate button share a bottom edge; the map credit runs under both.
       Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
         Box(Modifier.weight(1f)) {
@@ -209,10 +224,11 @@ fun BoxScope.BrowseLayer(
           else -> SkinRecenterButton(spec, onLocate)
         }
       }
-      MapCredit(spec, Modifier.padding(start = 12.dp, bottom = 8.dp))
+      MapCredit(spec, Modifier.align(Alignment.Start).padding(start = 12.dp, bottom = 8.dp))
       if (destination != null) {
-        PlaceSheet(spec, destination, planner, saved, here, onDirections)
+        PlaceSheet(spec, destination, planner, saved, here, onDirections, modifier = Modifier.heightIn(max = sheetMax))
       }
+    }
     }
   }
 }
@@ -225,7 +241,8 @@ fun BoxScope.BrowseLayer(
 private fun BarButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit) {
   val press = com.thealgothrim.overworld.ui.rememberPress(0.92f)
   Box(
-      Modifier.pressScale(press).size(52.dp).skinPanel(spec)
+      Modifier.pressScale(press).size(54.dp).instrument(spec)
+          .semantics { contentDescription = if (icon == GameIcon.PROFILE) "You" else "Settings" }
           .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
       contentAlignment = Alignment.Center,
   ) {
@@ -237,6 +254,7 @@ private fun BarButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit) {
 @Composable
 internal fun SearchResults(spec: SkinSpec, planner: PlannerState, here: GeographicCoordinate?, onChoose: (Place) -> Unit) {
   val results = planner.results
+  if (results.isNotEmpty()) SectionLabel(spec, planner.nearby?.label ?: "Results", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 8.dp))
   if (results.isEmpty()) {
     SkinText(
         when {
@@ -244,7 +262,7 @@ internal fun SearchResults(spec: SkinSpec, planner: PlannerState, here: Geograph
           planner.nearby != null -> "Nothing found within 10 km."
           else -> "No places found. For a place only Google Maps knows, open it there, tap Share and pick Overworld."
         },
-        spec.body, 16.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3,
+        spec.body, 16.sp, spec.sub, Modifier.padding(16.dp), maxLines = 6,
     )
   }
   results.forEachIndexed { i, place ->
@@ -279,17 +297,15 @@ internal fun SearchBar(
     /** The greyed words in the empty bar: "Add a stop on the way" when a pick becomes a stop. */
     hint: String = "Search here",
 ) {
+  val focus = LocalFocusManager.current
   val focusRequester = remember { FocusRequester() }
   LaunchedEffect(open) { if (open) runCatching { focusRequester.requestFocus() } }
   Row(
-      modifier.height(54.dp).skinPanel(spec).padding(horizontal = 14.dp),
+      modifier.heightIn(min = 54.dp).instrument(spec).padding(horizontal = 3.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(24.dp).then(if (open) Modifier.clickable(onClick = onBack) else Modifier)) {
-      GameIconView(if (open) GameIcon.BACK else GameIcon.SEARCH, spec.fg, Modifier.size(24.dp))
-    }
-    Spacer(Modifier.width(12.dp))
     if (open) {
+      WorldAction(spec, GameIcon.BACK, "Close search", onBack)
       BasicTextField(
           value = query,
           onValueChange = onQuery,
@@ -297,22 +313,24 @@ internal fun SearchBar(
           textStyle = TextStyle(color = spec.fg, fontFamily = spec.body, fontSize = 17.sp),
           cursorBrush = SolidColor(spec.accent),
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-          keyboardActions = KeyboardActions(onSearch = { onSubmit(query) }),
-          modifier = Modifier.weight(1f).focusRequester(focusRequester).onFocusChanged { },
+          keyboardActions = KeyboardActions(onSearch = { onSubmit(query); focus.clearFocus() }),
+          modifier = Modifier.weight(1f).focusRequester(focusRequester).semantics { contentDescription = hint },
           decorationBox = { inner ->
             if (query.isEmpty()) SkinText(hint, spec.body, 17.sp, spec.sub)
             inner()
           },
       )
-      if (searching) SkinText("…", spec.body, 17.sp, spec.sub)
+      if (searching) SkinText("…", spec.body, 17.sp, spec.sub, Modifier.padding(end = 6.dp))
     } else {
-      Box(Modifier.weight(1f).clickable(onClick = onOpen)) {
+      Row(Modifier.weight(1f).heightIn(min = 50.dp).clickable(onClickLabel = "Search", onClick = onOpen)
+          .padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        GameIconView(GameIcon.SEARCH, spec.fg, Modifier.size(23.dp))
+        Spacer(Modifier.width(10.dp))
         SkinText(placeName ?: hint, spec.body, 17.sp, if (placeName != null) spec.fg else spec.sub)
       }
     }
     if ((open && query.isNotEmpty()) || (!open && placeName != null)) {
-      Spacer(Modifier.width(8.dp))
-      Box(Modifier.size(24.dp).clickable(onClick = onClear)) { GameIconView(GameIcon.CLOSE, spec.fg, Modifier.size(24.dp)) }
+      WorldAction(spec, GameIcon.CLOSE, if (open) "Clear search" else "Dismiss place", onClear)
     }
   }
 }
@@ -328,7 +346,7 @@ internal fun SavedList(
     here: GeographicCoordinate?,
     hint: String?,
     onChoose: (Place) -> Unit,
-    onQuery: (String) -> Unit = {},
+    onQuery: (String) -> Unit,
     onYou: (() -> Unit)? = null,
 ) {
   fun away(p: Place) = here?.let { formatDistance(distanceMeters(it, p.coordinate)) }
@@ -354,10 +372,24 @@ internal fun SavedList(
     SkinRow(spec, "Save parking here", { AppModule.viewModel.saveParking(here) }, subtitle = "Find your car again later", icon = GameIcon.PARKING)
     rows++
   }
+  // The remote and add-stop picker stay in the trip instead of opening the You menu.
+  if (onYou == null && saved.places.isNotEmpty()) {
+    val shortcuts = remember(saved.places, saved.home, saved.work) {
+      saved.starred.filter { it.coordinate != saved.home?.coordinate && it.coordinate != saved.work?.coordinate }.take(5)
+    }
+    if (shortcuts.isNotEmpty()) {
+      SectionLabel(spec, "Saved", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
+      shortcuts.forEachIndexed { i, place ->
+        if (i > 0) SkinDivider(spec)
+        SkinRow(spec, place.name, { onChoose(place) }, subtitle = place.detail, icon = GameIcon.STAR_FILLED, trailing = away(place))
+      }
+      rows += shortcuts.size
+    }
+  }
   val history by AppModule.history.entries.collectAsState()
   val recent = remember(history) { AppModule.history.recentForSearch(8) }
   val recentTitle: @Composable () -> Unit = {
-    SkinText(spec.title("Recent"), spec.title, spec.titleSize(if (spec.vi) 16.sp else 14.sp, 16.sp), spec.sub, Modifier.padding(start = 14.dp, top = 14.dp, bottom = 2.dp), spacing = if (spec.vi) spec.titleSpacing else androidx.compose.ui.unit.TextUnit.Unspecified)
+    SectionLabel(spec, "Recent", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
   }
   if (recent.isNotEmpty()) {
     recentTitle()
@@ -385,3 +417,6 @@ internal fun SavedList(
     SkinText("Places you save and visit show up here.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp))
   }
 }
+
+internal const val HOME_NOT_SET = "Home isn't set yet. Search for it, then tap Save and choose Home."
+internal const val WORK_NOT_SET = "Work isn't set yet. Search for it, then tap Save and choose Work."

@@ -1,6 +1,5 @@
 package com.thealgothrim.overworld.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thealgothrim.overworld.AppModule
@@ -36,7 +33,6 @@ import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.LIST_ICONS
 import com.thealgothrim.overworld.ui.skin.SkinDivider
-import com.thealgothrim.overworld.ui.skin.SkinPanel
 import com.thealgothrim.overworld.ui.skin.SkinPrimaryButton
 import com.thealgothrim.overworld.ui.skin.SkinRow
 import com.thealgothrim.overworld.ui.skin.SkinSecondaryButton
@@ -80,6 +76,8 @@ fun YouScreen(
     onSearch: (String) -> Unit,
     onShowDay: (LocalDate) -> Unit,
     onClose: () -> Unit,
+    /** Home or Work isn't set: search opens with this hint over it, as from the map's chips. */
+    onFind: (hint: String) -> Unit = { onSearch("") },
 ) {
   val spec = theme.spec
   var tab by rememberSaveable { mutableStateOf(start) }
@@ -89,7 +87,7 @@ fun YouScreen(
     GameTabs(spec, YouTab.entries.map { it.label }, tab.ordinal, { tab = YouTab.entries[it] })
     Gap(12)
     when (tab) {
-      YouTab.SAVED -> SavedTab(spec, saved, here, onChoose, onClose)
+      YouTab.SAVED -> SavedTab(spec, saved, here, onChoose, onClose, onFind)
       YouTab.TIMELINE -> TimelineTab(spec, onChoose, onShowDay)
       YouTab.HISTORY -> HistoryTab(spec, here, onChoose, onSearch)
     }
@@ -98,8 +96,9 @@ fun YouScreen(
 }
 
 @Composable
-private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordinate?, onChoose: (Place) -> Unit, onClose: () -> Unit) {
+private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordinate?, onChoose: (Place) -> Unit, onClose: () -> Unit, onFind: (String) -> Unit) {
   var page by remember { mutableStateOf<SavedPage>(SavedPage.Lists) }
+  androidx.activity.compose.BackHandler(enabled = page != SavedPage.Lists) { page = SavedPage.Lists }
   fun away(p: Place) = here?.let { formatDistance(distanceMeters(it, p.coordinate)) }
   when (val p = page) {
     SavedPage.Lists -> {
@@ -107,11 +106,11 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         // Unset, the hint may take two lines: on one it lost "Save", the only word that says what to
         // do (Codex review, 5 Dec). A saved place's name stays on one.
-        PlaceTile(spec, "Home", saved.home?.name ?: "Set it from a place's Save", GameIcon.HOME, Modifier.weight(1f), subLines = if (saved.home == null) 2 else 1) { saved.home?.let(onChoose) }
-        PlaceTile(spec, "Work", saved.work?.name ?: "Set it from a place's Save", GameIcon.WORK, Modifier.weight(1f), subLines = if (saved.work == null) 2 else 1) { saved.work?.let(onChoose) }
+        PlaceTile(spec, "Home", saved.home?.name ?: "Search, then tap Save", GameIcon.HOME, Modifier.weight(1f), subLines = if (saved.home == null) 2 else 1) { saved.home?.let(onChoose) ?: onFind(HOME_NOT_SET) }
+        PlaceTile(spec, "Work", saved.work?.name ?: "Search, then tap Save", GameIcon.WORK, Modifier.weight(1f), subLines = if (saved.work == null) 2 else 1) { saved.work?.let(onChoose) ?: onFind(WORK_NOT_SET) }
       }
       Gap(10)
-      SkinPanel(spec, Modifier.fillMaxWidth()) {
+      WorldPanel(spec, Modifier.fillMaxWidth()) {
         val parking = saved.parking
         if (parking != null) {
           val car = Place(PARKED_NAME, parking.near ?: "", parking.at)
@@ -121,7 +120,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
         }
       }
       SkinSectionTitle(spec, "Your lists")
-      SkinPanel(spec, Modifier.fillMaxWidth()) {
+      WorldPanel(spec, Modifier.fillMaxWidth()) {
         saved.lists.forEachIndexed { i, list ->
           if (i > 0) SkinDivider(spec)
           ListRow(spec, list, saved.inList(list.id).size) { page = SavedPage.OneList(list.id) }
@@ -135,7 +134,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
       NewListForm(spec)
       if (saved.places.isNotEmpty()) {
         SkinSectionTitle(spec, "Recently saved")
-        SkinPanel(spec, Modifier.fillMaxWidth()) {
+        WorldPanel(spec, Modifier.fillMaxWidth()) {
           saved.places.sortedByDescending { it.savedAt }.take(5).forEachIndexed { i, sp ->
             if (i > 0) SkinDivider(spec)
             val place = sp.asPlace()
@@ -152,7 +151,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
       }
       PageHeader(spec, listTitle(list.name, list.emoji)) { page = SavedPage.Lists }
       val places = saved.inList(list.id)
-      SkinPanel(spec, Modifier.fillMaxWidth()) {
+      WorldPanel(spec, Modifier.fillMaxWidth()) {
         if (places.isEmpty()) SkinText("Nothing here yet. Tap Save on any place and pick ${list.name}.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
         places.forEachIndexed { i, sp ->
           if (i > 0) SkinDivider(spec)
@@ -167,7 +166,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
     }
     SavedPage.Labelled -> {
       PageHeader(spec, "Labelled") { page = SavedPage.Lists }
-      SkinPanel(spec, Modifier.fillMaxWidth()) {
+      WorldPanel(spec, Modifier.fillMaxWidth()) {
         saved.home?.let { SkinRow(spec, "Home", { onChoose(it) }, subtitle = it.name, icon = GameIcon.HOME, trailing = away(it)) }
         saved.work?.let {
           if (saved.home != null) SkinDivider(spec)
@@ -186,7 +185,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
     SavedPage.Trips -> {
       PageHeader(spec, "Saved trips") { page = SavedPage.Lists }
       var removing by remember { mutableStateOf<String?>(null) }
-      SkinPanel(spec, Modifier.fillMaxWidth()) {
+      WorldPanel(spec, Modifier.fillMaxWidth()) {
         if (saved.trips.isEmpty()) SkinText("Save a route from its preview (the star beside Start) to start it again with one tap.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
         saved.trips.forEachIndexed { i, trip ->
           if (i > 0) SkinDivider(spec)
@@ -227,8 +226,7 @@ private fun ListRow(spec: SkinSpec, list: SavedList, places: Int, onClick: () ->
 
 @Composable
 private fun PlaceTile(spec: SkinSpec, title: String, sub: String, icon: GameIcon, modifier: Modifier, subLines: Int = 1, onClick: () -> Unit) {
-  val shape = RoundedCornerShape(if (spec.rounded) 12.dp else 0.dp)
-  Row(modifier.heightIn(min = 64.dp).clip(shape).background(spec.panel).clickable(onClick = onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(modifier.heightIn(min = 72.dp).instrument(spec, inset = true).clickable(onClick = onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
     GameIconView(icon, spec.accent, Modifier.size(24.dp))
     Spacer(Modifier.width(10.dp))
     Column {
@@ -242,7 +240,7 @@ private fun PlaceTile(spec: SkinSpec, title: String, sub: String, icon: GameIcon
 @Composable
 private fun PageHeader(spec: SkinSpec, title: String, onBack: () -> Unit) {
   Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(40.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { GameIconView(GameIcon.BACK, spec.fg, Modifier.size(24.dp)) }
+    WorldAction(spec, GameIcon.BACK, "Back to lists", onBack)
     Spacer(Modifier.width(8.dp))
     SkinText(spec.title(title), spec.title, spec.titleSize(if (spec.vi) 24.sp else 21.sp, 23.sp), spec.fg, spacing = spec.titleSpacing)
   }
@@ -258,7 +256,7 @@ private fun NewListForm(spec: SkinSpec) {
     SkinSecondaryButton(spec, "New list", { open = true }, Modifier.fillMaxWidth(), GameIcon.LIST)
     return
   }
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(14.dp)) {
       SkinText(spec.title("New list"), spec.title, spec.titleSize(18.sp, 20.sp), spec.fg, spacing = spec.titleSpacing)
       Gap(8)
@@ -292,7 +290,7 @@ private fun EditListForm(spec: SkinSpec, list: SavedList, onDeleted: () -> Unit)
   var name by remember(list.id) { mutableStateOf(list.name) }
   var icon by remember(list.id) { mutableStateOf(list.icon) }
   var deleting by remember { mutableStateOf(false) }
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(14.dp)) {
       SkinField(spec, name, { name = it }, "List name")
       Gap(8)
@@ -328,7 +326,7 @@ private fun HistoryTab(spec: SkinSpec, here: GeographicCoordinate?, onChoose: (P
   Gap(10)
   if (!keeping) SkinHelp(spec, "History isn't being kept. Turn it on in Settings > Privacy > Keep search history.")
   val shown = entries.filter { filter == null || it.kind == filter }
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     if (shown.isEmpty()) SkinText("Nothing here yet. Searches, places you look at and places you get directions to show up here.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
     shown.take(120).forEachIndexed { i, e ->
       if (i > 0) SkinDivider(spec)
@@ -344,7 +342,7 @@ private fun HistoryTab(spec: SkinSpec, here: GeographicCoordinate?, onChoose: (P
               trailing = place?.let { p -> here?.let { formatDistance(distanceMeters(it, p.coordinate)) } },
           )
         }
-        Box(Modifier.size(44.dp).clickable { AppModule.history.remove(e) }, contentAlignment = Alignment.Center) { GameIconView(GameIcon.CLOSE, spec.sub, Modifier.size(18.dp)) }
+        WorldAction(spec, GameIcon.CLOSE, "Remove from history", { AppModule.history.remove(e) })
       }
     }
   }

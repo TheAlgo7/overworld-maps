@@ -48,10 +48,11 @@ import com.thealgothrim.overworld.ui.skin.SkinText
 @Composable
 fun LevelCueRow(spec: SkinSpec, cue: CueAhead, modifier: Modifier = Modifier, textSize: TextUnit = 21.sp, glyph: Dp = 34.dp) {
   val words = if (cue.withTurn || cue.distance < NOW_M) cue.cue.kind.text else "In ${formatDistance(cue.distance)}, ${cue.cue.kind.text.replaceFirstChar { it.lowercase() }}"
+  val emphasis = if (spec.rdr) Color(0xFFFFD47F) else spec.fg
   Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-    LevelGlyph(cue.cue.kind, spec.accent, spec.fg.copy(alpha = 0.55f), Modifier.size(glyph))
+    LevelGlyph(cue.cue.kind, emphasis, spec.fg.copy(alpha = 0.55f), Modifier.size(glyph))
     Spacer(Modifier.width(12.dp))
-    SkinText(words, spec.body, textSize, spec.accent, maxLines = 2)
+    SkinText(words, spec.body, textSize, emphasis, maxLines = 2)
   }
 }
 

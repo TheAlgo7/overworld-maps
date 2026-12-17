@@ -41,14 +41,14 @@ import com.thealgothrim.overworld.ui.vi.ViPrompts
  * page scrolling under it, and the Back prompt in the corner. Settings and You both use it.
  */
 @Composable
-fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, violet: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, settings: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
   // Every world's menu is dark, Red Dead's over its light parchment map too: light status bar
   // icons while it's open (they were black on near-black in Red Dead; review, 5 Dec).
   StatusBars.Over(darkBehind = true)
   val scrim =
       when (theme.skin) {
         Skin.GTA -> Color(0xEB000000)
-        // GTA VI's menus are solid: the pause menu's slate, or Settings' violet ([violet]).
+        // GTA VI's menus are solid: the pause menu's slate, or Settings' violet ([settings]).
         Skin.GTA6 -> com.thealgothrim.overworld.ui.vi.Vi.Slate
         Skin.RDR -> Color(0xF0080706)
         // Algothrim: the site's black stage, lit crimson from the top corner.
@@ -57,7 +57,7 @@ fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, vi
   Box(
       Modifier.fillMaxSize()
           .background(scrim)
-          .then(if (violet && theme.skin == Skin.GTA6) Modifier.background(com.thealgothrim.overworld.ui.vi.Vi.Violet) else Modifier)
+          .then(if (settings && theme.skin == Skin.GTA6) Modifier.background(com.thealgothrim.overworld.ui.vi.Vi.Violet) else Modifier)
           .then(if (theme.skin == Skin.ALGO) Modifier.background(com.thealgothrim.overworld.ui.algo.Algo.Stage) else Modifier)
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
           .windowInsetsPadding(WindowInsets.safeDrawing)

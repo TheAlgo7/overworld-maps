@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.search.samePlace
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.SkinText
-import com.thealgothrim.overworld.ui.skin.skinPanel
 import com.stadiamaps.ferrostar.core.boundingBox
 import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationCameraMode
 import com.stadiamaps.ferrostar.maplibreui.runtime.navigationCameraOptions
@@ -155,6 +156,13 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
   AutoZoomEffect(mapState, navState, base = phoneZoom)
   val scope = rememberCoroutineScope()
   val navigating = uiState.isNavigating()
+  // The screen stays on through a trip, as in Google Maps: it used to sleep mid-drive unless
+  // touched (Play review, Carlos, 14 Dec). Only while navigating, so a phone left on the map sleeps.
+  val view = androidx.compose.ui.platform.LocalView.current
+  androidx.compose.runtime.DisposableEffect(navigating) {
+    view.keepScreenOn = navigating
+    onDispose { view.keepScreenOn = false }
+  }
 
   var settingsOpen by rememberSaveable { mutableStateOf(false) }
   var layersOpen by rememberSaveable { mutableStateOf(false) }
@@ -168,6 +176,10 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
   val keepNorthUp by AppModule.prefs.northUp.collectAsState()
   val extras by viewModel.extras.collectAsState()
   var searchOpen by remember { mutableStateOf(false) }
+  // The note over the saved list when Home or Work was asked for before it was set; gone once
+  // search closes.
+  var searchNote by remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(searchOpen) { if (!searchOpen) searchNote = null }
   // On a trip: the search is open to pick a stop on the way (see NavigationLayer's Add a stop).
   var addingStop by remember { mutableStateOf(false) }
   val stop by viewModel.stop.collectAsState()
@@ -298,11 +310,20 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
         duration = 500.milliseconds,
     )
   }
-  LaunchedEffect(planner.preview) {
+  // A phone on its side splits the preview: the route's header top left, its summary bottom right
+  // (PreviewLayer). The portrait margins (170 dp over, 300 under) were taller than the whole screen
+  // there, so the route sat as a sliver at the edge: it goes in the open space under the header, left of
+  // the summary.
+  val screen = androidx.compose.ui.platform.LocalConfiguration.current
+  val split = screen.screenWidthDp >= 640 && screen.screenHeightDp < 500
+  LaunchedEffect(planner.preview, split) {
     val bounds = planner.preview?.route?.geometry?.boundingBox() ?: return@LaunchedEffect
+    val card = minOf(screen.screenWidthDp / 2, 390)
     mapState.showRouteOverview(
         boundingBox = bounds,
-        paddingValues = PaddingValues(start = 56.dp, end = 56.dp, top = 170.dp, bottom = 300.dp),
+        paddingValues =
+            if (split) PaddingValues(start = 40.dp, end = (card + 40).dp, top = 140.dp, bottom = 28.dp)
+            else PaddingValues(start = 56.dp, end = 56.dp, top = 170.dp, bottom = 300.dp),
     )
   }
   LaunchedEffect(Unit) {
@@ -413,8 +434,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
               start = maxOf(mapRoom.calculateStartPadding(LayoutDirection.Ltr), safe.calculateStartPadding(LayoutDirection.Ltr)),
               top = maxOf(mapRoom.calculateTopPadding(), safe.calculateTopPadding()),
               end = maxOf(mapRoom.calculateEndPadding(LayoutDirection.Ltr), safe.calculateEndPadding(LayoutDirection.Ltr)),
-              // The sheet's edge, not above the speed and street line: the arrow sits just over that
-              // line, so with it N and W huddled round the arrow whenever north was behind (13 Nov).
+              // Keep the destination outside the whole trip panel, including road and speed.
               bottom = maxOf(mapRoom.calculateBottomPadding(), safe.calculateBottomPadding()),
           )
       val north = AppModule.themeStore.details.collectAsState().value.north
@@ -465,7 +485,6 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                 onLayers = { layersOpen = true },
                 onLocate = locate,
                 onIndex = {},
-                onYou = {},
                 compass = compass,
                 following = mapState.isTrackingUser,
                 onNorthUp = northUp,
@@ -529,7 +548,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                 modeTimes = planner.modeTimes,
                 routing = planner.routing,
                 onMode = viewModel::setPreviewMode,
-                saved = saved.trips.any { it.to.coordinate == planner.preview!!.place.coordinate && it.mode == planner.preview!!.mode },
+                saved = saved.trips.any { it.from == null && it.to.samePlace(planner.preview!!.place) && it.mode == planner.preview!!.mode },
                 onSaveTrip = viewModel::saveTrip,
                 onTopCard = { previewTop = it },
             )
@@ -541,6 +560,8 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                 here = uiState.location?.coordinates,
                 searchOpen = searchOpen,
                 onSearchOpen = { searchOpen = it },
+                shortcutHint = searchNote,
+                onShortcutHint = { searchNote = it },
                 rotated = rotated,
                 onQuery = viewModel::onQueryChange,
                 onNearby = {
@@ -588,12 +609,12 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
             when {
               navigating -> mapRoom.calculateTopPadding() + 8.dp
               planner.preview != null && previewTop != null -> with(LocalDensity.current) { (previewTop!! - safeTop).toDp() }
-              else -> 124.dp
+              else -> 138.dp
             }
         Row(
             Modifier.align(Alignment.TopCenter)
                 .padding(top = top)
-                .skinPanel(spec, elevated = false)
+                .instrument(spec, inset = true)
                 .then(if (off) Modifier.clickable { turnOn() } else Modifier)
                 .padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -616,7 +637,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     // A word that something started (an offline download), over the map for a few seconds.
     notice?.let { text ->
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Row(Modifier.align(Alignment.TopCenter).padding(top = 76.dp, start = 16.dp, end = 16.dp).skinPanel(spec).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.TopCenter).padding(top = 76.dp, start = 16.dp, end = 16.dp).instrument(spec).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
           GameIconView(GameIcon.DOWNLOAD, spec.accent, Modifier.size(22.dp))
           Spacer(Modifier.width(10.dp))
           SkinText(text, spec.body, 15.sp, spec.fg, maxLines = 3)
@@ -629,7 +650,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     val carLeft by viewModel.carLeftTrip.collectAsState()
     CardMotion(carLeft && navigating && !overlay) {
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp).fillMaxWidth().instrument(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
           SkinText("Android Auto closed", spec.body, 17.sp, spec.fg)
           SkinText("The trip is still running on this phone. Keep navigating?", spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
           Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
@@ -692,7 +713,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     CardMotion(askSupport && introClear && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null, covered = overlay || searchOpen) {
       val context = androidx.compose.ui.platform.LocalContext.current
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().instrument(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
           SkinText("Overworld is free, with no ads.", spec.body, 17.sp, spec.fg)
           SkinText("If it's earned its place in your car, you can support it. Nothing in the app changes either way.", spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
           Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
@@ -758,7 +779,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
       }
       LaunchedEffect(Unit) { if (!forceRate) AppModule.prefs.rateCardShown() }
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().instrument(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             GameIconView(GameIcon.STAR, spec.accent, Modifier.size(24.dp))
             Spacer(Modifier.width(10.dp))
@@ -781,7 +802,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     CardMotion(offerParking && !navigating && saved.parking?.let { p -> uiState.location?.coordinates?.let { metres(it, p.at) < 60.0 } } != true) {
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().instrument(spec).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
           GameIconView(GameIcon.PARKING, spec.accent, Modifier.size(26.dp))
@@ -827,6 +848,12 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
             youOpen = false
             searchOpen = true
             viewModel.onQueryChange(it)
+          },
+          onFind = { hint ->
+            youOpen = false
+            searchNote = hint
+            searchOpen = true
+            viewModel.onQueryChange("")
           },
           onShowDay = {
             youOpen = false
@@ -879,7 +906,7 @@ private fun clearOfBottom(base: PaddingValues, blocked: Dp): PaddingValues {
   )
 }
 
-private val ARROW_CLEARANCE = 24.dp
+private val ARROW_CLEARANCE = 44.dp
 
 /** The phone map's following zoom at about 40 km/h (Ferrostar's driving default). */
 private const val PHONE_ZOOM = 16.0

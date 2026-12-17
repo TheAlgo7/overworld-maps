@@ -35,8 +35,6 @@ import com.thealgothrim.overworld.theme.OverworldTheme
 import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.SkinDivider
-import com.thealgothrim.overworld.ui.skin.SkinPanel
-import com.thealgothrim.overworld.ui.skin.SkinRoundButton
 import com.thealgothrim.overworld.ui.skin.SkinText
 import com.thealgothrim.overworld.ui.skin.spec
 import kotlinx.serialization.json.JsonPrimitive
@@ -97,13 +95,16 @@ fun MapIndexPanel(theme: OverworldTheme, camera: CameraState, here: GeographicCo
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val entries = remember(camera.position) { indexEntries(camera, maxWidth, maxHeight, here) }
     val kinds = remember(entries) { IndexKind.entries.filter { k -> entries.any { it.kind == k } } }
-    var tab by rememberSaveable { mutableStateOf(0) }
+    // New places can change the order of the visible categories.
+    var selectedKind by rememberSaveable { mutableStateOf<String?>(null) }
+    val tab = kinds.indexOfFirst { it.name == selectedKind } + 1
     val shown = if (tab == 0) entries else entries.filter { it.kind == kinds.getOrNull(tab - 1) }
     // Taps on the open map beside the panel close it, the way the game's map stays live beside its Index.
     Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose))
-    SkinPanel(
+    WorldPanel(
         spec,
-        Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+        raised = true,
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
             .width(minOf(maxWidth * 0.78f, 360.dp))
             .fillMaxHeight()
@@ -111,10 +112,11 @@ fun MapIndexPanel(theme: OverworldTheme, camera: CameraState, here: GeographicCo
     ) {
       Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         SkinText(spec.title("Index"), spec.title, spec.titleSize(26.sp, 28.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
-        SkinRoundButton(spec, GameIcon.CLOSE, onClose, Modifier.size(44.dp))
+        SkinText(shown.size.toString(), spec.number, 18.sp, spec.sub)
+        WorldAction(spec, GameIcon.CLOSE, "Close index", onClose)
       }
       Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-        GameTabs(spec, listOf("All") + kinds.map { it.label }, tab.coerceAtMost(kinds.size), { tab = it }, scroll = true)
+        GameTabs(spec, listOf("All") + kinds.map { it.label }, tab, { selectedKind = kinds.getOrNull(it - 1)?.name }, scroll = true)
       }
       if (shown.isEmpty()) {
         SkinHelp(spec, "No places on the map here. Zoom in and the map shows more, and so does this list.", Modifier.padding(horizontal = 12.dp))

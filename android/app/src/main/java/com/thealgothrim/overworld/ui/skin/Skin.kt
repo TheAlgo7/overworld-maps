@@ -355,9 +355,9 @@ fun SkinSecondaryButton(spec: SkinSpec, label: String, onClick: () -> Unit, modi
   ) {
     icon?.let {
       GameIconView(it, spec.fg, Modifier.size(22.dp))
-      Spacer(Modifier.width(8.dp))
+      if (label.isNotBlank()) Spacer(Modifier.width(8.dp))
     }
-    ButtonLabel(spec, label, spec.titleSize(if (spec.vi) 19.sp else 17.sp, 20.sp), spec.fg)
+    if (label.isNotBlank()) ButtonLabel(spec, label, spec.titleSize(if (spec.vi) 19.sp else 17.sp, 20.sp), spec.fg)
   }
 }
 
@@ -466,13 +466,13 @@ fun SkinDivider(spec: SkinSpec, modifier: Modifier = Modifier) {
 fun SkinChip(spec: SkinSpec, label: String, icon: GameIcon, onClick: () -> Unit) {
   val press = rememberPress(0.93f)
   Row(
-      Modifier.pressScale(press).height(38.dp)
+      Modifier.pressScale(press).height(48.dp)
           .then(
               when (spec.skin) {
                 Skin.GTA -> Modifier.shadow(6.dp, RoundedCornerShape(0.dp), clip = false).background(spec.panel)
                 Skin.GTA6 -> Modifier.viGlass()
                 Skin.RDR -> Modifier.shadow(6.dp, RoundedCornerShape(2.dp), clip = false).background(spec.panel).border(1.dp, Rdr.Grey.copy(alpha = 0.5f))
-                Skin.ALGO -> Modifier.algoGlass(corner = 19.dp)
+                Skin.ALGO -> Modifier.algoGlass(corner = 24.dp)
               }
           )
           .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)

@@ -48,6 +48,7 @@ import com.thealgothrim.overworld.ui.rdr.roughBox
 import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.SkinSpec
+import com.thealgothrim.overworld.ui.skin.SkinFitText
 import com.thealgothrim.overworld.ui.skin.SkinText
 import com.thealgothrim.overworld.ui.vi.Vi
 
@@ -171,7 +172,7 @@ fun Modifier.bleed(x: Dp): Modifier =
 
 @Composable
 private fun GameTab(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier) {
-  val tab = modifier.height(40.dp)
+  val tab = modifier.height(46.dp)
   when {
     spec.gta ->
         Box(tab.background(if (on) Gta.RowSelected else Gta.Panel).clickable(onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
@@ -195,15 +196,17 @@ private fun GameTab(spec: SkinSpec, label: String, on: Boolean, onClick: () -> U
               .background(if (on) com.thealgothrim.overworld.ui.algo.Algo.Crimson else Color(0x14FFFFFF))
               .border(1.dp, if (on) com.thealgothrim.overworld.ui.algo.Algo.Crimson else Color(0x33FFFFFF), pill)
               .clickable(onClick = onClick)
-              .padding(horizontal = 16.dp),
+              .padding(horizontal = 10.dp),
           contentAlignment = Alignment.Center,
       ) {
-        Text(label, color = Color.White, fontFamily = com.thealgothrim.overworld.ui.algo.Algo.sansSemiBold, fontSize = 15.sp, maxLines = 1)
+        // A size down rather than "Timelin..." when three pills share a small phone at big text.
+        SkinFitText(label, com.thealgothrim.overworld.ui.algo.Algo.sansSemiBold, 15.sp, Color.White, minSize = 11.sp)
       }
     }
     else ->
         Box(tab.then(if (on) Modifier.roughBox() else Modifier).clickable(onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-          RdrText(label.uppercase(), 16.sp, color = if (on) Color.White else Rdr.Grey, spacing = 1.sp)
+          // A size down rather than "TIMELI..." on a small phone at big text.
+          SkinFitText(label.uppercase(), com.thealgothrim.overworld.theme.GameFonts.lino, 16.sp, if (on) Color.White else Rdr.Grey, spacing = 1.sp, minSize = 11.sp)
         }
   }
 }
@@ -359,14 +362,14 @@ fun SupportLine(spec: SkinSpec) {
  * in that colour and its edge over the world's ground, the name under it lit like a world card.
  */
 @Composable
-fun RouteSwatches(spec: SkinSpec, looks: List<com.thealgothrim.overworld.theme.ThemeStore.RouteLook>, selected: Int, onPick: (Int) -> Unit) {
+fun RouteSwatches(spec: SkinSpec, looks: List<com.thealgothrim.overworld.theme.ThemeStore.RouteLook>, selected: Int, compact: Boolean = false, onPick: (Int) -> Unit) {
   val shape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     looks.forEachIndexed { i, look ->
       val on = i == selected
-      Column(Modifier.weight(1f).clickable { onPick(i) }) {
+      Column(Modifier.weight(1f).clip(shape).clickable { onPick(i) }) {
         Box(
-            Modifier.fillMaxWidth().height(46.dp).clip(shape).background(look.ground)
+            Modifier.fillMaxWidth().height(if (compact) 30.dp else 46.dp).clip(shape).background(look.ground)
                 .border(if (on) 3.dp else 1.dp, if (on) spec.accent else spec.fg.copy(alpha = 0.25f), shape),
         ) {
           androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
@@ -375,7 +378,7 @@ fun RouteSwatches(spec: SkinSpec, looks: List<com.thealgothrim.overworld.theme.T
               moveTo(size.width * 0.08f, size.height * 0.72f)
               cubicTo(size.width * 0.42f, size.height * 0.72f, size.width * 0.52f, size.height * 0.30f, size.width * 0.92f, size.height * 0.30f)
             }
-            val w = 9.dp.toPx()
+            val w = (if (compact) 6.dp else 9.dp).toPx()
             val cap = androidx.compose.ui.graphics.StrokeCap.Round
             drawPath(path, look.casing, style = androidx.compose.ui.graphics.drawscope.Stroke(w + 4.dp.toPx(), cap = cap))
             drawPath(path, look.line, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = cap))

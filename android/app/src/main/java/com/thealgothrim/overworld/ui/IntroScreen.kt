@@ -66,7 +66,6 @@ import com.thealgothrim.overworld.ui.skin.SkinPrimaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSecondaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSpec
 import com.thealgothrim.overworld.ui.skin.SkinText
-import com.thealgothrim.overworld.ui.skin.skinPanel
 import com.thealgothrim.overworld.ui.skin.spec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -134,7 +133,7 @@ fun IntroScreen(theme: OverworldTheme) {
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
           .windowInsetsPadding(WindowInsets.safeDrawing)
   ) {
-    Column(Modifier.fillMaxSize().widthIn(max = 520.dp).align(Alignment.TopCenter)) {
+    Column(Modifier.widthIn(max = 520.dp).fillMaxSize().align(Alignment.TopCenter)) {
       // Skip's height even on the last page, where it goes: the steps stay put as the last one lights.
       Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         if (pages.size > 1) Steps(spec, pages.size, pager.currentPage, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
@@ -146,9 +145,9 @@ fun IntroScreen(theme: OverworldTheme) {
       }
       HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Bottom) { page ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.Bottom) {
-          Column(Modifier.fillMaxWidth().skinPanel(spec).padding(horizontal = 18.dp, vertical = 18.dp)) {
+          Column(Modifier.fillMaxWidth().instrument(spec).padding(horizontal = 18.dp, vertical = 18.dp)) {
             when (pages[page]) {
-              IntroPage.WELCOME -> WelcomePage(spec)
+              IntroPage.WELCOME -> WelcomePage(spec, theme)
               IntroPage.WORLD -> WorldPage(spec, theme)
               IntroPage.FIND -> FindPage(spec)
               IntroPage.TRIP -> TripPage(spec, theme)
@@ -220,8 +219,20 @@ private fun Feature(spec: SkinSpec, order: Int, icon: GameIcon, title: String, t
 }
 
 @Composable
-private fun ColumnScope.WelcomePage(spec: SkinSpec) {
-  Heading(spec, "Welcome to Overworld", "Real roads, drawn as a game's map. Directions, speed cameras and your saved places, on your phone and in Android Auto.")
+private fun ColumnScope.WelcomePage(spec: SkinSpec, theme: OverworldTheme) {
+  val choice by AppModule.appIcons.choice.collectAsState()
+  // The app's icon beside the title, not above it: on a small phone with big text the extra row
+  // pushed the last line under "Start the tour".
+  Row(Modifier.entrance(rise = 18), verticalAlignment = Alignment.CenterVertically) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(choice.forWorld(theme.id).preview), null,
+        Modifier.size(52.dp).clip(RoundedCornerShape(26)),
+    )
+    Spacer(Modifier.width(14.dp))
+    SkinText(spec.title("Welcome to Overworld"), spec.title, spec.titleSize(28.sp, 30.sp), spec.fg, Modifier.weight(1f), maxLines = 2, spacing = spec.titleSpacing)
+  }
+  SkinText("Real roads, drawn as a game's map. Directions, speed cameras and your saved places, on your phone and in Android Auto.", spec.body, 15.sp, spec.sub, Modifier.padding(top = 6.dp).entrance(rise = 18), maxLines = 4)
+  Spacer(Modifier.height(14.dp))
   Feature(spec, order = 1, GameIcon.NAVIGATE, "A quick tour", "Eight short pages, about a minute. Skip any time; Settings > About has it again.")
   Feature(spec, order = 2, GameIcon.SHIELD, "Eyes on the road", "Set your trip before you drive. Road signs and the law always come before the app.")
 }
@@ -292,7 +303,7 @@ private fun ColumnScope.IconsPage(spec: SkinSpec, theme: OverworldTheme, whatsNe
             androidx.compose.ui.text.TextStyle(fontFamily = appIconLabelFont(spec), letterSpacing = spec.titleSpacing),
             (maxWidth - 8.dp * 4) / 5 - 6.dp,
             appIconLabelMax(spec),
-            8.sp,
+            7.sp,
         )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       row.forEach { i -> AppIconTile(spec, i, selected = false, modifier = Modifier.weight(1f), locked = !i.unlocked(km, owned), labelSize = labelSize) {} }

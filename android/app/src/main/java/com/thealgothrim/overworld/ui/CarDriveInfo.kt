@@ -71,9 +71,7 @@ fun CarDriveInfo(theme: OverworldTheme, uiState: NavigationUiState, extras: Rout
   // One low row: the speed, the limit, and what's ahead as a small chip beside them. A full card
   // ("Speed camera ahead") was too big for a glance (Gaurav, 21 Nov).
   Row(modifier.onGloballyPositioned { CarHudBlocks.bottom = it.boundsInRoot() }, verticalAlignment = Alignment.CenterVertically) {
-    Speedometer(spec, speed, Modifier.padding(start = 6.dp, bottom = 4.dp))
-    Spacer(Modifier.width(10.dp))
-    SpeedLimitSign(spec, speed)
+    SpeedCircle(spec, speed, CAR_SPEED_CIRCLE, Modifier.padding(start = 6.dp, bottom = 4.dp))
     when {
       // Just passed a camera over the limit: the star lit, whatever is ahead now.
       wanted -> AlertChip(spec, null, wanted = true, Modifier.padding(start = 10.dp))

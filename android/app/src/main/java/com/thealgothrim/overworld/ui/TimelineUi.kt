@@ -41,15 +41,14 @@ import com.thealgothrim.overworld.timeline.Segment
 import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.SkinDivider
-import com.thealgothrim.overworld.ui.skin.SkinPanel
 import com.thealgothrim.overworld.ui.skin.SkinPrimaryButton
 import com.thealgothrim.overworld.ui.skin.SkinRow
 import com.thealgothrim.overworld.ui.skin.SkinSecondaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSpec
 import com.thealgothrim.overworld.ui.skin.SkinText
 import com.thealgothrim.overworld.ui.skin.icon
-import com.thealgothrim.overworld.ui.skin.sheetFloat
-import com.thealgothrim.overworld.ui.skin.skinPanel
+import com.thealgothrim.overworld.ui.skin.SkinFitText
+import androidx.compose.foundation.layout.heightIn
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -111,7 +110,7 @@ internal fun TimelineTab(spec: SkinSpec, onChoose: (Place) -> Unit, onShowDay: (
   var view by rememberSaveable { mutableStateOf(TimelineView.DAY) }
 
   if (!on) {
-    SkinPanel(spec, Modifier.fillMaxWidth()) {
+    WorldPanel(spec, Modifier.fillMaxWidth()) {
       Column(Modifier.padding(16.dp)) {
         SkinText(spec.title("Timeline is off"), spec.title, spec.titleSize(20.sp, 22.sp), spec.fg, spacing = spec.titleSpacing)
         Gap(6)
@@ -122,7 +121,7 @@ internal fun TimelineTab(spec: SkinSpec, onChoose: (Place) -> Unit, onShowDay: (
     }
     Gap(12)
   } else if (!noticed) {
-    SkinPanel(spec, Modifier.fillMaxWidth()) {
+    WorldPanel(spec, Modifier.fillMaxWidth()) {
       Column(Modifier.padding(16.dp)) {
         SkinText(spec.title("Timeline is on"), spec.title, spec.titleSize(20.sp, 22.sp), spec.fg, spacing = spec.titleSpacing)
         Gap(6)
@@ -171,7 +170,7 @@ private fun DayView(spec: SkinSpec, changed: Long, onChoose: (Place) -> Unit, on
         spec.body, 15.sp, spec.sub, Modifier.padding(start = 4.dp, bottom = 6.dp),
     )
   }
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     if (segments.isEmpty()) {
       SkinText("Nothing kept on ${dayTitle(date).lowercase().replaceFirstChar { it.uppercase() }}. Timeline keeps what happens while Overworld is open, on the phone or the car screen.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 4)
     }
@@ -219,19 +218,16 @@ private fun DayView(spec: SkinSpec, changed: Long, onChoose: (Place) -> Unit, on
 /** ‹ title › with the title tappable (the day opens the calendar). */
 @Composable
 private fun Stepper(spec: SkinSpec, title: String, onPrev: () -> Unit, onNext: () -> Unit, onTitle: (() -> Unit)? = null) {
-  Row(Modifier.fillMaxWidth().skinPanel(spec, elevated = false).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(44.dp).clickable(onClick = onPrev), contentAlignment = Alignment.Center) { GameIconView(GameIcon.BACK, spec.fg, Modifier.size(22.dp)) }
-    Row(Modifier.weight(1f).then(if (onTitle != null) Modifier.clickable(onClick = onTitle) else Modifier), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+  Row(Modifier.fillMaxWidth().instrument(spec, inset = true).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    WorldAction(spec, GameIcon.BACK, "Previous", onPrev)
+    Row(Modifier.weight(1f).heightIn(min = 48.dp).then(if (onTitle != null) Modifier.clickable(onClick = onTitle) else Modifier), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
       if (onTitle != null) {
         GameIconView(GameIcon.CALENDAR, spec.sub, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
       }
-      SkinText(spec.title(title), spec.title, spec.titleSize(if (spec.vi) 20.sp else 18.sp, 20.sp), spec.fg, spacing = spec.titleSpacing)
+      SkinFitText(spec.title(title), spec.title, spec.titleSize(if (spec.vi) 20.sp else 18.sp, 20.sp), spec.fg, spacing = spec.titleSpacing)
     }
-    Box(Modifier.size(44.dp).clickable(onClick = onNext), contentAlignment = Alignment.Center) {
-      // The back arrow turned to point forward.
-      GameIconView(GameIcon.BACK, spec.fg, Modifier.size(22.dp).graphicsLayer { scaleX = -1f })
-    }
+    WorldAction(spec, GameIcon.BACK, "Next", onNext, Modifier.graphicsLayer { scaleX = -1f })
   }
 }
 
@@ -240,7 +236,7 @@ private fun Stepper(spec: SkinSpec, title: String, onPrev: () -> Unit, onNext: (
 private fun MonthGrid(spec: SkinSpec, start: YearMonth, chosen: LocalDate, changed: Long, onPick: (LocalDate) -> Unit) {
   var month by remember { mutableStateOf(start) }
   val days by produceState(emptySet<Int>(), month, changed) { value = withContext(Dispatchers.IO) { AppModule.timeline.store.daysWithData(month) } }
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(10.dp)) {
       Stepper(spec, monthTitle(month), onPrev = { month = month.minusMonths(1) }, onNext = { if (month < YearMonth.now()) month = month.plusMonths(1) })
       Gap(6)
@@ -285,7 +281,7 @@ private fun MonthView(spec: SkinSpec, changed: Long, onChoose: (Place) -> Unit) 
   val places by produceState(emptyList<PlaceVisits>(), month, changed) { value = withContext(Dispatchers.IO) { AppModule.timeline.store.let { it.places(it.month(month)) } } }
   Stepper(spec, monthTitle(month), onPrev = { month = month.minusMonths(1) }, onNext = { if (month < YearMonth.now()) month = month.plusMonths(1) })
   SkinSectionTitle(spec, "Travel")
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     if (totals.isEmpty()) SkinText("No trips kept in ${monthTitle(month)}.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp))
     totals.forEachIndexed { i, t ->
       if (i > 0) SkinDivider(spec)
@@ -300,7 +296,7 @@ private fun MonthView(spec: SkinSpec, changed: Long, onChoose: (Place) -> Unit) 
     }
   }
   SkinSectionTitle(spec, "Visits")
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     if (places.isEmpty()) SkinText("No stops kept in ${monthTitle(month)}.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp))
     places.take(8).forEachIndexed { i, p ->
       if (i > 0) SkinDivider(spec)
@@ -312,7 +308,7 @@ private fun MonthView(spec: SkinSpec, changed: Long, onChoose: (Place) -> Unit) 
 @Composable
 private fun PlacesView(spec: SkinSpec, changed: Long, onChoose: (Place) -> Unit) {
   val places by produceState(emptyList<PlaceVisits>(), changed) { value = withContext(Dispatchers.IO) { AppModule.timeline.store.places() } }
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     if (places.isEmpty()) SkinText("Places you stop at show up here, most visited first.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp))
     places.take(60).forEachIndexed { i, p ->
       if (i > 0) SkinDivider(spec)
@@ -324,7 +320,7 @@ private fun PlacesView(spec: SkinSpec, changed: Long, onChoose: (Place) -> Unit)
 @Composable
 private fun CitiesView(spec: SkinSpec, changed: Long) {
   val cities by produceState(emptyList<CityVisits>(), changed) { value = withContext(Dispatchers.IO) { AppModule.timeline.store.cities() } }
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     if (cities.isEmpty()) SkinText("Cities you've been to show up here.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp))
     cities.forEachIndexed { i, c ->
       if (i > 0) SkinDivider(spec)
@@ -338,7 +334,7 @@ private fun TripsView(spec: SkinSpec, changed: Long) {
   val home = AppModule.saved.state.collectAsState().value.home?.coordinate
   val trips by produceState(emptyList<AwayTrip>(), changed, home) { value = withContext(Dispatchers.IO) { AppModule.timeline.store.awayTrips(home) } }
   if (home == null) SkinHelp(spec, "Set Home (Save on your home's place) so trips away from it are found from there.")
-  SkinPanel(spec, Modifier.fillMaxWidth()) {
+  WorldPanel(spec, Modifier.fillMaxWidth()) {
     if (trips.isEmpty()) SkinText("Days more than 40 km from home show up here as trips.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp))
     val fmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
     trips.forEachIndexed { i, t ->
@@ -355,7 +351,7 @@ private fun TripsView(spec: SkinSpec, changed: Long) {
  */
 @Composable
 fun BoxScope.TimelineDayCard(spec: SkinSpec, date: LocalDate, segments: List<Segment>, onDate: (LocalDate) -> Unit, onClose: () -> Unit) {
-  SkinPanel(spec, Modifier.align(Alignment.BottomCenter).entrance(rise = 40).sheetFloat(spec).fillMaxWidth()) {
+  WorldPanel(spec, Modifier.align(Alignment.BottomCenter).entrance(rise = 40).mapSheet(spec), raised = true) {
     Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
       Stepper(spec, dayTitle(date), onPrev = { onDate(date.minusDays(1)) }, onNext = { if (date < LocalDate.now()) onDate(date.plusDays(1)) })
       Gap(8)

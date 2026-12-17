@@ -22,8 +22,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import com.thealgothrim.overworld.ui.skin.sheetFloat
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -56,11 +61,9 @@ import androidx.compose.ui.draw.clip
 import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.SkinDivider
-import com.thealgothrim.overworld.ui.skin.SkinPanel
 import com.thealgothrim.overworld.ui.skin.SkinSpec
 import com.thealgothrim.overworld.ui.skin.SkinFitText
 import com.thealgothrim.overworld.ui.skin.SkinText
-import com.thealgothrim.overworld.ui.skin.sheetFloat
 import com.thealgothrim.overworld.ui.skin.spec
 
 /**
@@ -82,16 +85,16 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
           .background(Color(0x66000000))
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
   )
-  SkinPanel(
-      spec,
+  Column(
       Modifier.align(Alignment.BottomCenter)
           // Never under the status bar: when it was taller than the screen its title went under it.
           .windowInsetsPadding(WindowInsets.statusBars)
+          .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
           .padding(top = 24.dp)
-          .entrance(rise = 48)
-          // GTA VI's sheet floats above the gesture bar; the others reach the screen edge.
+          // GTA VI's and Algothrim's sheet floats above the gesture bar; the others reach the screen edge.
           .then(if (spec.rounded) Modifier.windowInsetsPadding(WindowInsets.navigationBars).sheetFloat(spec) else Modifier)
-          .fillMaxWidth()
+          .widthIn(max = 520.dp).fillMaxWidth()
+          .entrance(rise = 48)
           // GTA panels are see-through; over the locate button and credit that reads as a glitch.
           .then(
               when {
@@ -100,21 +103,18 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
                 else -> Modifier.background(Color.Black)
               }
           )
-          .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+          .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+          // The panel reaches the screen edge; its content stays above the gesture bar.
+          .then(if (spec.rounded) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars)),
   ) {
-    // The panel reaches the screen edge; its content stays above the gesture bar.
-    Column(if (spec.rounded) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp)) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        SkinText(spec.title("Map theme"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
-        Box(Modifier.size(36.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
-          GameIconView(GameIcon.CLOSE, spec.fg, Modifier.size(22.dp))
-        }
-      }
-      Spacer(Modifier.height(12.dp))
+    Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+      SkinFitText(spec.title("Map theme"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
+      WorldAction(spec, GameIcon.CLOSE, "Close map layers", onClose)
+    }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 16.dp, top = 6.dp)) {
       ThemeGrid(spec, theme.id) { store.select(it) }
       Spacer(Modifier.height(18.dp))
-      SkinText(spec.title("Map details"), spec.title, spec.titleSize(if (spec.vi) 18.sp else 16.sp, 19.sp), spec.sub, spacing = spec.titleSpacing)
+      SectionLabel(spec, "Map details")
       Spacer(Modifier.height(10.dp))
       // Tiles, as Google's Layers sheet has them, lit in the accent when on: six rows with two lines
       // of words each ran the sheet past the top of the screen (Gaurav, 5 Dec). What a tile does
@@ -154,8 +154,22 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
         SkinText(told ?: "Tap a detail to turn it on or off.", spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = 2)
       }
     }
-    }
   }
+}
+
+@Composable
+internal fun WorldArt(t: OverworldTheme, modifier: Modifier) {
+  // The app's own picture of this world over the capital's landmark, else the bundled one.
+  val context = androidx.compose.ui.platform.LocalContext.current
+  androidx.compose.runtime.LaunchedEffect(Unit) { com.thealgothrim.overworld.theme.WorldPictures.ensure(context) }
+  val drawn = com.thealgothrim.overworld.theme.WorldPictures.pictures.collectAsState().value[t.id]
+  val art = if (drawn != null) remember(drawn) { androidx.compose.ui.graphics.painter.BitmapPainter(drawn.asImageBitmap()) } else painterResource(themeArt(t))
+  Image(
+      art,
+      contentDescription = t.name,
+      contentScale = ContentScale.Crop,
+      modifier = modifier,
+  )
 }
 
 @Composable
@@ -173,17 +187,7 @@ internal fun ThemeCard(
   val shape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
   Column(modifier.clickable(onClick = onClick)) {
     Box(Modifier.fillMaxWidth().aspectRatio(400f / 230f).clip(shape).border(if (selected) 3.dp else 1.dp, frame, shape)) {
-      // The app's own picture of this world over the capital's landmark, else the bundled one.
-      val context = androidx.compose.ui.platform.LocalContext.current
-      androidx.compose.runtime.LaunchedEffect(Unit) { com.thealgothrim.overworld.theme.WorldPictures.ensure(context) }
-      val drawn = com.thealgothrim.overworld.theme.WorldPictures.pictures.collectAsState().value[t.id]
-      val art = if (drawn != null) remember(drawn) { androidx.compose.ui.graphics.painter.BitmapPainter(drawn.asImageBitmap()) } else painterResource(themeArt(t))
-      Image(
-          art,
-          contentDescription = t.name,
-          contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxSize().padding(if (selected) 3.dp else 1.dp),
-      )
+      WorldArt(t, Modifier.fillMaxSize().padding(if (selected) 3.dp else 1.dp))
     }
     Spacer(Modifier.height(6.dp))
     Box(
@@ -312,7 +316,7 @@ private class Detail(val label: String, val about: String, val on: Boolean, val 
 @Composable
 private fun DetailTile(spec: SkinSpec, d: Detail, modifier: Modifier, onClick: () -> Unit) {
   val lit = d.on && d.enabled
-  val shape = RoundedCornerShape(if (spec.rounded) 10.dp else if (spec.algo) com.thealgothrim.overworld.ui.algo.Algo.corner else 0.dp)
+  val shape = RoundedCornerShape(if (spec.algo) com.thealgothrim.overworld.ui.algo.Algo.corner else if (spec.rounded) 10.dp else 0.dp)
   val press = rememberPress(0.95f)
   Column(
       modifier

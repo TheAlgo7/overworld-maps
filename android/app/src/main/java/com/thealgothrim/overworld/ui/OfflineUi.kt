@@ -30,12 +30,10 @@ import com.stadiamaps.ferrostar.maplibreui.runtime.NavigationMapState
 import com.thealgothrim.overworld.AppModule
 import com.thealgothrim.overworld.offline.OfflineMaps
 import com.thealgothrim.overworld.ui.skin.GameIcon
-import com.thealgothrim.overworld.ui.skin.SkinPanel
 import com.thealgothrim.overworld.ui.skin.SkinPrimaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSecondaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSpec
 import com.thealgothrim.overworld.ui.skin.SkinText
-import com.thealgothrim.overworld.ui.skin.sheetFloat
 import kotlin.time.Duration.Companion.milliseconds
 
 /** The frame's margins from the window's edges: clear of the title on top and the panel below. */
@@ -86,10 +84,10 @@ fun BoxScope.OfflineAreaPicker(spec: SkinSpec, mapState: NavigationMapState, sug
       drawRect(shade, Offset(right, top), Size(size.width - right, bottom - top))
       drawRect(spec.accent, Offset(left, top), Size(right - left, bottom - top), style = Stroke(3.dp.toPx()))
     }
-    SkinPanel(spec, Modifier.align(Alignment.TopCenter).padding(12.dp).fillMaxWidth()) {
+    WorldPanel(spec, Modifier.align(Alignment.TopCenter).padding(12.dp).fillMaxWidth(), raised = true) {
       SkinText(spec.title("Download this area?"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 22.sp), spec.fg, Modifier.padding(14.dp), spacing = spec.titleSpacing)
     }
-    SkinPanel(spec, Modifier.align(Alignment.BottomCenter).entrance(rise = 40).sheetFloat(spec).fillMaxWidth()) {
+    WorldPanel(spec, Modifier.align(Alignment.BottomCenter).entrance(rise = 40).mapSheet(spec), raised = true) {
       Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
         val b = box
         val tiles = b?.let { OfflineMaps.tileCount(it[0], it[1], it[2], it[3]) } ?: 0

@@ -146,6 +146,8 @@ class DebugDriveReceiver : BroadcastReceiver() {
         // --ei warp 1: the test drive at the route's own speeds (3, the default, runs three times as fast),
         // so screenshots don't show the car far over the limit.
         if (intent.hasExtra("warp")) AppModule.simulator.warpFactor = intent.getIntExtra("warp", 3).coerceIn(1, 10).toUInt()
+        // --ei limit 50: the speed limit as if the route said so (0 clears), for the speed circle's badge.
+        if (intent.hasExtra("limit")) com.thealgothrim.overworld.ui.DebugUi.limit.value = intent.getIntExtra("limit", 0).takeIf { it > 0 }
         if (intent.hasExtra("grouped")) com.thealgothrim.overworld.map.BuildingShades.enabled = intent.getBooleanExtra("grouped", true)
         intent.getStringExtra("carcam")?.let { com.thealgothrim.overworld.ui.DebugUi.carCamera.value = it }
         if (intent.hasExtra("perframe")) com.thealgothrim.overworld.map.FrameStats.perFrame = intent.getBooleanExtra("perframe", false)

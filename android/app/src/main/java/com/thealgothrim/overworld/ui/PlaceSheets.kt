@@ -41,13 +41,11 @@ import com.thealgothrim.overworld.search.samePoint
 import com.thealgothrim.overworld.ui.skin.GameIcon
 import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.LIST_ICONS
-import com.thealgothrim.overworld.ui.skin.SkinPanel
 import com.thealgothrim.overworld.ui.skin.SkinPrimaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSecondaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSpec
 import com.thealgothrim.overworld.ui.skin.SkinText
 import com.thealgothrim.overworld.ui.skin.icon
-import com.thealgothrim.overworld.ui.skin.sheetFloat
 import uniffi.ferrostar.GeographicCoordinate
 
 /** Names a found place gets when it has none of its own: saving one asks for a proper name. */
@@ -66,30 +64,39 @@ internal fun PlaceSheet(
     saved: SavedState,
     here: GeographicCoordinate?,
     onDirections: () -> Unit,
+    embedded: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
   val parking = saved.parking
   if (parking != null && place.name == PARKED_NAME && parking.at.samePoint(place.coordinate)) {
-    ParkingSheet(spec, parking, here)
+    ParkingSheet(spec, parking, here, embedded)
     return
   }
   var saving by remember(place) { mutableStateOf(false) }
-  SkinPanel(spec, Modifier.entrance(rise = 40).sheetFloat(spec).fillMaxWidth()) {
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+  // The save panel scrolls on its own, so the card's scroll steps aside while it's open.
+  val panel = (if (embedded) Modifier.fillMaxWidth() else Modifier.entrance(rise = 40).mapSheet(spec)).then(modifier)
+  WorldPanel(spec, panel, raised = !embedded) {
+    val scroll = rememberScrollState()
+    Column(Modifier.then(if (embedded || saving) Modifier else Modifier.verticalScroll(scroll))
+        .padding(horizontal = 18.dp, vertical = 16.dp)) {
       if (saving) {
         SavePanel(spec, place, saved) { saving = false }
         return@Column
       }
       val mine = saved.savedFor(place)
       val shown = mine?.asPlace() ?: place
+      val locationTag = when {
+        saved.home?.samePlace(place) == true -> "Home"
+        saved.work?.samePlace(place) == true -> "Work"
+        else -> null
+      }
+      if (locationTag != null) SectionLabel(spec, locationTag, Modifier.padding(bottom = 6.dp))
       SkinText(spec.title(shown.name), spec.title, spec.titleSize(if (spec.vi) 27.sp else 24.sp, 28.sp), spec.fg, maxLines = 2, spacing = spec.titleSpacing)
       if (shown.detail.isNotBlank()) SkinText(shown.detail, spec.body, 15.sp, spec.sub, Modifier.padding(top = 2.dp), maxLines = 2)
       val lists = saved.listsOf(place)
       val tags =
           listOfNotNull(
               here?.let { "${formatDistance(distanceMeters(it, place.coordinate))} away" },
-              // By the spot, not the name: with Home saved from a dropped pin, every "Dropped pin" said Home.
-              "Home".takeIf { saved.home?.samePlace(place) == true },
-              "Work".takeIf { saved.work?.samePlace(place) == true },
               lists.takeIf { it.isNotEmpty() }?.let { l -> "Saved in " + l.joinToString(" & ") { listTitle(it.name, it.emoji) } },
               "Labelled".takeIf { mine?.label != null && lists.isEmpty() },
           )
@@ -148,7 +155,7 @@ private fun SavePanel(spec: SkinSpec, place: Place, saved: SavedState, onDone: (
   Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       SkinText(spec.title("Save to"), spec.title, spec.titleSize(if (spec.vi) 24.sp else 22.sp, 24.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
-      Box(Modifier.size(32.dp).clickable { onDone() }, contentAlignment = Alignment.Center) { GameIconView(GameIcon.CLOSE, spec.fg, Modifier.size(22.dp)) }
+      WorldAction(spec, GameIcon.CLOSE, "Close save options", onDone)
     }
     Gap(10)
     SkinField(spec, label, { label = it }, if (unnamed) "Name this place, e.g. Bua's home" else "Your name for it (${found.name})", Modifier.focusRequester(labelFocus))
@@ -232,12 +239,14 @@ private fun ListToggleRow(spec: SkinSpec, name: String, icon: GameIcon, places: 
  * with reminders, a note (level 2, bay 41), a walk back to it, and Clear.
  */
 @Composable
-internal fun ParkingSheet(spec: SkinSpec, spot: ParkingSpot, here: GeographicCoordinate?) {
+internal fun ParkingSheet(spec: SkinSpec, spot: ParkingSpot, here: GeographicCoordinate?, embedded: Boolean = false) {
   val vm = AppModule.viewModel
   var note by remember(spot.savedAt) { mutableStateOf(spot.note ?: "") }
   var clearing by remember { mutableStateOf(false) }
-  SkinPanel(spec, Modifier.entrance(rise = 40).sheetFloat(spec).fillMaxWidth()) {
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+  val panel = if (embedded) Modifier.fillMaxWidth() else Modifier.entrance(rise = 40).mapSheet(spec)
+  WorldPanel(spec, panel, raised = !embedded) {
+    Column(Modifier.then(if (embedded) Modifier else Modifier.verticalScroll(rememberScrollState()))
+        .padding(horizontal = 18.dp, vertical = 16.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         GameIconView(GameIcon.PARKING, spec.accent, Modifier.size(28.dp))
         Spacer(Modifier.width(12.dp))
