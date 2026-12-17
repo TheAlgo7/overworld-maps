@@ -316,11 +316,11 @@ class TrafficService(private val http: OkHttpClient) {
    * ones people check against). Otherwise the jams in our own lane, read off Google's traffic map
    * (no time then: the routing server's stays), and TomTom only in a build with its key.
    */
-  suspend fun routeTraffic(route: List<GeographicCoordinate>): RouteTraffic? {
+  suspend fun routeTraffic(route: List<GeographicCoordinate>, keepLeft: Boolean = true): RouteTraffic? {
     if (route.size < 2) return null
     google?.let { ask -> runCatching { ask(route) }.getOrNull()?.let { return it.also { lastRouteTrafficSource = "Google" } } }
     if (googleAllowed()) {
-      runCatching { GoogleTraffic.laneSpans(route, http) }.getOrNull()?.let { spans -> return RouteTraffic(null, spans).also { lastRouteTrafficSource = "Google's map (${spans.size} jams)" } }
+      runCatching { GoogleTraffic.laneSpans(route, http, keepLeft = keepLeft) }.getOrNull()?.let { spans -> return RouteTraffic(null, spans).also { lastRouteTrafficSource = "Google's map (${spans.size} jams)" } }
     }
     return tomtomRouteTraffic(route)?.also { lastRouteTrafficSource = "TomTom" }
   }

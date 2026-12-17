@@ -417,7 +417,7 @@ class OverworldViewModel :
           traced = geometry
           com.thealgothrim.overworld.report.Trace.route(com.thealgothrim.overworld.traffic.encodePolyline6(geometry))
         }
-        if (geometry != null && geometry.size >= 2 && (geometry != extrasRoute || !extrasLive)) loadExtras(geometry, live = true)
+        if (geometry != null && geometry.size >= 2 && (geometry != extrasRoute || !extrasLive)) loadExtras(geometry, live = true, keepLeft = keepsLeft(navigationUiState.value.remainingSteps?.firstOrNull()?.drivingSide))
         // Ferrostar reports no route as an empty list, not null. Without this the last trip's
         // lights and incidents stayed on the map, and its live traffic was re-fetched every
         // 150 s for as long as the app lived.
@@ -923,7 +923,7 @@ class OverworldViewModel :
               }
           val preview = jobs[chosen]?.await() ?: return@launch
           _planner.update { if (stillShown(it) && it.mode == chosen) it.copy(routing = false, preview = preview) else it }
-          if (_planner.value.preview === preview) launch(Dispatchers.Main) { loadExtras(preview.route.geometry, live = false, mode = chosen) }
+          if (_planner.value.preview === preview) launch(Dispatchers.Main) { loadExtras(preview.route.geometry, live = false, mode = chosen, keepLeft = keepsLeft(preview.route.steps.firstOrNull()?.drivingSide)) }
         }
   }
 
@@ -948,7 +948,7 @@ class OverworldViewModel :
     val ready = previews[mode]?.takeIf { it.place.coordinate == state.destination?.coordinate }
     _planner.update { it.copy(mode = mode, preview = ready ?: it.preview, error = null) }
     if (ready != null) {
-      loadExtras(ready.route.geometry, live = false, mode = mode)
+      loadExtras(ready.route.geometry, live = false, mode = mode, keepLeft = keepsLeft(ready.route.steps.firstOrNull()?.drivingSide))
       return
     }
     if (state.preview == null && state.destination != null && !state.routing) return
@@ -961,7 +961,7 @@ class OverworldViewModel :
             val p = previewFor(place, freshOrigin(), mode)
             previews[mode] = p
             _planner.update { s -> if (s.destination?.coordinate == place.coordinate && s.mode == mode) s.copy(routing = false, preview = p, modeTimes = s.modeTimes + (mode to p.durationSeconds)) else s }
-            if (_planner.value.preview === p) launch(Dispatchers.Main) { loadExtras(p.route.geometry, live = false, mode = mode) }
+            if (_planner.value.preview === p) launch(Dispatchers.Main) { loadExtras(p.route.geometry, live = false, mode = mode, keepLeft = keepsLeft(p.route.steps.firstOrNull()?.drivingSide)) }
           } catch (e: CancellationException) {
             throw e
           } catch (e: Exception) {
@@ -1027,7 +1027,10 @@ class OverworldViewModel :
    * Loads lights and cameras once per route, and incidents plus live travel time now and, while
    * driving, every 150 seconds from the current position.
    */
-  private fun loadExtras(route: List<GeographicCoordinate>, live: Boolean, mode: TravelMode = AppModule.routes.tripMode) {
+  /** The side traffic keeps to, from the route's steps (the routing server marks each); left when unsaid, as India does. */
+  private fun keepsLeft(side: uniffi.ferrostar.DrivingSide?): Boolean = side != uniffi.ferrostar.DrivingSide.RIGHT
+
+  private fun loadExtras(route: List<GeographicCoordinate>, live: Boolean, mode: TravelMode = AppModule.routes.tripMode, keepLeft: Boolean = true) {
     extrasJob?.cancel()
     val sameRoute = route == extrasRoute
     extrasRoute = route
@@ -1075,7 +1078,7 @@ class OverworldViewModel :
             _extras.value.levels?.let { lv -> if (live && lv.to < lv.length - 1.0 && lv.to - done < LEVELS_AHEAD_M) launch { refreshLevels(route, live, from = done) } }
             val ahead = if (done > 50.0) line.slice(done, line.length) else route
             val incidents = runCatching { traffic.incidents(route, from = done) }.getOrDefault(emptyList())
-            val fresh = runCatching { traffic.routeTraffic(ahead) }.getOrNull()
+            val fresh = runCatching { traffic.routeTraffic(ahead, keepLeft) }.getOrNull()
             // runCatching swallows the cancel when a preview turns into the trip: without this the log
             // said "preview time: none none (no answer, kept none)" at the start of every car trip.
             ensureActive()

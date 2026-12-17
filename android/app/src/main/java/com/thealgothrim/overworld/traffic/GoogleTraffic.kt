@@ -195,9 +195,11 @@ object GoogleTraffic : Interceptor {
   /**
    * The traffic in the car's own lane along [route] (its first [upTo] metres), read from Google's
    * tiles on the side the car drives: the spans the route line is coloured by when Google's own
-   * route doesn't run on our road. Null when Google's tiles don't answer.
+   * route doesn't run on our road. Null when Google's tiles don't answer. [keepLeft]: Google draws
+   * each direction's line on the side it drives, the left in India and the UK, the right in the
+   * Americas, so the wrong side read the oncoming lane's jams as ours.
    */
-  suspend fun laneSpans(route: List<GeographicCoordinate>, http: OkHttpClient, upTo: Double = 15_000.0): List<TrafficSpan>? =
+  suspend fun laneSpans(route: List<GeographicCoordinate>, http: OkHttpClient, upTo: Double = 15_000.0, keepLeft: Boolean = true): List<TrafficSpan>? =
       withContext(Dispatchers.IO) {
         if (route.size < 2) return@withContext null
         val z = LANE_ZOOM
@@ -230,7 +232,10 @@ object GoogleTraffic : Interceptor {
           if (px == null) missing++
           val dx = sin(b)
           val dy = -cos(b)
-          levels += if (px == null) 0 else side(px, size, size, wx - tx * size, wy - ty * size, dy, -dx, reach)
+          levels +=
+              if (px == null) 0
+              else if (keepLeft) side(px, size, size, wx - tx * size, wy - ty * size, dy, -dx, reach)
+              else side(px, size, size, wx - tx * size, wy - ty * size, -dy, dx, reach)
           along += d
           d += LANE_STEP_M
         }
