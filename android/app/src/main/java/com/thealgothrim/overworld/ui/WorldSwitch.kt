@@ -34,7 +34,6 @@ import com.thealgothrim.overworld.ui.skin.spec
 import java.lang.ref.WeakReference
 import kotlin.coroutines.resume
 import kotlin.math.hypot
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -91,28 +90,23 @@ object WorldSwitch {
     if (!ok) store.select(id)
   }
 
-  /** Waits for the map to load the new world's style and draw it whole (or gives up: see the caller). */
+  /**
+   * Waits for the map to take the new world's style. Not for every tile to draw: tiles still on
+   * their way kept it waiting its whole limit, and the wipe came a second after the tap (his phone,
+   * 18 Dec). The circle starts on the card under the finger, so the map fills in as it spreads.
+   */
   internal suspend fun mapDrawn(root: View) {
-    val map = findMapView(root) ?: return delay(SHORT_WAIT_MS)
+    val map = findMapView(root) ?: return
     suspendCancellableCoroutine { cont ->
-      var styled = false
-      val frame =
-          object : MapView.OnDidFinishRenderingFrameListener {
-            override fun onDidFinishRenderingFrame(fully: Boolean, frameEncodingTime: Double, frameRenderingTime: Double) {
-              if (!styled || !fully || !cont.isActive) return
-              map.removeOnDidFinishRenderingFrameListener(this)
-              cont.resume(Unit)
+      val style =
+          object : MapView.OnDidFinishLoadingStyleListener {
+            override fun onDidFinishLoadingStyle() {
+              map.removeOnDidFinishLoadingStyleListener(this)
+              if (cont.isActive) cont.resume(Unit)
             }
           }
-      val style = MapView.OnDidFinishLoadingStyleListener { styled = true }
       map.addOnDidFinishLoadingStyleListener(style)
-      map.addOnDidFinishRenderingFrameListener(frame)
-      cont.invokeOnCancellation {
-        map.post {
-          map.removeOnDidFinishLoadingStyleListener(style)
-          map.removeOnDidFinishRenderingFrameListener(frame)
-        }
-      }
+      cont.invokeOnCancellation { map.post { map.removeOnDidFinishLoadingStyleListener(style) } }
     }
   }
 
@@ -122,10 +116,8 @@ object WorldSwitch {
     return null
   }
 
-  /** With no map on screen (a menu over the tour), a beat for the new world's first frames. */
-  private const val SHORT_WAIT_MS = 120L
-  /** The longest the old world waits for the new map; a slow phone then sees the map finish drawing. */
-  internal const val HOLD_MAX_MS = 700L
+  /** The longest the wipe waits for the new style: past this, response beats a finished map. */
+  internal const val HOLD_MAX_MS = 150L
   /** The wipe: long for a menu, but it's the app's one big moment and seldom seen. */
   internal const val REVEAL_MS = 650
 }
