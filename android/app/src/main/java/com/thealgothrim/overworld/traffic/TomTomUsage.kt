@@ -3,14 +3,15 @@ package com.thealgothrim.overworld.traffic
 import android.content.Context
 import androidx.core.content.edit
 import okhttp3.Interceptor
+import okhttp3.Protocol
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 
 /**
  * How many calls this phone makes to TomTom, by kind and by day. Every copy of the app shares one
  * key and its free monthly allowance, so before the app grows the real numbers per driver have to be
  * known: this counts them on the phone (nothing is sent anywhere) and a problem report carries the
- * totals. Counted where the app's own HTTP client sends them; the traffic layer's map tiles are
- * fetched by the map itself and are not in here.
+ * totals. The map's own client carries this too (AppModule.init), so its traffic tiles count.
  */
 object TomTomUsage : Interceptor {
   private const val DAYS_KEPT = 31L
@@ -41,11 +42,45 @@ object TomTomUsage : Interceptor {
         else -> "other"
       }
 
+  /** Which of TomTom's products a kind of call uses: they ran out of credits separately (16 Dec). */
+  fun family(kind: String): String =
+      when (kind) {
+        "search", "nearby", "search along route" -> "search"
+        "route times" -> "routing"
+        else -> "traffic"
+      }
+
+  /** Families TomTom refused for want of credits, until when (in memory: a new start asks again). */
+  private val pausedUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+  /**
+   * Whether TomTom said it has no credits left for this family lately. From 10 Dec 2026 the shared
+   * key's search, traffic tiles and incidents all answered 403 InsufficientFunds while routing still
+   * worked; every search waited on a call that could only fail.
+   */
+  fun paused(family: String): Boolean = (pausedUntil[family] ?: 0L) > System.currentTimeMillis()
+
   override fun intercept(chain: Interceptor.Chain): Response {
-    val url = chain.request().url
-    kind(url.host, url.encodedPath)?.let(::count)
-    return chain.proceed(chain.request())
+    val request = chain.request()
+    val kind = kind(request.url.host, request.url.encodedPath) ?: return chain.proceed(request)
+    val family = family(kind)
+    if (paused(family)) {
+      // A map tile gets 204: the map draws it empty and doesn't ask again, where a 5xx is retried.
+      val code = if (kind == "traffic tiles") 204 else 503
+      return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("TomTom $family paused: no credits").body("".toResponseBody(null)).build()
+    }
+    count(kind)
+    val response = chain.proceed(request)
+    if (response.code == 403 && runCatching { response.peekBody(1024).string() }.getOrDefault("").contains("InsufficientFunds")) {
+      // A screenful of tiles is refused at once: one note for all of them.
+      val first = !paused(family)
+      pausedUntil[family] = System.currentTimeMillis() + PAUSE_MS
+      if (first) com.thealgothrim.overworld.DriveLog.note("TomTom: no credits left for $family, paused for ${PAUSE_MS / 3_600_000} h")
+    }
+    return response
   }
+
+  private const val PAUSE_MS = 6L * 3_600_000
 
   @Synchronized
   private fun count(kind: String) {

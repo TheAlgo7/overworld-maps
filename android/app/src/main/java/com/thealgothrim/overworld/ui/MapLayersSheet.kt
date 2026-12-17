@@ -73,6 +73,7 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
   val store = AppModule.themeStore
   val details by store.details.collectAsState()
   val live = AppModule.traffic.hasLiveTraffic
+  val incidents = AppModule.traffic.hasIncidents
 
   // Tap outside to close.
   Box(
@@ -120,13 +121,13 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
       // shows in one line under them once it's tapped.
       val tiles =
           listOfNotNull(
-              Detail("All traffic", if (live) "Every road in traffic colours: amber slow, red jammed. Your route always shows its own." else "Traffic on every road needs a free TomTom key (Settings > About).", details.traffic && live, live) {
+              Detail("All traffic", if (live) "Every road in traffic colours: amber slow, red jammed. Your route always shows its own." else "Traffic on every road comes from Google: turn on Google routes and search in Settings.", details.traffic && live, live) {
                 store.setDetails(details.copy(traffic = !details.traffic))
               },
               Detail("Signals", "Traffic lights along your route, from OpenStreetMap.", details.signals) { store.setDetails(details.copy(signals = !details.signals)) },
-              Detail("Incidents", if (live) "Accidents, road works, closures and jams, with alerts ahead." else "Incidents need a free TomTom key (Settings > About).", details.incidents && live, live) {
+              if (incidents) Detail("Incidents", "Accidents, road works, closures and jams, with alerts ahead.", details.incidents) {
                 store.setDetails(details.copy(incidents = !details.incidents))
-              },
+              } else null,
               Detail("Place icons", "The game's shop, food and petrol icons. Tap one to go there.", details.placeIcons) { store.setDetails(details.copy(placeIcons = !details.placeIcons)) },
               Detail("North", "The N on the map's edge while driving (Red Dead: N, E, S and W).", details.north) { store.setDetails(details.copy(north = !details.north)) },
               if (theme.buildings3d) Detail("3D buildings", "Buildings stand up like on the GTA VI minimap. Off lays them flat, lighter work for the phone.", details.buildings3d) {
@@ -197,19 +198,22 @@ internal fun ThemeCard(
 
 /**
  * One launcher icon as a picture, the way the phone's app list shows it, with its name under it.
- * Lit like [ThemeCard]: the accent round it and on its name, no tick.
+ * Lit like [ThemeCard]: the accent round it and on its name, no tick. A locked one is drawn grey
+ * and faint, with the kilometres that unlock it in place of its name.
  */
 @Composable
-internal fun AppIconTile(spec: SkinSpec, icon: com.thealgothrim.overworld.AppIcon, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-  val frame = if (selected) spec.accent else spec.fg.copy(alpha = 0.25f)
+internal fun AppIconTile(spec: SkinSpec, icon: com.thealgothrim.overworld.AppIcon, selected: Boolean, modifier: Modifier, locked: Boolean = false, labelSize: androidx.compose.ui.unit.TextUnit? = null, onClick: () -> Unit) {
+  val frame = if (selected) spec.accent else spec.fg.copy(alpha = if (locked) 0.12f else 0.25f)
   val shape = RoundedCornerShape(percent = 26)
   val nameShape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
   Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
     Box(Modifier.fillMaxWidth().aspectRatio(1f).border(if (selected) 3.dp else 1.dp, frame, shape).padding(if (selected) 5.dp else 3.dp)) {
       Image(
           painterResource(icon.preview),
-          contentDescription = "${icon.label} icon",
+          contentDescription = if (locked) "${icon.label} icon, locked" else "${icon.label} icon",
           contentScale = ContentScale.Crop,
+          alpha = if (locked) 0.35f else 1f,
+          colorFilter = if (locked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null,
           modifier = Modifier.fillMaxSize().clip(shape),
       )
     }
@@ -218,17 +222,25 @@ internal fun AppIconTile(spec: SkinSpec, icon: com.thealgothrim.overworld.AppIco
         Modifier.fillMaxWidth().clip(nameShape).background(if (selected) spec.accent else spec.fg.copy(alpha = 0.08f)).padding(vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-      // Algothrim's Unbounded is too wide for a tile this narrow ("Algothrim" clipped at 384 dp): Montserrat.
       SkinFitText(
-          icon.label,
-          if (spec.algo) com.thealgothrim.overworld.ui.algo.Algo.sansSemiBold else spec.title,
-          if (spec.algo) 14.sp else spec.titleSize(if (spec.vi) 16.sp else 14.sp, 16.sp),
-          if (selected) spec.onAccent else spec.sub,
+          appIconLabel(icon, locked),
+          appIconLabelFont(spec),
+          labelSize ?: appIconLabelMax(spec),
+          if (selected) spec.onAccent else if (locked) spec.sub.copy(alpha = 0.6f) else spec.sub,
           spacing = spec.titleSpacing,
+          // Five to a row: "Crimson Stage" in a 62 dp tile.
+          minSize = labelSize ?: 8.sp,
       )
     }
   }
 }
+
+internal fun appIconLabel(icon: com.thealgothrim.overworld.AppIcon, locked: Boolean) = if (locked) "${icon.unlockKm?.toInt()} km" else icon.label
+
+// Algothrim's Unbounded is too wide for a tile this narrow ("Algothrim" clipped at 384 dp): Montserrat.
+internal fun appIconLabelFont(spec: SkinSpec) = if (spec.algo) com.thealgothrim.overworld.ui.algo.Algo.sansSemiBold else spec.title
+
+internal fun appIconLabelMax(spec: SkinSpec) = if (spec.algo) 14.sp else spec.titleSize(if (spec.vi) 16.sp else 14.sp, 16.sp)
 
 /**
  * The worlds as picture cards, two to a row: four in one row left each card about 78 dp wide on his

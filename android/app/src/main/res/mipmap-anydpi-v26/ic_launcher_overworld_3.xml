@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Built by tools/make_icon.py from tools/icon/art/overworld_3.webp. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_overworld_3_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_overworld_3_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_overworld_3_monochrome" />
+</adaptive-icon>

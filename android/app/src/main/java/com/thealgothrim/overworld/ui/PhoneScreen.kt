@@ -524,7 +524,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                 extras = extras,
                 testDrive = testDrive,
                 onBack = viewModel::cancelPreview,
-                onStart = viewModel::startPreview,
+                onStart = { viewModel.startPreview("on the phone's map") },
                 mode = planner.mode,
                 modeTimes = planner.modeTimes,
                 routing = planner.routing,
@@ -736,6 +736,44 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
         askReview = false
         DebugUi.review.value = false
         activity?.let { com.thealgothrim.overworld.prefs.ReviewAsk.launch(it) }
+      }
+    }
+
+    // Our own rate reminder, later on (see ReviewAsk.cardDue): never in a session with another card.
+    var askRate by remember {
+      mutableStateOf(
+          !showGift && !askSupport && !askReview && !Intro.open.value &&
+              com.thealgothrim.overworld.prefs.ReviewAsk.cardDue(
+                  AppModule.prefs.finishedTrips, AppModule.prefs.reviewAsks, AppModule.prefs.rateCards, AppModule.prefs.rated,
+                  maxOf(AppModule.prefs.lastReviewAsk, AppModule.prefs.lastRateCard), viewModel.carConnected, navigating,
+              )
+      )
+    }
+    val forceRate by DebugUi.rateCard.collectAsState()
+    CardMotion((askRate || forceRate) && introClear && !navigating && !overlay && !searchOpen && !offerParking && planner.destination == null && planner.preview == null, covered = overlay || searchOpen) {
+      val context = androidx.compose.ui.platform.LocalContext.current
+      fun done() {
+        askRate = false
+        DebugUi.rateCard.value = false
+      }
+      LaunchedEffect(Unit) { if (!forceRate) AppModule.prefs.rateCardShown() }
+      Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().skinPanel(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            GameIconView(GameIcon.STAR, spec.accent, Modifier.size(24.dp))
+            Spacer(Modifier.width(10.dp))
+            SkinText("Rate Overworld on Google Play", spec.body, 17.sp, spec.fg, Modifier.weight(1f), maxLines = 2)
+          }
+          SkinText("A few words there help other drivers find it.", spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
+          Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+            com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, "Rate", {
+              AppModule.prefs.markRated()
+              done()
+              com.thealgothrim.overworld.prefs.ReviewAsk.openStorePage(context)
+            }, Modifier.weight(1f))
+            com.thealgothrim.overworld.ui.skin.SkinSecondaryButton(spec, "Not now", { done() })
+          }
+        }
       }
     }
 

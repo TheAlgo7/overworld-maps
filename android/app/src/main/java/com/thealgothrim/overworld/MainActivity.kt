@@ -139,6 +139,8 @@ class MainActivity : ComponentActivity() {
     AppModule.viewModel.mapInView(true)
     // A newer version out? (Settings shows a dot.) At most every few hours.
     lifecycleScope.launch { AppModule.updates.check() }
+    // Icons bought, refunded, or redeemed with a Play promo code in the Play Store since last time.
+    AppModule.iconShop.refresh()
     // Offline areas older than a month refresh by themselves (Settings > Offline).
     lifecycleScope.launch {
       kotlinx.coroutines.delay(5_000)

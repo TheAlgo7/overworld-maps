@@ -123,9 +123,11 @@ private fun AlertChip(spec: SkinSpec, hazard: HazardAhead?, wanted: Boolean, mod
     if (hazard != null && !wanted) {
       Spacer(Modifier.width(8.dp))
       val delay = hazard.feature.delaySeconds.takeIf { it >= 60 && kind == RoadFeatureKind.JAM }?.let { "+${formatDuration(it)}" }
+      // A camera says its limit first ("60 · 400 m", "~50" when only the road's type suggests it).
+      val limit = if (kind == RoadFeatureKind.SPEED_CAMERA) hazard.feature.limit.shortLabel() else null
       // Trimmed to the glyphs and centred: with the font's own padding the digits sat high.
       androidx.compose.material3.Text(
-          delay ?: formatDistance(hazard.distance),
+          delay ?: listOfNotNull(limit, formatDistance(hazard.distance)).joinToString("  ·  "),
           maxLines = 1,
           style =
               androidx.compose.ui.text.TextStyle(

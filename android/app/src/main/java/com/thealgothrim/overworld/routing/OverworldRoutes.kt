@@ -23,7 +23,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -84,6 +87,12 @@ class OverworldRoutes(
    * without saying, so the view model sets this when a trip starts. The car always drives as a car.
    */
   @Volatile var tripMode: TravelMode = TravelMode.CAR
+
+  /**
+   * Google's route for a reroute that Valhalla's answered first. The trip decides whether it still
+   * fits (same destination, the car on it, a different road) before taking it.
+   */
+  @Volatile var onLateRoute: ((List<Route>) -> Unit)? = null
 
   /** [line] as a walk along it (see LineRoute), read the way Ferrostar reads a route; debug checks. */
   internal fun lineRoute(line: List<GeographicCoordinate>, seconds: Double): List<Route> = LineRoute.osrm(line, seconds)?.let { valhalla.parseResponse(it.toByteArray()) }.orEmpty()
@@ -153,8 +162,18 @@ class OverworldRoutes(
       if (googleFirst) return google.await()
       val ownOk = runCatching { own.await() }.getOrNull()?.isNotEmpty() == true
       if (!ownOk) return google.await()
-      google.cancel()
-      miss("Google slower than ${REROUTE_GOOGLE_MS / 1000.0} s on a reroute")
+      // Valhalla's route goes out now, but Google's still comes: on a highway its answer alone can
+      // take longer than the wait, and every reroute then stayed on Valhalla's road (11 Dec).
+      val late = onLateRoute
+      if (late == null) {
+        google.cancel()
+      } else {
+        background.launch {
+          val routes = withTimeoutOrNull(LATE_GOOGLE_MS) { runCatching { google.await() }.getOrNull() }
+          if (routes.isNullOrEmpty()) google.cancel() else late(routes)
+        }
+      }
+      miss("Google slower than ${REROUTE_GOOGLE_MS / 1000.0} s on a reroute${if (late != null) "; its route follows when it comes" else ""}")
       return null
     } catch (e: CancellationException) {
       google.cancel()
@@ -238,7 +257,7 @@ class OverworldRoutes(
       best = again
     }
     val metres = (if (lead.size < 2) 0.0 else RouteLine(lead).length) + best.metres
-    if (metres > MAX_MATCH_METRES) return null.also { miss("Google's ${(metres / 1000).toInt()} km route is too long to lay on the map") }
+    if (metres > MAX_DRIVE_METRES) return null.also { miss("Google's ${(metres / 1000).toInt()} km route is too long to lay on the map") }
     // A walk OpenStreetMap can't follow (a lane it doesn't have): Google's own line, turns from its
     // bends (see LineRoute), not Valhalla's way round the block.
     val walked = best
@@ -258,8 +277,11 @@ class OverworldRoutes(
     // Matched in the same mode: a walk laid onto footpaths, a drive onto roads cars may use.
     applyMode(body, mode, opts)
     val traceUrl = request.url.substringBeforeLast("/route") + "/trace_route"
+    // Pieces of a long drive are matched side by side, so each asks with its own copy of the body.
+    val template = body.toString()
     suspend fun trace(shape: List<GeographicCoordinate>): JSONObject? {
-      body.put(
+      val ask = JSONObject(template)
+      ask.put(
           "shape",
           JSONArray(
               shape.mapIndexed { i, p ->
@@ -267,14 +289,19 @@ class OverworldRoutes(
               }
           ),
       )
-      val (code, bytes) = post(traceUrl, request.headers, body.toString().toByteArray())
+      val (code, bytes) = post(traceUrl, request.headers, ask.toString().toByteArray())
       if (code !in 200..299 || bytes == null) {
         Log.w(TAG, "trace_route -> $code")
         return null
       }
       return JSONObject(String(bytes))
     }
-    var shape = thinned(if (lead.size < 2) best.line else lead.dropLast(1) + best.line)
+    val full = if (lead.size < 2) best.line else lead.dropLast(1) + best.line
+    if (mode.vehicle) {
+      val laid = layDrive(full, metres, best.typicalSeconds / best.metres.coerceAtLeast(1.0), { trace(it) }, request.url, request.headers, mode.costing, miss) ?: return null
+      return finish(laid, full.first(), destination, mode, lead, userLocation, best, miss, ownRoutes)
+    }
+    var shape = thinned(full)
     var answer = trace(shape) ?: return ownLine("no match") ?: null.also { miss("Google's line couldn't be laid on the map (no answer)") }
     val pieces = answer.optJSONArray("matchings")?.length() ?: 0
     if (pieces > 1) {
@@ -300,13 +327,31 @@ class OverworldRoutes(
       miss("Google's ${metres.toInt()} m matched as ${matched.toInt()} m")
       return null
     }
+    return finish(match, shape.first(), destination, mode, lead, userLocation, best, miss, ownRoutes)
+  }
+
+  /**
+   * [match] (one OSRM route object) as Ferrostar's route, if it starts at the car; the drive log
+   * says which road Google took.
+   */
+  private suspend fun finish(
+      match: JSONObject,
+      first: GeographicCoordinate,
+      destination: Waypoint,
+      mode: TravelMode,
+      lead: List<GeographicCoordinate>,
+      userLocation: UserLocation,
+      best: GoogleMaps.GoogleRoute,
+      miss: (String) -> Unit,
+      ownRoutes: suspend () -> List<Route>,
+  ): List<Route>? {
     // Valhalla answers a match in OSRM's map-matching form; Ferrostar reads OSRM's route form.
     fun waypoint(p: GeographicCoordinate) = JSONObject().put("location", JSONArray().put(p.lng).put(p.lat)).put("name", "")
     val asRoute =
         JSONObject()
             .put("code", "Ok")
             .put("routes", JSONArray().put(match))
-            .put("waypoints", JSONArray().put(waypoint(shape.first())).put(waypoint(destination.coordinate)))
+            .put("waypoints", JSONArray().put(waypoint(first)).put(waypoint(destination.coordinate)))
     val routes = valhalla.parseResponse(asRoute.toString().toByteArray())
     // Google's line starts where Google put the car, which can be another road: near Chhatarpur
     // (29 Nov) a reroute began 104 m away, so the new route was "off" at once and fetched again
@@ -328,6 +373,55 @@ class OverworldRoutes(
             "${DriveLog.minutes(best.trafficSeconds ?: best.typicalSeconds)} with traffic (usual ${DriveLog.minutes(best.typicalSeconds)})"
     )
     return routes.takeIf { it.isNotEmpty() }
+  }
+
+  /**
+   * Google's drive [line] ([metres] long) laid onto OpenStreetMap: in pieces of [CHUNK_METRES] (the
+   * public server matches 200 km at most), each matched with its U-turn gaps bridged as before, and
+   * where OpenStreetMap still has no road under Google's (the NH3 tunnels at Mandi, mapped "under
+   * construction"), Google's own line. Null when too much of it is Google's line or the result isn't
+   * Google's length: then OpenStreetMap really doesn't have this road, and Valhalla's way is used.
+   */
+  private suspend fun layDrive(
+      line: List<GeographicCoordinate>,
+      metres: Double,
+      secondsPerMetre: Double,
+      trace: suspend (List<GeographicCoordinate>) -> JSONObject?,
+      routeUrl: String,
+      headers: Map<String, String>,
+      costing: String,
+      miss: (String) -> Unit,
+  ): JSONObject? {
+    val parts = split(line, CHUNK_METRES)
+    val gate = Semaphore(TRACE_AT_ONCE)
+    val laid =
+        coroutineScope {
+          parts.map { part ->
+                async {
+                  gate.withPermit {
+                    var shape = thinned(part)
+                    var answer = trace(shape) ?: return@withPermit null
+                    if ((answer.optJSONArray("matchings")?.length() ?: 0) > 1) {
+                      bridged(shape, answer, routeUrl, headers, costing)?.let { across -> trace(across)?.let { again -> shape = across; answer = again } }
+                    }
+                    pieces(shape, answer, secondsPerMetre)
+                  }
+                }
+              }
+              .awaitAll()
+        }
+    if (laid.any { it == null }) return null.also { miss("Google's ${(metres / 1000).toInt()} km line couldn't be laid on the map in ${parts.size} pieces") }
+    val pieces = laid.filterNotNull().flatten()
+    val own = RouteStitch.lineMetres(pieces)
+    if (own > metres * MAX_LINE_SHARE) return null.also { miss("${own.toInt()} m of Google's ${metres.toInt()} m isn't on OpenStreetMap") }
+    val stitched = RouteStitch.stitch(pieces)
+    val matched = stitched.optDouble("distance", Double.NaN)
+    if (matched.isNaN() || abs(matched - metres) > metres * MATCH_SLACK + 150.0 * parts.size) {
+      return null.also { miss("Google's ${metres.toInt()} m laid as ${matched.toInt()} m in ${parts.size} pieces") }
+    }
+    if (parts.size > 1) DriveLog.note("route: Google's ${"%.1f".format(metres / 1000)} km laid in ${parts.size} pieces")
+    if (own > 0) DriveLog.note("route: ${own.toInt()} m on Google's own line where OpenStreetMap has no road yet")
+    return stitched
   }
 
   /**
@@ -401,8 +495,65 @@ class OverworldRoutes(
     private const val TAG = "OverworldRoutes"
     /** Google's time on a reroute before Valhalla's route, once in hand, goes out instead. */
     private const val REROUTE_GOOGLE_MS = 2_500L
-    /** Longer than this, Valhalla's map matching refuses (200 km on the public server); its own route then. */
-    private const val MAX_MATCH_METRES = 150_000.0
+    /** How long a reroute's Google route may still come after Valhalla's went out. */
+    private const val LATE_GOOGLE_MS = 45_000L
+    /** Longer than this, Google's drive isn't laid (Delhi to Kanyakumari is about 2,800 km). */
+    private const val MAX_DRIVE_METRES = 3_000_000.0
+    /** Pieces a long drive is matched in: the public server matches at most 200 km at a time. */
+    private const val CHUNK_METRES = 120_000.0
+    /** Pieces matched at once; the public server limits trace requests harder than routes. */
+    private const val TRACE_AT_ONCE = 2
+    /** A stretch with no OpenStreetMap road longer than this is a different road, not a missing one. */
+    private const val MAX_LINE_GAP_METRES = 15_000.0
+    /** At most this share of a drive may be Google's own line. */
+    private const val MAX_LINE_SHARE = 0.1
+
+    /**
+     * A trace_route [answer] for [shape] as pieces in order: each matching, and Google's line across
+     * each gap between them. Null when a gap is too long to be a stretch OpenStreetMap only lacks.
+     */
+    internal fun pieces(shape: List<GeographicCoordinate>, answer: JSONObject, secondsPerMetre: Double): List<RouteStitch.Piece>? {
+      val matchings = answer.optJSONArray("matchings") ?: return null
+      if (matchings.length() == 0) return null
+      if (matchings.length() == 1) return listOf(RouteStitch.Piece.Matched(matchings.getJSONObject(0)))
+      val gaps = gaps(answer.optJSONArray("tracepoints") ?: return null)
+      if (gaps.size != matchings.length() - 1) return null
+      val out = mutableListOf<RouteStitch.Piece>()
+      for (i in 0 until matchings.length()) {
+        out += RouteStitch.Piece.Matched(matchings.getJSONObject(i))
+        val gap = gaps.getOrNull(i) ?: continue
+        val across = listOf(gap.from) + shape.subList(gap.fromIndex + 1, gap.toIndex) + gap.to
+        val length = RouteLine(across).length
+        if (length > MAX_LINE_GAP_METRES) return null
+        out += RouteStitch.Piece.Line(across, length * secondsPerMetre)
+      }
+      return out
+    }
+
+    /** [line] cut into pieces about [every] metres long that share their end points. */
+    internal fun split(line: List<GeographicCoordinate>, every: Double): List<List<GeographicCoordinate>> {
+      if (line.size < 2) return listOf(line)
+      val total = RouteLine(line).length
+      if (total <= every * 1.15) return listOf(line)
+      val out = mutableListOf<List<GeographicCoordinate>>()
+      var piece = mutableListOf(line.first())
+      var run = 0.0
+      var done = 0.0
+      for (i in 1 until line.size) {
+        val step = com.thealgothrim.overworld.traffic.metres(line[i - 1], line[i])
+        run += step
+        done += step
+        piece += line[i]
+        // The last piece isn't left a stub: what remains joins the one before.
+        if (run >= every && total - done > every * 0.15) {
+          out += piece
+          piece = mutableListOf(line[i])
+          run = 0.0
+        }
+      }
+      out += piece
+      return out
+    }
     /** A vehicle route starting further than this from the car (and from Valhalla's start) isn't used. */
     private const val START_GAP_METRES = 40.0
     /** The matched route may differ from Google's length by this share (plus 150 m at the ends). */

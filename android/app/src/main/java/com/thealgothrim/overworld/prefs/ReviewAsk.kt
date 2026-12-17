@@ -15,7 +15,7 @@ import com.google.android.play.core.review.ReviewManagerFactory
  * the button would often do nothing), and Play alone decides whether it shows. So the app only
  * picks the moment, the way [SupportAsk] does: the plain phone map, no trip, no car, a few seconds
  * after it opens, and never in a session that already showed another card. Settings > About has a
- * plain link to the store page for anyone who wants it.
+ * plain link to the store page for anyone who wants it, and [cardDue] a later reminder of our own.
  */
 object ReviewAsk {
   /** Finished real trips before the first ask, and between later ones. */
@@ -43,6 +43,33 @@ object ReviewAsk {
     if (finishedTrips < TRIPS + asks * MORE_TRIPS) return false
     if (now - firstOpened < DAYS * DAY_MS) return false
     return asks == 0 || now - lastAsk >= AGAIN_DAYS * DAY_MS
+  }
+
+  /**
+   * Our own reminder (his ask, 17 Dec 2026: "reminder to rate our app"), a card over the plain map
+   * with a Rate button to the store page, for people Play's sheet hasn't reached: Play shows its
+   * sheet only now and then, and never says whether it did. It comes only after Play's sheet was
+   * asked for, later in someone's use ([CARD_TRIPS] more trips each time, [CARD_DAYS] days after the
+   * last ask), at most [CARDS] times, and never again once Rate is tapped here or in Settings. It
+   * asks no question first and offers nothing for a rating (Play's rules on both).
+   */
+  const val CARD_TRIPS = 15
+  const val CARD_DAYS = 10
+  const val CARDS = 2
+
+  fun cardDue(
+      finishedTrips: Int,
+      reviewAsks: Int,
+      cards: Int,
+      rated: Boolean,
+      lastAsk: Long,
+      carConnected: Boolean,
+      onTrip: Boolean,
+      now: Long = System.currentTimeMillis(),
+  ): Boolean {
+    if (rated || carConnected || onTrip || reviewAsks == 0 || cards >= CARDS) return false
+    if (finishedTrips < TRIPS + (cards + 1) * CARD_TRIPS) return false
+    return now - lastAsk >= CARD_DAYS * DAY_MS
   }
 
   /** Asks Play for its review sheet over [activity]. Play may show nothing; that's fine. */

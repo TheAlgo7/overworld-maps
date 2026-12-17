@@ -61,6 +61,19 @@ class VectorTiles(http: OkHttpClient, cacheDir: File) {
             .flatten()
       }
 
+  private val recent = android.util.LruCache<Long, List<TileRoad>>(48)
+
+  /**
+   * One zoom-14 tile's drivable roads, blocking: for the traffic layer, which redraws Google's
+   * traffic on these roads (see GoogleTraffic). Kept in memory for the tiles on screen.
+   */
+  fun roadsInTile(x: Int, y: Int): List<TileRoad> {
+    val key = (x.toLong() shl 32) or (y.toLong() and 0xFFFFFFFFL)
+    recent.get(key)?.let { return it }
+    val url = template ?: fetchTemplate()?.also { template = it } ?: return emptyList()
+    return runCatching { fetch(url, x, y) }.getOrNull()?.also { recent.put(key, it) }.orEmpty()
+  }
+
   private fun fetchTemplate(): String? =
       runCatching {
             client.newCall(Request.Builder().url(TILEJSON).build()).execute().use { r ->

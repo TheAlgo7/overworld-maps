@@ -41,9 +41,16 @@ object AlgoGift {
   /** His birthday. */
   fun isBirthday(today: LocalDate = LocalDate.now()): Boolean = today.month == Month.NOVEMBER && today.dayOfMonth == 30
 
-  /** Whether the card shows at this start: not seen, not already in Algothrim, nothing else going on. */
-  fun due(seen: Boolean, worldId: String, carConnected: Boolean, onTrip: Boolean): Boolean =
-      !seen && worldId != "algo" && !carConnected && !onTrip
+  /**
+   * The card's week: his birthday to a week after (his ask, 17 Dec: "birthday is long gone"). Out of
+   * it the card stays away, and new installs meet Algothrim in the world picker like any world.
+   */
+  fun inSeason(today: LocalDate = LocalDate.now()): Boolean =
+      (today.month == Month.NOVEMBER && today.dayOfMonth == 30) || (today.month == Month.DECEMBER && today.dayOfMonth <= 7)
+
+  /** Whether the card shows at this start: its week, not seen, not already in Algothrim, nothing else going on. */
+  fun due(seen: Boolean, worldId: String, carConnected: Boolean, onTrip: Boolean, today: LocalDate = LocalDate.now()): Boolean =
+      inSeason(today) && !seen && worldId != "algo" && !carConnected && !onTrip
 }
 
 @Composable

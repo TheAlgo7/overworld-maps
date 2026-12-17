@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import com.thealgothrim.overworld.routing.GoogleMaps
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -164,19 +165,19 @@ class PlaceSearch(
   suspend fun nearby(kind: Nearby, near: GeographicCoordinate, heading: Double? = null, ahead: List<GeographicCoordinate>? = null): List<Place> =
       withContext(Dispatchers.IO) {
         val onRoute =
-            if (tomtomKey.isNotBlank() && ahead != null && ahead.size >= 2) {
-              runCatching { tomtomAlongRoute(kind, ahead) }
-                  .onFailure { if (it is CancellationException) throw it; Log.w(TAG, "TomTom along-route failed", it) }
+            if (ahead != null && ahead.size >= 2) {
+              runCatching { if (tomtomKey.isNotBlank()) tomtomAlongRoute(kind, ahead) else googleAlongRoute(kind, ahead) }
+                  .onFailure { if (it is CancellationException) throw it; Log.w(TAG, "along-route search failed", it) }
                   .getOrNull()
                   .orEmpty()
             } else emptyList()
         if (onRoute.size >= MAX_ON_ROUTE) return@withContext onRoute.also { DriveLog.note("nearby ${kind.name} at ${DriveLog.at(near)}: ${it.size} along the route") }
+        // TomTom only in a personal build with its key; otherwise Google, then OpenStreetMap.
         val around =
-            (if (tomtomKey.isNotBlank()) {
-              runCatching { tomtomNearby(kind, near) }
-                  .onFailure { if (it is CancellationException) throw it; Log.w(TAG, "TomTom nearby failed", it) }
-                  .getOrNull()
-            } else null) ?: overpassNearby(kind, near)
+            runCatching { if (tomtomKey.isNotBlank()) tomtomNearby(kind, near) else googleNearby(kind, near) }
+                .onFailure { if (it is CancellationException) throw it; Log.w(TAG, "nearby search failed", it) }
+                .getOrNull()
+                ?.takeIf { it.isNotEmpty() } ?: overpassNearby(kind, near)
         fun cost(p: Place): Double {
           val d = metres(near, p.coordinate)
           if (heading == null || d < 150) return d
@@ -356,6 +357,40 @@ class PlaceSearch(
                   )
                   .joinToString(" · ")
           ((along ?: 0.0) / CITY_SPEED + 2 * detour) to place.copy(note = note)
+        }
+        .sortedBy { it.first }
+        .map { it.second }
+  }
+
+  /** Google's places of a kind within ten km, as its website lists them (no key, no charge). */
+  private suspend fun googleNearby(kind: Nearby, near: GeographicCoordinate): List<Place> {
+    val ask = google ?: return emptyList()
+    return ask(kind.words, near)
+        .filter { metres(near, it.at) < 10_000 }
+        .map { p -> Place(p.name, listOfNotNull(p.category, p.address?.let(::shortAddress)).joinToString(" · "), p.at) }
+  }
+
+  /**
+   * Places of a kind along the road still to drive, from Google searches around a few points
+   * ahead, kept when they sit within about a km of the route. The detour is guessed from that
+   * gap, there and back, at city speed; sorted like [tomtomAlongRoute].
+   */
+  private suspend fun googleAlongRoute(kind: Nearby, ahead: List<GeographicCoordinate>): List<Place> = coroutineScope {
+    val ask = google ?: return@coroutineScope emptyList()
+    val line = RouteLine(ahead)
+    val stops = listOf(1_500.0, 6_000.0, 12_000.0, 20_000.0).filter { it < line.length + 1_500 }.map { line.at(it.coerceAtMost(line.length)) }
+    val found = stops.map { at -> async { withTimeoutOrNull(SOURCE_WAIT) { runCatching { ask(kind.words, at) }.getOrNull() }.orEmpty() } }.awaitAll().flatten()
+    val seen = mutableListOf<GeographicCoordinate>()
+    found
+        .mapNotNull { p ->
+          if (seen.any { metres(it, p.at) < 60 }) return@mapNotNull null
+          seen += p.at
+          val (along, off) = line.project(p.at)
+          if (off > 1_000 || along < 50) return@mapNotNull null
+          val detour = 2 * off / CITY_SPEED
+          val note = listOf(if (off < 150) "On the way" else "+${(detour / 60).roundToInt().coerceAtLeast(1)} min", "${formatKm(along)} ahead").joinToString(" · ")
+          val place = Place(p.name, listOfNotNull(p.category, p.address?.let(::shortAddress)).joinToString(" · "), p.at, note = note)
+          (along / CITY_SPEED + 2 * detour) to place
         }
         .sortedBy { it.first }
         .map { it.second }

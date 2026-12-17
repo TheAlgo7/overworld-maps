@@ -270,7 +270,7 @@ private fun SettingsBody(spec: SkinSpec, theme: OverworldTheme) {
         if (live) add(Triple("Traffic everywhere", details.traffic) { store.setCarDetails(details.copy(traffic = !details.traffic)) })
         add(Triple("Traffic lights", details.signals) { store.setCarDetails(details.copy(signals = !details.signals)) })
         add(Triple("North marker", details.north) { store.setCarDetails(details.copy(north = !details.north)) })
-        if (live) add(Triple("Incidents", details.incidents) { store.setCarDetails(details.copy(incidents = !details.incidents)) })
+        if (AppModule.traffic.hasIncidents) add(Triple("Incidents", details.incidents) { store.setCarDetails(details.copy(incidents = !details.incidents)) })
         add(Triple("Game HUD", gameHud) { store.setCarGameHud(!gameHud) })
         add(Triple("Camera beep", beep) { AppModule.viewModel.setCameraBeep(!beep) })
         add(Triple("+ Cam button", camButton) { store.setCarCamButton(!camButton) })

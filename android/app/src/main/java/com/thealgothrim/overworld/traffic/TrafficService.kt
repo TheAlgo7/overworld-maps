@@ -46,13 +46,17 @@ data class RoadFeature(
     val magnitude: Int = 0,
     /** Metres along the route where it sits; null when it is not on the route. */
     val along: Double? = null,
+    /** A camera's limit, as known or guessed (see CameraBook.limit). */
+    val limit: CameraLimit? = null,
+    /** On the map, but no alert or chime: plain CCTV beside a main road. */
+    val quiet: Boolean = false,
 )
 
 /** A stretch of the route in traffic, in metres along it. [level]: 1 slow, 2 heavy, 3 closed. */
 data class TrafficSpan(val from: Double, val to: Double, val level: Int)
 
 /** Live traffic for one route: travel time and the stretches in traffic. */
-data class RouteTraffic(val eta: TrafficEta, val spans: List<TrafficSpan>)
+data class RouteTraffic(val eta: TrafficEta?, val spans: List<TrafficSpan>)
 
 /** Travel time with live traffic for the rest of a trip. */
 data class TrafficEta(val travelSeconds: Double, val delaySeconds: Double, val noTrafficSeconds: Double) {
@@ -71,27 +75,40 @@ data class TrafficEta(val travelSeconds: Double, val delaySeconds: Double, val n
 /**
  * Road data around a route.
  * - Traffic lights and speed cameras come from OpenStreetMap through the Overpass API (no key).
- * - Live traffic flow, incidents (accidents, road works, closures, jams) and traffic-aware travel
- *   time come from TomTom's free tier, and only when a key is set (tomtomKey in local.properties).
+ * - Live traffic on every road: Google's own traffic tiles (GoogleTraffic), no key.
+ * - Live time and jams on the route: Google's directions (OverworldRoutes.routeTraffic).
+ * - TomTom (incidents, fallback route times) only with a key someone puts in local.properties:
+ *   Play and GitHub builds carry none since 0.7.2, so nothing here can run up a bill.
  */
 class TrafficService(private val http: OkHttpClient) {
   val tomtomKey: String = BuildConfig.TOMTOM_KEY
-  /** TomTom's key is there: its incidents, map-wide flow layer and fallback route times work. */
-  val hasLiveTraffic: Boolean
+  private val hasTomTom: Boolean
     get() = tomtomKey.isNotBlank()
+
+  /** Whether Google may be asked (Settings > Google routes and search); set by AppModule. */
+  var googleAllowed: () -> Boolean = { true }
+
+  /** The map-wide traffic layer can be shown: it comes from Google. */
+  val hasLiveTraffic: Boolean
+    get() = googleAllowed()
+
+  /** Accidents, works and closures: TomTom's, so only with its key. */
+  val hasIncidents: Boolean
+    get() = hasTomTom
+
+  /** India's cameras on the phone (see CameraBook); Overpass is asked only outside it. */
+  var book: CameraBook? = null
 
   /** Google's time and jams for a route (see OverworldRoutes.routeTraffic); tried before TomTom. */
   var google: (suspend (List<GeographicCoordinate>) -> RouteTraffic?)? = null
 
   /** Some source of live time on a route: Google, or TomTom with its key. */
   val hasRouteTraffic: Boolean
-    get() = google != null || hasLiveTraffic
+    get() = google != null || hasTomTom
 
-  /** Vector tile URL for TomTom's traffic flow layer, or null without a key. */
+  /** Set when the traffic layer can be drawn; the style builds Google's tile URLs per world (see GoogleTraffic). */
   val flowTilesUrl: String?
-    get() =
-        if (hasLiveTraffic) "https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf?key=$tomtomKey"
-        else null
+    get() = if (hasLiveTraffic) "google-traffic" else null
 
   /** Overpass can take its full 25 s server timeout on a long route; the shared client stops at 20 s. */
   private val slowHttp: OkHttpClient by lazy {
@@ -187,6 +204,20 @@ class TrafficService(private val http: OkHttpClient) {
         if (route.size < 2) return@withContext emptyList()
         val line = RouteLine(route)
         val boxes = line.chunkBoxes(chunkMetres = 4000.0, padMetres = 60.0)
+        val book = book
+        if (book != null && book.covers(route.first())) {
+          val seen = HashSet<Camera>()
+          return@withContext boxes
+              .flatMap { (s, w, n, e) -> book.inBox(s, w, n, e) }
+              .filter { seen.add(it) }
+              .mapNotNull { c ->
+                val (along, off) = line.project(c.at)
+                // On the route, and facing the way it goes: not the other carriageway or the cross street.
+                if (off > 30.0 || !c.watches(line.bearingAt(along))) null
+                else RoadFeature(RoadFeatureKind.SPEED_CAMERA, c.at, along = along, limit = book.limit(c), quiet = !c.alerts)
+              }
+              .sortedBy { it.along }
+        }
         cameras(boxes)
             .mapNotNull { at ->
               val (along, off) = line.project(at)
@@ -196,11 +227,13 @@ class TrafficService(private val http: OkHttpClient) {
       }
 
   /** Cameras within about [radiusMetres] of [center], for alerts while driving without a trip. */
-  suspend fun camerasAround(center: GeographicCoordinate, radiusMetres: Double): List<GeographicCoordinate> =
+  suspend fun camerasAround(center: GeographicCoordinate, radiusMetres: Double): List<Camera> =
       withContext(Dispatchers.IO) {
+        val book = book
+        if (book != null && book.covers(center)) return@withContext book.around(center, radiusMetres)
         val dLat = radiusMetres / 111_320.0
         val dLng = radiusMetres / (111_320.0 * cos(Math.toRadians(center.lat)))
-        cameras(listOf(listOf(center.lat - dLat, center.lng - dLng, center.lat + dLat, center.lng + dLng)))
+        cameras(listOf(listOf(center.lat - dLat, center.lng - dLng, center.lat + dLat, center.lng + dLng))).map { Camera(it, 'S', 0, 0, 'u', emptyList()) }
       }
 
   /** Every camera OpenStreetMap has in the [south, west, north, east] boxes. */
@@ -209,7 +242,7 @@ class TrafficService(private val http: OkHttpClient) {
     val parts =
         boxes.joinToString("") { (s, w, n, e) ->
           val b = String.format(Locale.US, "%.5f,%.5f,%.5f,%.5f", s, w, n, e)
-          "node[highway=speed_camera]($b);node[man_made=surveillance][\"surveillance:type\"=\"ALPR\"]($b);rel[type=enforcement]($b);"
+          "node[highway=speed_camera]($b);node[man_made=surveillance][\"surveillance:type\"=\"ALPR\"]($b);node[man_made=surveillance][\"surveillance:zone\"=\"traffic\"]($b);rel[type=enforcement]($b);"
         }
     val body = overpass("[out:json][timeout:25];($parts);out center;") ?: return emptyList()
     val elements = JSONObject(body).optJSONArray("elements") ?: return emptyList()
@@ -246,7 +279,7 @@ class TrafficService(private val http: OkHttpClient) {
   /** Live incidents on [route], placed in metres along all of it; [from]: how far the car has come. */
   suspend fun incidents(route: List<GeographicCoordinate>, from: Double = 0.0): List<RoadFeature> =
       withContext(Dispatchers.IO) {
-        if (!hasLiveTraffic || route.size < 2) return@withContext emptyList()
+        if (!hasTomTom || route.size < 2) return@withContext emptyList()
         val line = RouteLine(route)
         // TomTom limits a query to 10,000 km²; long trips ask about the next stretch only, from
         // where the car is. Measured from the start, a long trip got none past its first 100 km.
@@ -279,17 +312,16 @@ class TrafficService(private val http: OkHttpClient) {
       }
 
   /**
-   * Live traffic for exactly this route (not TomTom's own): TomTom rebuilds it from points along
-   * it and returns the travel time with traffic and the stretches in queues, which the map colours
-   * on the route line like Google does. One request covers both.
-   */
-  /**
-   * Live time and jams on [route]: Google's when it drives the same road (its times are the ones
-   * people check against), else TomTom's.
+   * Live time and jams on [route]: Google's when its route drives the same road (its times are the
+   * ones people check against). Otherwise the jams in our own lane, read off Google's traffic map
+   * (no time then: the routing server's stays), and TomTom only in a build with its key.
    */
   suspend fun routeTraffic(route: List<GeographicCoordinate>): RouteTraffic? {
     if (route.size < 2) return null
     google?.let { ask -> runCatching { ask(route) }.getOrNull()?.let { return it.also { lastRouteTrafficSource = "Google" } } }
+    if (googleAllowed()) {
+      runCatching { GoogleTraffic.laneSpans(route, http) }.getOrNull()?.let { spans -> return RouteTraffic(null, spans).also { lastRouteTrafficSource = "Google's map (${spans.size} jams)" } }
+    }
     return tomtomRouteTraffic(route)?.also { lastRouteTrafficSource = "TomTom" }
   }
 
@@ -299,7 +331,7 @@ class TrafficService(private val http: OkHttpClient) {
 
   private suspend fun tomtomRouteTraffic(route: List<GeographicCoordinate>): RouteTraffic? =
       withContext(Dispatchers.IO) {
-        if (!hasLiveTraffic || route.size < 2) return@withContext null
+        if (!hasTomTom || route.size < 2) return@withContext null
         val line = RouteLine(route)
         val support = JSONArray(line.spaced(150).map { JSONObject().put("latitude", it.lat).put("longitude", it.lng) })
         fun point(p: GeographicCoordinate) = String.format(Locale.US, "%.6f,%.6f", p.lat, p.lng)
@@ -479,6 +511,18 @@ class RouteLine(private val points: List<GeographicCoordinate>) {
 
   val length: Double
     get() = cumulative.lastOrNull() ?: 0.0
+
+  /** The route's bearing [along] metres in (degrees from north). */
+  fun bearingAt(along: Double): Double {
+    if (points.size < 2) return 0.0
+    var i = java.util.Arrays.binarySearch(cumulative, along).let { if (it < 0) -it - 2 else it }.coerceIn(0, points.size - 2)
+    // Past a repeated point, to a segment with a length.
+    while (i < points.size - 2 && cumulative[i + 1] - cumulative[i] < 0.5) i++
+    val a = points[i]
+    val b = points[i + 1]
+    val kx = cos(Math.toRadians(a.lat))
+    return (Math.toDegrees(kotlin.math.atan2((b.lng - a.lng) * kx, b.lat - a.lat)) + 360.0) % 360.0
+  }
 
   /** Metres along the route of the closest point, and how far off the route [p] is. */
   fun project(p: GeographicCoordinate): Pair<Double, Double> {

@@ -239,7 +239,9 @@ fun OverworldCarMap(
         cards = !gameHud,
         // The waypoint on the edge stays: it says where the trip ends (Settings > North marker).
         showNorth = details.north,
-        northRoom = PaddingValues(bottom = visibleBottom),
+        // The N rides the screen's very edge, cut in half there like the game's radar (Gaurav, 17
+        // Dec). The visible area sat it 15 px above the car's bottom edge, floating.
+        northRoom = PaddingValues(0.dp),
     )
     if (!gameHud) {
       // Android Auto's cards hold the turn and the time; the map keeps the drive's own facts, in

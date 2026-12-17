@@ -5,8 +5,8 @@ car's launcher.
 The D is cut in the icon's own language: straight strokes with 45 degree corners like the
 octagonal O, in the O's silver, dimmed so it reads as part of the art. Run after make_icon.py:
   python tools/make_debug_icon.py
-Writes android/app/src/debug/res/mipmap-*/ic_launcher_<icon>_{foreground,monochrome}.png for each of the
-four launcher icons, which replace the main ones in debug builds only.
+Writes android/app/src/debug/res/mipmap-*/ic_launcher_<icon>_{foreground,monochrome}.webp for each
+launcher icon, which replace the main ones in debug builds only.
 """
 from pathlib import Path
 
@@ -36,18 +36,27 @@ def d_mask(size: int) -> Image.Image:
     return m.resize((size, size), Image.LANCZOS)
 
 
-ICONS = ["gta5", "rdr2", "gta6", "gta6_macca", "algo"]  # the launcher icons (make_icon.py)
+# The launcher icons, as in make_icon.py (WORLD_ICONS, then SET_ICONS).
+ICONS = [
+    "gta5", "rdr2", "gta6", "algo",
+    "overworld", "overworld_1", "overworld_2", "overworld_3",
+    "gta5_1", "gta5_2", "gta5_3", "gta5_chop",
+    "rdr2_1", "rdr2_2", "rdr2_3", "rdr2_gang",
+    "gta6_1", "gta6_2", "gta6_3", "gta6_macca",
+    "algo_1", "algo_2", "algo_3",
+]
+SILVER = np.array([228.0, 228.0, 224.0])  # for the set's icons, whose foreground is empty
 
 for folder in sorted(MAIN.glob("mipmap-*dpi")):
     target = DEBUG / folder.name
     target.mkdir(parents=True, exist_ok=True)
     for icon in ICONS:
-        fg = Image.open(folder / f"ic_launcher_{icon}_foreground.png").convert("RGBA")
+        fg = Image.open(folder / f"ic_launcher_{icon}_foreground.webp").convert("RGBA")
         arr = np.asarray(fg).astype(np.float32)
         opaque = arr[..., 3] > 250
         # The O's own colour: its left half (GTA V's right half turns purple).
         left = opaque & (np.arange(fg.width)[None, :] < fg.width // 2)
-        silver = np.median(arr[left][:, :3], axis=0)
+        silver = np.median(arr[left][:, :3], axis=0) if left.any() else SILVER
         mask = np.asarray(d_mask(fg.width)).astype(np.float32) / 255 * OPACITY
 
         out = arr.copy()
@@ -56,12 +65,14 @@ for folder in sorted(MAIN.glob("mipmap-*dpi")):
         alpha = a1 + a0 * (1 - a1)
         out[..., :3] = np.where(alpha > 0, (silver * a1 + out[..., :3] * a0 * (1 - a1)) / np.maximum(alpha, 1e-6), out[..., :3])
         out[..., 3:4] = alpha * 255
-        Image.fromarray(out.astype(np.uint8), "RGBA").save(target / f"ic_launcher_{icon}_foreground.png")
+        (target / f"ic_launcher_{icon}_foreground.png").unlink(missing_ok=True)
+        Image.fromarray(out.astype(np.uint8), "RGBA").save(target / f"ic_launcher_{icon}_foreground.webp", lossless=True, method=6)
 
         # Themed (monochrome) icons get the D too, at full strength: Android tints them one colour.
-        mono = Image.open(folder / f"ic_launcher_{icon}_monochrome.png").convert("RGBA")
+        mono = Image.open(folder / f"ic_launcher_{icon}_monochrome.webp").convert("RGBA")
         m = np.asarray(mono).astype(np.float32)
         m[..., 3] = np.maximum(m[..., 3], np.asarray(d_mask(mono.width)).astype(np.float32))
         m[..., :3] = 255
-        Image.fromarray(m.astype(np.uint8), "RGBA").save(target / f"ic_launcher_{icon}_monochrome.png")
+        (target / f"ic_launcher_{icon}_monochrome.png").unlink(missing_ok=True)
+        Image.fromarray(m.astype(np.uint8), "RGBA").save(target / f"ic_launcher_{icon}_monochrome.webp", lossless=True, method=6)
     print("wrote", target.name)

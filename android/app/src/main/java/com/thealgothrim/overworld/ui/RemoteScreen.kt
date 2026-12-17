@@ -144,7 +144,7 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
             stop = stop?.name,
             onSkipStop = { viewModel.skipStop { ok -> added = if (ok) "Stop skipped" else "Couldn't skip the stop" } },
         )
-        planner.preview != null -> Preview(spec, planner.preview!!, extras, testDrive, viewModel::cancelPreview, viewModel::startPreview)
+        planner.preview != null -> Preview(spec, planner.preview!!, extras, testDrive, viewModel::cancelPreview, { viewModel.startPreview("on the phone's car remote") })
       }
 
       if (planner.preview == null) {
@@ -375,6 +375,8 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
   val camButton by store.carCamButton.collectAsState()
   val beep by AppModule.viewModel.cameraBeep.collectAsState()
   val themedLists by store.carThemedLists.collectAsState()
+  val linked by store.linked.collectAsState()
+  val wantedFlash by AppModule.prefs.wantedFlash.collectAsState()
   val live = AppModule.traffic.hasLiveTraffic
   SkinPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
@@ -382,6 +384,12 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
       SkinText("Only the car's map. The phone keeps its own.", spec.body, 13.sp, spec.sub)
       Spacer(Modifier.height(12.dp))
       ThemeGrid(spec, theme.id) { store.selectCar(it) }
+      Spacer(Modifier.height(8.dp))
+      ToggleRow(
+          spec, "Same settings in the car",
+          if (linked) "The world, time of day and map layers change on the phone too." else "The car keeps its own world, time of day and map layers.",
+          checked = linked,
+      ) { store.setLinked(!linked) }
       if (theme.timeOfDay) {
         Spacer(Modifier.height(14.dp))
         SkinText("Time of day. Auto follows the car's day and night.", spec.body, 15.sp, spec.sub, maxLines = 2)
@@ -393,6 +401,15 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
           }
         }
       }
+      // The route's colour for the car's world, as Settings > Display has it (missed here till 0.7.2).
+      val looks = store.routeLooks(theme)
+      if (looks.size > 1) {
+        store.routeColourChanged.collectAsState().value
+        Spacer(Modifier.height(14.dp))
+        SkinText("Route colour", spec.body, 15.sp, spec.sub)
+        Spacer(Modifier.height(6.dp))
+        RouteSwatches(spec, looks, store.routeColourOf(theme)) { store.setRouteColour(theme, it) }
+      }
       Spacer(Modifier.height(8.dp))
       ToggleRow(spec, "Place icons", "Shops, food and petrol on the car's map.", checked = details.placeIcons) {
         store.setCarDetails(details.copy(placeIcons = !details.placeIcons))
@@ -400,16 +417,18 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
       SkinDivider(spec)
       ToggleRow(
           spec, "Traffic on every road",
-          if (live) "Your route always shows its own." else "Needs a free TomTom key.",
+          if (live) "Your route always shows its own." else "Needs Google routes and search on.",
           checked = details.traffic && live, enabled = live,
       ) { store.setCarDetails(details.copy(traffic = !details.traffic)) }
       SkinDivider(spec)
       ToggleRow(spec, "Traffic lights", "Signals along your route.", checked = details.signals) { store.setCarDetails(details.copy(signals = !details.signals)) }
       SkinDivider(spec)
       ToggleRow(spec, "North marker", "The N at the edge of the car's map.", checked = details.north) { store.setCarDetails(details.copy(north = !details.north)) }
-      SkinDivider(spec)
-      ToggleRow(spec, "Incidents", if (live) "Accidents, works and closures, with alerts." else "Needs a free TomTom key.", checked = details.incidents && live, enabled = live) {
-        store.setCarDetails(details.copy(incidents = !details.incidents))
+      if (AppModule.traffic.hasIncidents) {
+        SkinDivider(spec)
+        ToggleRow(spec, "Incidents", "Accidents, works and closures, with alerts.", checked = details.incidents) {
+          store.setCarDetails(details.copy(incidents = !details.incidents))
+        }
       }
       if (theme.buildings3d) {
         SkinDivider(spec)
@@ -425,6 +444,8 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
       ToggleRow(spec, "Camera beep", "Two notes as a speed camera comes within 500 m.", checked = beep) { AppModule.viewModel.setCameraBeep(!beep) }
       SkinDivider(spec)
       ToggleRow(spec, "+ Cam button", "On a trip, a button up top marks a speed camera as you pass it.", checked = camButton) { store.setCarCamButton(!camButton) }
+      SkinDivider(spec)
+      ToggleRow(spec, "Wanted flash", "GTA V and VI: pass a camera over the limit and the map flashes red and blue.", checked = wantedFlash) { AppModule.prefs.setWantedFlash(!wantedFlash) }
       if (store.carGameHudAllowed) {
         SkinDivider(spec)
         ToggleRow(

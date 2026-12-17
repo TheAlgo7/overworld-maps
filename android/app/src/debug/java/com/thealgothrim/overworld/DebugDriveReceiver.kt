@@ -92,6 +92,13 @@ class DebugDriveReceiver : BroadcastReceiver() {
         if (intent.getBooleanExtra("area", false)) com.thealgothrim.overworld.ui.DebugUi.pickArea.value = true
         if (intent.hasExtra("intro")) com.thealgothrim.overworld.ui.Intro.open.value = intent.getBooleanExtra("intro", false)
         if (intent.getBooleanExtra("review", false)) com.thealgothrim.overworld.ui.DebugUi.review.value = true
+        // --ez icons true: the tour's app icons page alone (what's new); --ez rate true: the rate card.
+        if (intent.getBooleanExtra("icons", false)) {
+          com.thealgothrim.overworld.ui.Intro.iconsOnly.value = true
+          com.thealgothrim.overworld.ui.Intro.open.value = true
+        }
+        if (intent.getBooleanExtra("rate", false)) com.thealgothrim.overworld.ui.DebugUi.rateCard.value = true
+        if (intent.getBooleanExtra("prices", false)) AppModule.iconShop.showSamplePrices()
         intent.getStringExtra("mode")?.let { m -> runCatching { com.thealgothrim.overworld.routing.TravelMode.valueOf(m.uppercase()) }.getOrNull()?.let { AppModule.prefs.setMode(it) } }
         intent.getStringExtra("units")?.let { u -> runCatching { com.thealgothrim.overworld.prefs.Units.valueOf(u.uppercase()) }.getOrNull()?.let { AppModule.prefs.setUnits(it) } }
         intent.getStringExtra("engine")?.let { e -> runCatching { com.thealgothrim.overworld.prefs.EngineType.valueOf(e.uppercase()) }.getOrNull()?.let { AppModule.prefs.setEngine(it) } }
@@ -189,6 +196,14 @@ class DebugDriveReceiver : BroadcastReceiver() {
       }
       // GTA's wanted flash, as if a speed camera had just been passed over the limit.
       "com.thealgothrim.overworld.DEBUG_WANTED" -> vm.wanted()
+      // --es world gta5 --ef km 60: adds kilometres to a world's odometer, to check the icons it
+      // unlocks; --ez apply true then switches the launcher icon as leaving the app would.
+      "com.thealgothrim.overworld.DEBUG_KM" -> {
+        intent.getStringExtra("world")?.let { w -> AppModule.odometer.add(w, intent.getFloatExtra("km", 0f) * 1000.0) }
+        AppModule.odometer.flush()
+        if (intent.getBooleanExtra("apply", false)) AppModule.appIcons.apply(AppModule.themeStore.theme.value.id)
+        Log.i("DebugDrive", "km: ${AppModule.odometer.km.value}, icon ${AppModule.appIcons.choice.value.forWorld(AppModule.themeStore.theme.value.id).id}, in use ${AppModule.appIcons.inUse().id}")
+      }
       // The route's flyover and underpass choices as worked out (see RoadLevels).
       "com.thealgothrim.overworld.DEBUG_LEVELS" -> {
         val lv = vm.extras.value.levels

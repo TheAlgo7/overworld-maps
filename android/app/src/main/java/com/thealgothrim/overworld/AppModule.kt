@@ -1,6 +1,7 @@
 package com.thealgothrim.overworld
 
 import android.content.Context
+import kotlinx.coroutines.launch
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import com.stadiamaps.ferrostar.composeui.notification.DefaultForegroundNotificationBuilder
@@ -74,7 +75,39 @@ object AppModule {
     if (!::appContext.isInitialized) appContext = context.applicationContext
     GameFonts.init(appContext)
     com.thealgothrim.overworld.traffic.TomTomUsage.init(appContext)
+    com.thealgothrim.overworld.traffic.GoogleTraffic.roads = { x, y -> tiles.roadsInTile(x, y) }
+    if (!mapClientSet) {
+      mapClientSet = true
+      // The traffic layer's tiles are fetched by the map, not by httpClient, so they went uncounted
+      // and a refused tile was simply asked for again: Nov 16 - Dec 16, 900k traffic calls on the
+      // shared key, 662k of them errors. The map's own limit of 20 calls per server is kept.
+      // MapLibre first: its HTTP class reads the MapLibre context when it loads, and crashed the
+      // app at start without it (found on the DHU, 17 Dec).
+      org.maplibre.android.MapLibre.getInstance(appContext)
+      org.maplibre.android.module.http.HttpRequestUtil.setOkHttpClient(
+          OkHttpClient.Builder()
+              .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
+              .addInterceptor(com.thealgothrim.overworld.traffic.TomTomUsage)
+              .addInterceptor(com.thealgothrim.overworld.traffic.GoogleTraffic)
+              .build())
+    }
+    // India's cameras read once and checked for the weekly file, off the main thread.
+    if (!cameraBookStarted) {
+      cameraBookStarted = true
+      kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        cameraBook.load()
+        cameraBook.refresh()
+      }
+    }
   }
+
+  private var cameraBookStarted = false
+  private var mapClientSet = false
+
+  /** Kilometres per world, for the icons that unlock as you drive. */
+  val odometer: WorldOdometer by lazy { WorldOdometer(appContext) }
+  /** Every road camera in India, on the phone (see CameraBook). */
+  val cameraBook: com.thealgothrim.overworld.traffic.CameraBook by lazy { com.thealgothrim.overworld.traffic.CameraBook(appContext, httpClient) }
 
   val context: Context
     get() = appContext
@@ -195,7 +228,31 @@ object AppModule {
         if (AppModule.routes.tripMode == com.thealgothrim.overworld.routing.TravelMode.WALK) c.replaceRoute(r.safeForCar(), walkingConfig) else c.replaceRoute(r.safeForCar())
       }
     }
+    routes.onLateRoute = { late -> android.os.Handler(android.os.Looper.getMainLooper()).post { takeLateRoute(core, late) } }
     core
+  }
+
+  /**
+   * Google's route for a reroute Valhalla answered first, taken when it still fits: the trip goes
+   * to the same place, the car is on Google's line, and it's another road (lengths apart). On the
+   * same road it would only restart the turn cards for nothing.
+   */
+  private fun takeLateRoute(core: FerrostarCore, late: List<uniffi.ferrostar.Route>) {
+    val route = late.firstOrNull() ?: return
+    val trip = core.state.value.tripState as? uniffi.ferrostar.TripState.Navigating ?: return
+    // A test drive's simulated car follows the route it started on.
+    if (routes.tripMode != com.thealgothrim.overworld.routing.TravelMode.CAR || viewModel.testDrive.value) return
+    val end = trip.remainingWaypoints.lastOrNull()?.coordinate ?: return
+    val lateEnd = route.geometry.lastOrNull() ?: return
+    if (com.thealgothrim.overworld.traffic.metres(end, lateEnd) > 200.0) return
+    val line = com.thealgothrim.overworld.traffic.RouteLine(route.geometry)
+    val (along, off) = line.project(trip.userLocation.coordinates)
+    if (off > 60.0) return DriveLog.note("route: Google's late route not taken, the car is ${off.toInt()} m from it")
+    val ahead = line.length - along
+    val now = trip.progress.distanceRemaining
+    if (kotlin.math.abs(ahead - now) < maxOf(1000.0, now * 0.02)) return DriveLog.note("route: Google's late route is the same road (${(ahead / 1000).toInt()} km)")
+    core.replaceRoute(route = route.safeForCar())
+    DriveLog.note("route: took Google's late route, ${"%.1f".format(ahead / 1000)} km to go instead of ${"%.1f".format(now / 1000)} km")
   }
 
   /**
@@ -281,7 +338,16 @@ object AppModule {
   val themeStore: ThemeStore by lazy { ThemeStore(appContext) }
 
   /** The launcher icon: the world's, or one picked in Settings > Display > App icon. */
-  val appIcons: AppIcons by lazy { AppIcons(appContext) }
+  val appIcons: AppIcons by lazy { AppIcons(appContext, { odometer.km.value }, { ownedIcons() }) }
+
+  /** Icons bought on Google Play, with any promo code redeemed there. */
+  val iconShop: IconShop by lazy { IconShop(appContext) }
+
+  /** Icons opened with a secret code. */
+  val iconCodes: IconCodes by lazy { IconCodes(appContext) }
+
+  /** Every icon unlocked other than by driving, by id. */
+  fun ownedIcons(): Set<String> = IconProducts.icons(iconShop.owned.value) + IconCodes.icons(iconCodes.owned.value)
 
   val search: PlaceSearch by lazy {
     PlaceSearch(httpClient, BuildConfig.TOMTOM_KEY, google = { q, near -> if (themeStore.useGoogle.value) routes.google.search(q, near) else emptyList() })
@@ -289,7 +355,13 @@ object AppModule {
 
   val saved: SavedPlaces by lazy { SavedPlaces(appContext) }
 
-  val traffic: TrafficService by lazy { TrafficService(httpClient).also { t -> t.google = { routes.routeTraffic(it) } } }
+  val traffic: TrafficService by lazy {
+    TrafficService(httpClient).also { t ->
+      t.google = { routes.routeTraffic(it) }
+      t.googleAllowed = { themeStore.useGoogle.value }
+      t.book = cameraBook
+    }
+  }
 
   /** The map's own road tiles along a route: flyovers, underpasses and what runs beside them (see RoadLevels). */
   val tiles: VectorTiles by lazy { VectorTiles(httpClient, appContext.cacheDir) }

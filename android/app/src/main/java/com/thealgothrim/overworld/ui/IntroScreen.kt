@@ -78,34 +78,46 @@ import kotlinx.coroutines.launch
 object Intro {
   val open = MutableStateFlow(false)
 
+  /** Just the app icons page, as "what's new" for people who took the tour before it had one (0.7.2). */
+  val iconsOnly = MutableStateFlow(false)
+
   /** At the app's start: up on a fresh install; people from before 0.6.8 are marked as done. */
   fun atStart() {
     val prefs = AppModule.prefs
     if (!prefs.introDone && prefs.usedBefore) prefs.finishIntro()
     if (!prefs.introDone) open.value = true
+    else if (!prefs.iconsTourSeen) {
+      iconsOnly.value = true
+      open.value = true
+    }
   }
 
   fun finish() {
     AppModule.prefs.finishIntro()
+    AppModule.prefs.seeIconsTour()
     open.value = false
+    iconsOnly.value = false
   }
 }
 
-private const val PAGES = 7
+private enum class IntroPage { WELCOME, WORLD, FIND, TRIP, CAR, ICONS, PRIVATE, PERMISSIONS }
 
 /**
- * The first-run tour, seven pages over the live map in the world's own menu look: welcome, the
+ * The first-run tour, eight pages over the live map in the world's own menu look: welcome, the
  * world (picked here, so the map behind changes as you tap), finding places, a trip, Android Auto,
- * offline and privacy, then the permissions, each asked for beside the reason. No pictures of the
- * app: the app is right there behind it. Skip is always one tap; Back steps back a page.
+ * the app icons, offline and privacy, then the permissions, each asked for beside the reason. No
+ * pictures of the app (it is right there behind) except the icons, which live on the home screen.
+ * Skip is always one tap; Back steps back a page. [Intro.iconsOnly] shows the icons page alone.
  */
 @Composable
 fun IntroScreen(theme: OverworldTheme) {
   val spec = theme.spec
-  val pager = rememberPagerState { PAGES }
+  val iconsOnly by Intro.iconsOnly.collectAsState()
+  val pages = if (iconsOnly) listOf(IntroPage.ICONS) else IntroPage.entries
+  val pager = rememberPagerState { pages.size }
   val scope = rememberCoroutineScope()
   fun go(page: Int) = scope.launch { pager.animateScrollToPage(page) }
-  val last = pager.currentPage == PAGES - 1
+  val last = pager.currentPage == pages.size - 1
 
   BackHandler { if (pager.currentPage > 0) go(pager.currentPage - 1) else Intro.finish() }
   StatusBars.Over(darkBehind = true)
@@ -125,7 +137,7 @@ fun IntroScreen(theme: OverworldTheme) {
     Column(Modifier.fillMaxSize().widthIn(max = 520.dp).align(Alignment.TopCenter)) {
       // Skip's height even on the last page, where it goes: the steps stay put as the last one lights.
       Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Steps(spec, pager.currentPage, Modifier.weight(1f))
+        if (pages.size > 1) Steps(spec, pages.size, pager.currentPage, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
         if (!last) {
           Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable { Intro.finish() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
             SkinText(spec.title("Skip"), spec.title, spec.titleSize(17.sp, 18.sp), spec.fg, spacing = spec.titleSpacing)
@@ -135,21 +147,27 @@ fun IntroScreen(theme: OverworldTheme) {
       HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Bottom) { page ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.Bottom) {
           Column(Modifier.fillMaxWidth().skinPanel(spec).padding(horizontal = 18.dp, vertical = 18.dp)) {
-            when (page) {
-              0 -> WelcomePage(spec)
-              1 -> WorldPage(spec, theme)
-              2 -> FindPage(spec)
-              3 -> TripPage(spec, theme)
-              4 -> CarPage(spec)
-              5 -> PrivatePage(spec)
-              else -> PermissionsPage(spec)
+            when (pages[page]) {
+              IntroPage.WELCOME -> WelcomePage(spec)
+              IntroPage.WORLD -> WorldPage(spec, theme)
+              IntroPage.FIND -> FindPage(spec)
+              IntroPage.TRIP -> TripPage(spec, theme)
+              IntroPage.CAR -> CarPage(spec)
+              IntroPage.ICONS -> IconsPage(spec, theme, whatsNew = iconsOnly)
+              IntroPage.PRIVATE -> PrivatePage(spec)
+              IntroPage.PERMISSIONS -> PermissionsPage(spec)
             }
           }
         }
       }
       Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (pager.currentPage > 0) SkinSecondaryButton(spec, "Back", { go(pager.currentPage - 1) })
-        val next = when (pager.currentPage) { 0 -> "Start the tour"; PAGES - 1 -> "Let's drive"; else -> "Next" }
+        val next = when {
+          iconsOnly -> "Got it"
+          pager.currentPage == 0 -> "Start the tour"
+          last -> "Let's drive"
+          else -> "Next"
+        }
         SkinPrimaryButton(spec, next, { if (last) Intro.finish() else go(pager.currentPage + 1) }, Modifier.weight(1f))
       }
     }
@@ -158,9 +176,9 @@ fun IntroScreen(theme: OverworldTheme) {
 
 /** Where you are in the tour: a short bar per page, the current one in the accent. */
 @Composable
-private fun Steps(spec: SkinSpec, page: Int, modifier: Modifier = Modifier) {
+private fun Steps(spec: SkinSpec, count: Int, page: Int, modifier: Modifier = Modifier) {
   Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-    repeat(PAGES) { i ->
+    repeat(count) { i ->
       val width by androidx.compose.animation.core.animateDpAsState(
           if (i == page) 22.dp else 12.dp,
           androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
@@ -204,7 +222,7 @@ private fun Feature(spec: SkinSpec, order: Int, icon: GameIcon, title: String, t
 @Composable
 private fun ColumnScope.WelcomePage(spec: SkinSpec) {
   Heading(spec, "Welcome to Overworld", "Real roads, drawn as a game's map. Directions, speed cameras and your saved places, on your phone and in Android Auto.")
-  Feature(spec, order = 1, GameIcon.NAVIGATE, "A quick tour", "Seven short pages, about a minute. Skip any time; Settings > About has it again.")
+  Feature(spec, order = 1, GameIcon.NAVIGATE, "A quick tour", "Eight short pages, about a minute. Skip any time; Settings > About has it again.")
   Feature(spec, order = 2, GameIcon.SHIELD, "Eyes on the road", "Set your trip before you drive. Road signs and the law always come before the app.")
 }
 
@@ -249,6 +267,41 @@ private fun ColumnScope.CarPage(spec: SkinSpec) {
   Feature(spec, order = 2, GameIcon.LAYERS, "A look of its own", "The car screen keeps its own world, time of day and map details.")
   Feature(spec, order = 3, GameIcon.SETTINGS, "Your phone becomes the remote", "Search, saved places, the trip and the car's settings, a thumb away on the phone.")
   Feature(spec, order = 4, GameIcon.SHIELD, "Phone locked, still guiding", "Trips go on with the phone in your pocket once Android lets Overworld run in the background (last page).")
+}
+
+/**
+ * The app icons (his ask, 17 Dec 2026): the phone's world's set as they look in Settings, locked ones
+ * dimmed with the distance on them, then how they unlock. Shown alone as "what's new" ([whatsNew]).
+ */
+@Composable
+private fun ColumnScope.IconsPage(spec: SkinSpec, theme: OverworldTheme, whatsNew: Boolean) {
+  val km by AppModule.odometer.km.collectAsState()
+  val bought by AppModule.iconShop.owned.collectAsState()
+  val coded by AppModule.iconCodes.owned.collectAsState()
+  val owned = remember(bought, coded) { com.thealgothrim.overworld.IconProducts.icons(bought) + com.thealgothrim.overworld.IconCodes.icons(coded) }
+  val world = com.thealgothrim.overworld.WorldOdometer.WORLD_TIERS.map { "%,d".format(it.toInt()) }
+  val all = com.thealgothrim.overworld.WorldOdometer.ALL_TIERS.map { "%,d".format(it.toInt()) }
+  // No line under the title: in Red Dead's type on a 384 dp phone the page ran under its button.
+  Heading(spec, if (whatsNew) "New: app icons" else "Your icon levels up")
+  val row = com.thealgothrim.overworld.AppIcon.entries.filter { it.world == theme.id }
+  // One label size for the row, as in Settings: each fitting its own made "50 km" outsize "Original".
+  androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().entrance(1).padding(bottom = 6.dp)) {
+    val labelSize =
+        sharedFitSize(
+            row.map { appIconLabel(it, !it.unlocked(km, owned)) },
+            androidx.compose.ui.text.TextStyle(fontFamily = appIconLabelFont(spec), letterSpacing = spec.titleSpacing),
+            (maxWidth - 8.dp * 4) / 5 - 6.dp,
+            appIconLabelMax(spec),
+            8.sp,
+        )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      row.forEach { i -> AppIconTile(spec, i, selected = false, modifier = Modifier.weight(1f), locked = !i.unlocked(km, owned), labelSize = labelSize) {} }
+      repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+    }
+  }
+  Feature(spec, order = 2, GameIcon.CAR, "Drive to unlock", "Your icon follows your world. Three more unlock at ${world[0]}, ${world[1]} and ${world[2]} km in it.")
+  Feature(spec, order = 3, GameIcon.STAR, "The Overworld set", "Three more for all worlds' km together: ${all[0]}, ${all[1]} and ${all[2]}.")
+  Feature(spec, order = 4, GameIcon.SETTINGS, "Pick yours", "Settings > Display > App icon. Can't wait? Unlock one there with a one-time purchase.")
 }
 
 @Composable

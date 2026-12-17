@@ -149,7 +149,18 @@ data class MapDetails(
     val placeIcons: Boolean = true,
     /** The minimap's north marker on the map's edge (Red Dead: the rim's four letters). */
     val north: Boolean = true,
-)
+) {
+  /** These details with whatever changed from [was] to [now] changed the same way, and nothing else. */
+  fun changedLike(was: MapDetails, now: MapDetails): MapDetails =
+      MapDetails(
+          traffic = if (was.traffic != now.traffic) now.traffic else traffic,
+          signals = if (was.signals != now.signals) now.signals else signals,
+          incidents = if (was.incidents != now.incidents) now.incidents else incidents,
+          buildings3d = if (was.buildings3d != now.buildings3d) now.buildings3d else buildings3d,
+          placeIcons = if (was.placeIcons != now.placeIcons) now.placeIcons else placeIcons,
+          north = if (was.north != now.north) now.north else north,
+      )
+}
 
 /** The time-of-day setting for themes with day and night palettes. A saved "DUSK" (before 3 Dec) reads as Auto. */
 enum class MapTime(val label: String) {
@@ -182,11 +193,13 @@ enum class MapTime(val label: String) {
 
 /**
  * The selected theme and map settings. The phone and the Android Auto screen each keep their own
- * (GTA V on the phone, GTA VI in the car, say), like Google Maps keeps its car settings apart; the
- * car's start out as the phone's were.
+ * (GTA V on the phone, GTA VI in the car, say), but while [linked] (the default since 0.7.2) a
+ * change on either one is made on both: on the 11 Dec drive the car kept a world and layers he had
+ * changed on the phone, and that read as the settings not working.
  */
 class ThemeStore(context: Context) {
   private val prefs = context.getSharedPreferences("overworld", Context.MODE_PRIVATE)
+  private val _linked = MutableStateFlow(prefs.getBoolean(KEY_LINKED, true))
   /**
    * The route's colour per world: the main one, or the others each game draws (measured 23 Nov):
    * GTA V's yellow mission route with its yellow destination disc, Red Dead's yellow objective and
@@ -240,6 +253,7 @@ class ThemeStore(context: Context) {
   fun select(id: String) {
     _theme.value = styled(byId(id))
     prefs.edit { putString(KEY, id) }
+    if (_linked.value && _carTheme.value.id != id) selectCar(id)
   }
 
   fun cycle() {
@@ -257,6 +271,7 @@ class ThemeStore(context: Context) {
   fun selectCar(id: String) {
     _carTheme.value = styled(byId(id))
     prefs.edit { putString(KEY_CAR_THEME, id) }
+    if (_linked.value && _theme.value.id != id) select(id)
   }
 
   fun cycleCar() {
@@ -327,6 +342,7 @@ class ThemeStore(context: Context) {
   fun setMapTime(time: MapTime) {
     _mapTime.value = time
     prefs.edit { putString(KEY_MAP_TIME, time.name) }
+    if (_linked.value && _carMapTime.value != time) setCarMapTime(time)
   }
 
   private val _carMapTime =
@@ -337,6 +353,7 @@ class ThemeStore(context: Context) {
   fun setCarMapTime(time: MapTime) {
     _carMapTime.value = time
     prefs.edit { putString(KEY_CAR_MAP_TIME, time.name) }
+    if (_linked.value && _mapTime.value != time) setMapTime(time)
   }
 
   private val _details = MutableStateFlow(
@@ -353,7 +370,9 @@ class ThemeStore(context: Context) {
   val details: StateFlow<MapDetails> = _details.asStateFlow()
 
   fun setDetails(d: MapDetails) {
+    val was = _details.value
     _details.value = d
+    if (_linked.value) _carDetails.value.changedLike(was, d).takeIf { it != _carDetails.value }?.let { saveCarDetails(it) }
     prefs.edit {
       putBoolean("detail_traffic", d.traffic)
       putBoolean("detail_signals", d.signals)
@@ -383,6 +402,12 @@ class ThemeStore(context: Context) {
   val carDetails: StateFlow<MapDetails> = _carDetails.asStateFlow()
 
   fun setCarDetails(d: MapDetails) {
+    val was = _carDetails.value
+    saveCarDetails(d)
+    if (_linked.value) _details.value.changedLike(was, d).takeIf { it != _details.value }?.let { setDetails(it) }
+  }
+
+  private fun saveCarDetails(d: MapDetails) {
     _carDetails.value = d
     prefs.edit {
       putBoolean("car_detail_traffic", d.traffic)
@@ -394,8 +419,42 @@ class ThemeStore(context: Context) {
     }
   }
 
+  /**
+   * Whether the phone and the car keep one set of map settings. Only changes cross over: the car's
+   * place icons stay off until turned on (Play review, 19 Nov) even when the phone shows them.
+   */
+  val linked: StateFlow<Boolean> = _linked.asStateFlow()
+
+  fun setLinked(on: Boolean) {
+    _linked.value = on
+    prefs.edit { putBoolean(KEY_LINKED, on) }
+    if (on) alignCar()
+  }
+
+  /** The car takes the phone's world and time of day (layers stay as they are until changed). */
+  private fun alignCar() {
+    if (_carTheme.value.id != _theme.value.id) {
+      _carTheme.value = styled(byId(_theme.value.id))
+      prefs.edit { putString(KEY_CAR_THEME, _theme.value.id) }
+    }
+    if (_carMapTime.value != _mapTime.value) {
+      _carMapTime.value = _mapTime.value
+      prefs.edit { putString(KEY_CAR_MAP_TIME, _mapTime.value.name) }
+    }
+  }
+
+  init {
+    // Linked from 0.7.2: once, the car starts from the phone's world.
+    if (_linked.value && !prefs.getBoolean(KEY_LINK_ALIGNED, false)) {
+      alignCar()
+      prefs.edit { putBoolean(KEY_LINK_ALIGNED, true) }
+    }
+  }
+
   companion object {
     private const val KEY = "theme"
+    private const val KEY_LINKED = "phone_car_linked"
+    private const val KEY_LINK_ALIGNED = "phone_car_link_aligned"
     private const val KEY_CAR_HUD = "car_game_hud"
     private const val KEY_CAR_CAM = "car_cam_button"
     private const val KEY_CAR_LISTS = "car_themed_lists"
@@ -452,9 +511,9 @@ object StyleCache {
   private val cache = ConcurrentHashMap<String, String>()
 
   /**
-   * [trafficTiles]: TomTom flow tiles URL. When set, a live-traffic layer is added above the roads
-   * and below the route: amber where roads are slower than usual, red where they are jammed, in
-   * tones that suit the theme. [variant]: the time-of-day palette (see MapTime), if the theme has it.
+   * [trafficTiles]: set when the live-traffic layer is on (see TrafficService.flowTilesUrl): Google's
+   * traffic above the roads and below the route, amber where roads are slower than usual, red where
+   * they are jammed, in tones that suit the theme. [variant]: the time-of-day palette (see MapTime), if the theme has it.
    * [flat]: draw the theme's raised buildings flat (the Layers sheet's 3D buildings switch).
    * [places]: false hides the game's place icons (the Place icons switch).
    */
@@ -537,55 +596,25 @@ object StyleCache {
 
   private fun withTraffic(style: String, theme: OverworldTheme, car: Boolean, tiles: String): String {
     val root = JSONObject(style)
+    // Google's live traffic, repainted in the world's colours with moving roads left out (see
+    // GoogleTraffic). Google itself shows highways from city zoom and streets closer in.
     root.getJSONObject("sources").put(
         "traffic",
-        JSONObject().put("type", "vector").put("tiles", JSONArray().put(tiles)).put("minzoom", 0).put("maxzoom", 22),
-    )
-    val (jam, slow, busy) =
-        if (theme.skin == Skin.RDR) listOf("#5a0a14", "#b3120c", "#c47a12")
-        else listOf("#8f0e1a", "#ff3b30", "#ffb020")
-    val level = JSONArray("[\"to-number\", [\"get\", \"traffic_level\"], 1]")
-    // Like Google: highways from city zoom, arterials and then streets as you zoom in. All of them
-    // at once turned the whole city orange. Only roads slower than usual are drawn: free-flowing
-    // green on every road buried the game look, and the point is to see where the traffic is.
-    val highways = listOf("International road", "Major road")
-    val arterials = listOf("Secondary road", "Connecting road")
-    /** [types]: the road types this layer draws, or null for every type not listed in [others]. */
-    fun trafficLayer(id: String, minzoom: Double, types: List<String>?, others: List<String> = emptyList()): JSONObject =
         JSONObject()
-            .put("id", id)
-            .put("type", "line")
-            .put("source", "traffic")
-            .put("source-layer", "Traffic flow")
-            .put("minzoom", minzoom)
-            .put(
-                "filter",
-                JSONArray()
-                    .put("all")
-                    .put(JSONArray().put("<").put(level).put(0.8))
-                    .put(
-                        JSONArray()
-                            .put("match")
-                            .put(JSONArray("[\"get\", \"road_type\"]"))
-                            .put(JSONArray(types ?: others))
-                            .put(types != null)
-                            .put(types == null)
-                    ),
-            )
-            .put("layout", JSONObject().put("line-cap", "round").put("line-join", "round"))
-            .put(
-                "paint",
-                JSONObject()
-                    .put("line-color", JSONArray().put("step").put(level).put(jam).put(0.25).put(slow).put(0.5).put(busy))
-                    .put("line-width", JSONArray("[\"interpolate\", [\"linear\"], [\"zoom\"], 10, 1, 13, 2, 15, ${if (car) 4 else 3.5}, 18, ${if (car) 9 else 7}]"))
-                    .put("line-opacity", JSONArray("[\"interpolate\", [\"linear\"], [\"zoom\"], 10, 0.7, 14, 0.9]"))
-                    .put("line-offset", JSONArray("[\"interpolate\", [\"linear\"], [\"zoom\"], 12, 0, 18, 3]")),
-            )
+            .put("type", "raster")
+            .put("tiles", JSONArray(com.thealgothrim.overworld.traffic.GoogleTraffic.tiles(theme.skin)))
+            .put("tileSize", 256)
+            .put("minzoom", 0)
+            .put("maxzoom", 20),
+    )
     val added =
         listOf(
-            trafficLayer("traffic-flow", 10.0, highways),
-            trafficLayer("traffic-flow-arterial", 13.0, arterials),
-            trafficLayer("traffic-flow-local", 14.5, null, others = highways + arterials),
+            JSONObject()
+                .put("id", "traffic-flow")
+                .put("type", "raster")
+                .put("source", "traffic")
+                .put("minzoom", 10.0)
+                .put("paint", JSONObject().put("raster-opacity", if (car) 0.95 else 0.9).put("raster-fade-duration", 0)),
         )
     val layers = root.getJSONArray("layers")
     var insertAt = layers.length()

@@ -193,16 +193,49 @@ fun MinimapEdge(
 
     // North, from the map's bearing: straight up on a north-up map, round the border as it turns.
     val north = -position.bearing
+    /**
+     * A north disc where it rides. Pinned to the screen ([northRoom]): centred on the very edge and
+     * cut off there, half of it showing, like the waypoint beside it and the game's radar rim. Held
+     * an inset inside, it floated over the map (Gaurav, 17 Dec: "stay edge of the screen even if
+     * that cuts half of it, just like marker"). The N is cut with it, as the game's radar cuts it.
+     */
+    @Composable
+    fun NorthDisc(fill: Color, ring: Color?, letter: @Composable (DpOffset, Dp) -> Unit) {
+      @Composable
+      fun Disc(at: DpOffset, size: Dp) =
+          Box(Modifier.offset(at.x - size / 2, at.y - size / 2).size(size).background(fill, CircleShape).then(if (ring != null) Modifier.border(1.5.dp, ring, CircleShape) else Modifier))
+      if (!pinned) {
+        val at = border(north)
+        Disc(at, NORTH_SIZE)
+        letter(at, NORTH_SIZE)
+        return
+      }
+      val l0 = nLeft - EDGE_INSET
+      val t0 = nTop - EDGE_INSET
+      val r0 = nRight + EDGE_INSET
+      val b0 = nBottom + EDGE_INSET
+      val r = Math.toRadians(north)
+      val dx = sin(r)
+      val dy = -cos(r)
+      val tx = when { dx > 1e-6 -> (r0 - origin.x).value / dx; dx < -1e-6 -> (l0 - origin.x).value / dx; else -> Double.MAX_VALUE }
+      val ty = when { dy > 1e-6 -> (b0 - origin.y).value / dy; dy < -1e-6 -> (t0 - origin.y).value / dy; else -> Double.MAX_VALUE }
+      val t = min(tx, ty)
+      Box(Modifier.offset(l0, t0).size(r0 - l0, b0 - t0).clipToBounds()) {
+        val at = DpOffset(origin.x + (dx * t).dp - l0, origin.y + (dy * t).dp - t0)
+        Disc(at, NORTH_SIZE)
+        letter(at, NORTH_SIZE)
+      }
+    }
+    @Composable
+    fun Letter(at: DpOffset, size: Dp, style: TextStyle) =
+        Box(Modifier.offset(at.x - size / 2, at.y - size / 2).size(size), contentAlignment = Alignment.Center) { Text("N", style = style.copy(fontSize = style.fontSize * (size / NORTH_SIZE))) }
     if (showNorth) when (skin) {
-      Skin.GTA6 ->
-          EdgeDisc(border(north), NORTH_SIZE, Color.Black, Color(0x55FFFFFF)) {
-            Text("N", style = TextStyle(fontFamily = Vi.sansSemiBold, fontSize = 13.sp, color = Vi.White))
-          }
-      Skin.GTA -> GtaRadarNorth(border(north), NORTH_SIZE)
+      Skin.GTA6 -> NorthDisc(Color.Black, Color(0x55FFFFFF)) { at, size -> Letter(at, size, TextStyle(fontFamily = Vi.sansSemiBold, fontSize = 13.sp, color = Vi.White)) }
+      Skin.GTA -> NorthDisc(Color.Black, null) { at, size -> GtaRadarNorth(at, size) }
       // Algothrim: a black disc with a crimson rim and a white N in the site's Montserrat.
       Skin.ALGO ->
-          EdgeDisc(border(north), NORTH_SIZE, Color.Black, com.thealgothrim.overworld.ui.algo.Algo.Crimson) {
-            Text("N", style = TextStyle(fontFamily = com.thealgothrim.overworld.ui.algo.Algo.sansSemiBold, fontSize = 13.sp, color = com.thealgothrim.overworld.ui.algo.Algo.White))
+          NorthDisc(Color.Black, com.thealgothrim.overworld.ui.algo.Algo.Crimson) { at, size ->
+            Letter(at, size, TextStyle(fontFamily = com.thealgothrim.overworld.ui.algo.Algo.sansSemiBold, fontSize = 13.sp, color = com.thealgothrim.overworld.ui.algo.Algo.White))
           }
       Skin.RDR -> {
         // The rim's four letters; the N a size up with its arrow pointing out past it.
@@ -259,14 +292,13 @@ fun MinimapEdge(
 
 /**
  * GTA V's radar_north, drawn to the sprite (Gaurav's `GTA V - Radar North.png`, 24 px): a plain
- * black disc, no ring, a thin white N 13/24 of it tall. Drawn, not scaled up, so it stays sharp on
- * a car screen at three times the sprite's size.
+ * black disc, no ring, a thin white N 13/24 of it tall. This draws the N; [NorthDisc] draws the disc
+ * under it. Drawn, not scaled up, so it stays sharp on a car screen at three times the sprite's size.
  */
 @Composable
 private fun GtaRadarNorth(at: DpOffset, size: Dp) {
   Canvas(Modifier.offset(at.x - size / 2, at.y - size / 2).size(size)) {
     val u = this.size.width / 24f
-    drawCircle(Color.Black)
     val n =
         Path().apply {
           moveTo(7.6f * u, 17.6f * u)

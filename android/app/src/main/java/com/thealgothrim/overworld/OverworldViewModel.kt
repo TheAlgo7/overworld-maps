@@ -208,6 +208,11 @@ class OverworldViewModel :
   val extras: StateFlow<RouteExtras> = _extras.asStateFlow()
   private var extrasJob: Job? = null
   private var extrasRoute: List<GeographicCoordinate>? = null
+    // The traffic layer keeps clear of the route, which carries its own traffic.
+    set(value) {
+      field = value
+      com.thealgothrim.overworld.traffic.GoogleTraffic.route = value.orEmpty()
+    }
   private var extrasLive = false
   private val extrasLoaded = mutableSetOf<RoadFeatureKind>()
 
@@ -380,6 +385,7 @@ class OverworldViewModel :
       // The Timeline: every new fix while Overworld runs, trip or not. A test drive's simulated
       // trip isn't a real drive, so it isn't kept.
       var seen: UserLocation? = null
+      var lastDriven: UserLocation? = null
       navigationUiState.collect { state ->
         val location = state.location ?: return@collect
         if (location === seen) return@collect
@@ -387,6 +393,12 @@ class OverworldViewModel :
         val navigating = state.isNavigating()
         if (navigating && _testDrive.value) return@collect
         val car = carDark.value != null
+        // Kilometres per world, for the icons that unlock as you drive (see WorldOdometer).
+        lastDriven?.let { prev ->
+          val stretch = WorldOdometer.driven(metres(prev.coordinates, location.coordinates), (location.timestamp.toEpochMilli() - prev.timestamp.toEpochMilli()) / 1000.0, location.speed?.value, location.horizontalAccuracy)
+          if (stretch > 0.0) AppModule.odometer.add((if (car) AppModule.themeStore.carTheme.value else AppModule.themeStore.theme.value).id, stretch)
+        }
+        lastDriven = location
         val phoneMode = AppModule.prefs.mode.value
         AppModule.timeline.fix(
             Fix(location.coordinates.lat, location.coordinates.lng, location.speed?.value, location.horizontalAccuracy, location.timestamp.toEpochMilli()),
@@ -1073,7 +1085,7 @@ class OverworldViewModel :
                   eta = fresh?.eta ?: e.eta,
                   // Kept with the time it belongs to: pairing an old time with the distance left
                   // now (a refresh that failed) showed the whole trip's time for the rest of it.
-                  etaAtDistance = if (fresh != null) left else e.etaAtDistance,
+                  etaAtDistance = if (fresh?.eta != null) left else e.etaAtDistance,
                   trafficSpans = fresh?.spans?.map { it.copy(from = it.from + done, to = it.to + done) } ?: e.trafficSpans,
               )
             }
@@ -1220,9 +1232,9 @@ class OverworldViewModel :
     val marked =
         AppModule.cameras.all.value.mapNotNull { c ->
           val (along, off) = line.project(c.at)
-          if (off <= 30.0) RoadFeature(RoadFeatureKind.SPEED_CAMERA, c.at, along = along) else null
+          if (off <= 30.0) RoadFeature(RoadFeatureKind.SPEED_CAMERA, c.at, along = along, limit = markedLimit(c.at)) else null
         }
-    return ((if (camerasOnly) emptyList() else extras.incidentsOnRoute) + extras.signals.filter { it.kind == RoadFeatureKind.SPEED_CAMERA } + marked)
+    return ((if (camerasOnly) emptyList() else extras.incidentsOnRoute) + extras.signals.filter { it.kind == RoadFeatureKind.SPEED_CAMERA && !it.quiet }.map(::withDriverLimit) + marked)
         .mapNotNull { f -> f.along?.let { a -> HazardAhead(f, a - done) } }
         .filter { it.distance in 0.0..2_000.0 }
         .minByOrNull { it.distance }
@@ -1233,7 +1245,15 @@ class OverworldViewModel :
   private fun routeLine(geometry: List<GeographicCoordinate>): RouteLine =
       cachedLine?.takeIf { it.first === geometry }?.second ?: RouteLine(geometry).also { cachedLine = geometry to it }
 
-  private val _camerasAround = MutableStateFlow<List<GeographicCoordinate>>(emptyList())
+  /** A marked camera's limit: what the driver set for it, else unknown. */
+  private fun markedLimit(at: GeographicCoordinate): com.thealgothrim.overworld.traffic.CameraLimit =
+      AppModule.cameraBook.userLimit(at)?.let { com.thealgothrim.overworld.traffic.CameraLimit(it, false) } ?: com.thealgothrim.overworld.traffic.CameraLimit.UNKNOWN
+
+  /** [f] with the limit the driver set since the route's cameras were looked up. */
+  private fun withDriverLimit(f: RoadFeature): RoadFeature =
+      AppModule.cameraBook.userLimit(f.at)?.let { f.copy(limit = com.thealgothrim.overworld.traffic.CameraLimit(it, false)) } ?: f
+
+  private val _camerasAround = MutableStateFlow<List<com.thealgothrim.overworld.traffic.Camera>>(emptyList())
   private var camerasAroundFrom: GeographicCoordinate? = null
   private var camerasJob: Job? = null
 
@@ -1255,12 +1275,15 @@ class OverworldViewModel :
     val here = state.location ?: return null
     val heading = here.courseOverGround?.degrees?.toDouble() ?: movementHeading ?: return null
     refreshCamerasAround(here.coordinates)
-    val marked = AppModule.cameras.all.value.filter { c -> c.heading == null || angleBetween(c.heading, heading) < 50.0 }.map { it.at }
-    return (_camerasAround.value + marked)
-        .map { it to metres(here.coordinates, it) }
-        .filter { (at, d) -> d <= 600.0 && angleBetween(bearing(here.coordinates, at), heading) < 35.0 }
-        .minByOrNull { it.second }
-        ?.let { (at, d) -> HazardAhead(RoadFeature(RoadFeatureKind.SPEED_CAMERA, at), d) }
+    val book = AppModule.cameraBook
+    val marked = AppModule.cameras.all.value.filter { c -> c.heading == null || angleBetween(c.heading, heading) < 50.0 }.map { it.at to markedLimit(it.at) }
+    // Only cameras watching this road this way: the cross street's and the other carriageway's stay quiet.
+    val known = _camerasAround.value.filter { it.alerts && it.watches(heading) }.map { it.at to book.limit(it) }
+    return (known + marked)
+        .map { (at, limit) -> Triple(at, limit, metres(here.coordinates, at)) }
+        .filter { (at, _, d) -> d <= 600.0 && angleBetween(bearing(here.coordinates, at), heading) < 35.0 }
+        .minByOrNull { it.third }
+        ?.let { (at, limit, d) -> HazardAhead(RoadFeature(RoadFeatureKind.SPEED_CAMERA, at, limit = limit), d) }
   }
 
   private val _cameraMarkedAt = MutableStateFlow(0L)
@@ -1346,16 +1369,25 @@ class OverworldViewModel :
       // The wanted flash: once per camera, passed within 35 m at 5 km/h or more over the road's
       // limit (the margin at which the speed turns red), on a trip, where the route knows the limit.
       val caught = ArrayDeque<GeographicCoordinate>()
+      // Cameras passed, for Settings' list where a wrong limit is put right once parked.
+      val passedBy = ArrayDeque<GeographicCoordinate>()
       navigationUiState.collect { state ->
         val here = state.location?.coordinates
         if (here != null) {
           chimed.removeAll { metres(it, here) > 1_000.0 }
           caught.removeAll { metres(it, here) > 1_000.0 }
+          passedBy.removeAll { metres(it, here) > 1_000.0 }
         }
         val near = hazardAhead(state, _extras.value, camerasOnly = true)
         val kmh = state.location?.speed?.value?.times(3.6)
-        val limit = (state.currentAnnotation?.speed as? com.stadiamaps.ferrostar.core.annotation.Speed.Value)?.let {
-          if (it.unit.name.contains("MILE", ignoreCase = true)) it.value * 1.609 else it.value
+        // The camera's own known limit first; a guessed one never sets off the flash.
+        val limit = near?.feature?.limit?.takeIf { !it.guessed }?.kmh?.toDouble()
+            ?: (state.currentAnnotation?.speed as? com.stadiamaps.ferrostar.core.annotation.Speed.Value)?.let {
+              if (it.unit.name.contains("MILE", ignoreCase = true)) it.value * 1.609 else it.value
+            }
+        if (near != null && !testDrive.value && near.distance <= 35.0 && passedBy.none { metres(it, near.feature.at) < 50.0 }) {
+          passedBy.addLast(near.feature.at)
+          AppModule.cameraBook.passed(near.feature.at)
         }
         if (near != null && near.distance <= 35.0 && kmh != null && limit != null && kmh >= limit + 5 && caught.none { metres(it, near.feature.at) < 50.0 }) {
           caught.addLast(near.feature.at)
@@ -1363,7 +1395,8 @@ class OverworldViewModel :
         }
         if (!_cameraBeep.value) return@collect
         val camera = near ?: return@collect
-        if (camera.distance > 500.0 || chimed.any { metres(it, camera.feature.at) < 50.0 }) return@collect
+        // One chime per junction: Delhi's crossings carry three or four cameras within 150 m.
+        if (camera.distance > 500.0 || chimed.any { metres(it, camera.feature.at) < 150.0 }) return@collect
         chimed.addLast(camera.feature.at)
         beep()
       }
@@ -1371,8 +1404,10 @@ class OverworldViewModel :
   }
 
   /** Start: drive (or ride, or walk) the previewed route. */
-  fun startPreview() {
+  /** [from]: which Start was pressed, for the drive log (16 Dec: "had to press Start again in the car"). */
+  fun startPreview(from: String = "on the phone") {
     val preview = _planner.value.preview ?: return
+    pressedStart = from
     begin(preview.route, preview.place, preview.mode)
     _planner.value = PlannerState(mode = preview.mode)
   }
@@ -1388,6 +1423,8 @@ class OverworldViewModel :
   /** How the trip being driven is made: a walk hides the speed and the car's alerts. */
   val tripMode: StateFlow<TravelMode> = _tripMode.asStateFlow()
 
+  private var pressedStart: String? = null
+
   /** Main thread only, like everything else that starts or stops Ferrostar. */
   private fun begin(given: Route, place: Place, mode: TravelMode = TravelMode.CAR) {
     val route = given.safeForCar()
@@ -1402,7 +1439,8 @@ class OverworldViewModel :
     // Reroutes come back in the same mode; a walk turns and strays at walking distances.
     AppModule.routes.tripMode = mode
     _tripMode.value = mode
-    DriveLog.note("started ${if (_testDrive.value) "a test drive" else "a trip"} to ${place.name}${if (mode != TravelMode.CAR) " (${mode.label.lowercase()})" else ""}")
+    DriveLog.note("started ${if (_testDrive.value) "a test drive" else "a trip"} to ${place.name}${if (mode != TravelMode.CAR) " (${mode.label.lowercase()})" else ""}${pressedStart?.let { ", Start pressed $it" }.orEmpty()}")
+    pressedStart = null
     // The core's own state, not the UI's copy, which reaches the main thread a moment later.
     val navigating = core.state.value.isNavigating()
     if (mode == TravelMode.WALK) {

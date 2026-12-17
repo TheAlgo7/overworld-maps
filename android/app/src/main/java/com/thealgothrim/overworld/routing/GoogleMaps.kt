@@ -43,7 +43,12 @@ class GoogleMaps(http: OkHttpClient) {
 
   // Google answers in under a second when it answers at all. A reroute waited out the app's 20 s
   // timeout on a dead connection before Valhalla was asked (14 s on 30 Oct): give up sooner.
-  private val client = http.newBuilder().cookieJar(MemoryCookies()).callTimeout(java.time.Duration.ofSeconds(5)).build()
+  private val cookies = MemoryCookies()
+  private val client = http.newBuilder().cookieJar(cookies).callTimeout(java.time.Duration.ofSeconds(5)).build()
+  // A highway trip's answer is far bigger (Delhi to Manali, 1.1 MB against 240 KB across Delhi):
+  // on a highway's weak signal it never arrived in 5 s, and every reroute of the 11 Dec drive was
+  // "Google sent no route". Long trips get the time the download needs.
+  private val longClient = client.newBuilder().callTimeout(java.time.Duration.ofSeconds(LONG_TIMEOUT_S)).build()
   @Volatile private var warmedAt = 0L
 
   /** Roads to keep off, as Google's route options name them. */
@@ -61,7 +66,8 @@ class GoogleMaps(http: OkHttpClient) {
   suspend fun directions(from: GeographicCoordinate, to: GeographicCoordinate, mode: Int = 0, avoid: Avoid = Avoid()): List<GoogleRoute> =
       withContext(Dispatchers.IO) {
         if (!warm()) return@withContext emptyList()
-        val body = get(ENDPOINT + URLEncoder.encode(pb(from, to, mode, if (mode == 0) avoid else Avoid()), "UTF-8")) ?: return@withContext emptyList()
+        val far = com.thealgothrim.overworld.traffic.metres(from, to) > LONG_TRIP_METRES
+        val body = get(ENDPOINT + URLEncoder.encode(pb(from, to, mode, if (mode == 0) avoid else Avoid()), "UTF-8"), if (far) longClient else client) ?: return@withContext emptyList()
         runCatching { parse(body) }.onFailure { Log.w(TAG, "couldn't read Google's routes", it) }.getOrDefault(emptyList())
       }
 
@@ -91,10 +97,10 @@ class GoogleMaps(http: OkHttpClient) {
     return false
   }
 
-  private fun get(url: String): String? =
+  private fun get(url: String, via: OkHttpClient = client): String? =
       try {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).header("Accept-Language", "en-IN,en;q=0.9").build()
-        client.newCall(request).execute().use { r -> if (r.isSuccessful) r.body.string() else null.also { Log.w(TAG, "Google -> ${r.code}") } }
+        via.newCall(request).execute().use { r -> if (r.isSuccessful) r.body.string() else null.also { Log.w(TAG, "Google -> ${r.code}") } }
       } catch (e: Exception) {
         Log.w(TAG, "Google unreachable", e)
         null
@@ -114,6 +120,9 @@ class GoogleMaps(http: OkHttpClient) {
 
   companion object {
     private const val TAG = "GoogleMaps"
+    /** Ends further apart than this (straight line) make a long trip, with [LONG_TIMEOUT_S] for Google. */
+    private const val LONG_TRIP_METRES = 80_000.0
+    private const val LONG_TIMEOUT_S = 25L
     private const val ENDPOINT = "https://www.google.com/maps/preview/directions?authuser=0&hl=en&gl=in&pb="
     private const val SEARCH_ENDPOINT = "https://www.google.com/search?tbm=map&authuser=0&hl=en&gl=in"
     private const val USER_AGENT =

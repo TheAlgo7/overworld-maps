@@ -22,6 +22,9 @@ object DebugUi {
   /** Ask Play for its review sheet now, skipping ReviewAsk's wait (a debug build shows nothing). */
   val review = MutableStateFlow(false)
 
+  /** Show the rate card now (see ReviewAsk.cardDue); not counted as shown. */
+  val rateCard = MutableStateFlow(false)
+
   /** Open the offline download frame. */
   val pickArea = MutableStateFlow(false)
 

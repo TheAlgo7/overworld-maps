@@ -109,6 +109,12 @@ class NavPrefs(context: Context) {
 
   fun finishIntro() = prefs.edit { putBoolean("intro_done", true) }
 
+  /** The tour's app icons page was seen (in the tour, or on its own as what's new in 0.7.2). */
+  val iconsTourSeen: Boolean
+    get() = prefs.getBoolean("icons_tour_seen", false)
+
+  fun seeIconsTour() = prefs.edit { putBoolean("icons_tour_seen", true) }
+
   /**
    * Opened before the intro existed (0.6.8): MainActivity's first-run ask for location leaves
    * "askedBattery" behind, and trips count. They skip the tour; Settings > About replays it.
@@ -134,6 +140,23 @@ class NavPrefs(context: Context) {
     putInt("review_asks", reviewAsks + 1)
     putLong("review_last", now)
   }
+
+  /** Our own rate card (see ReviewAsk.cardDue): times shown, the last time, and whether Rate was tapped. */
+  val rateCards: Int
+    get() = prefs.getInt("rate_cards", 0)
+
+  val lastRateCard: Long
+    get() = prefs.getLong("rate_card_last", 0L)
+
+  val rated: Boolean
+    get() = prefs.getBoolean("rated", false)
+
+  fun rateCardShown(now: Long = System.currentTimeMillis()) = prefs.edit {
+    putInt("rate_cards", rateCards + 1)
+    putLong("rate_card_last", now)
+  }
+
+  fun markRated() = prefs.edit { putBoolean("rated", true) }
 
   // ------------------------------------------------------------ Algothrim (see AlgoGift)
   /** The card that tells about Algothrim, his birthday world, was answered: it never comes back. */

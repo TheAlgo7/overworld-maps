@@ -21,12 +21,14 @@ android {
         // The Car App Library needs 29 (Android 10).
         minSdk 29
         targetSdk 36
-        versionCode 35
-        versionName "0.7.1"
+        versionCode 36
+        versionName "0.7.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
-        // Live traffic (TomTom free tier). Put tomtomKey=... in local.properties.
-        buildConfigField "String", "TOMTOM_KEY", "\"${publicBuild ? "" : props.getProperty("tomtomKey", "")}\""
+        // TomTom is off in every build since 0.7.2: its free tier on one shared key ran dry for all
+        // drivers (10 Dec 2026) and nothing in Overworld may cost money. Traffic comes from Google.
+        // A personal build can still opt in: tomtomKey=... in local.properties, built with -PwithTomTom.
+        buildConfigField "String", "TOMTOM_KEY", "\"${project.hasProperty("withTomTom") ? props.getProperty("tomtomKey", "") : ""}\""
         // Whether the car screen may draw the old game HUD and Overworld's own lists over the map.
         // Release builds can't: Android Auto's rule NF-2 keeps the turn, lanes and arrival time in
         // its own cards (Play flagged 0.5.10 for the HUD on 18 Nov 2026). Test builds keep it, off
@@ -150,6 +152,8 @@ dependencies {
     implementation 'com.google.android.play:app-update:2.1.0'
     // The Play Store's own rate-and-review sheet, asked for once in a while (prefs/ReviewAsk).
     implementation 'com.google.android.play:review:2.0.2'
+    // Icons unlocked now instead of by driving: one-time Play purchases (IconShop).
+    implementation 'com.android.billingclient:billing:9.2.1'
 
     testImplementation 'junit:junit:4.13.2'
     // Android's org.json is a stub in plain unit tests; the real one reads the saved Google answers.

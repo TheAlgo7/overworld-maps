@@ -391,7 +391,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
               CarTapTargets.overview?.takeIf { overviewSettled }?.let { it to press("overview") { toggleOverview() } },
               CarTapTargets.home?.let { it to { AppModule.saved.state.value.home?.let { h -> viewModel.startNavigation(h.coordinate, "Home") }; Unit } },
               CarTapTargets.work?.let { it to { AppModule.saved.state.value.work?.let { w -> viewModel.startNavigation(w.coordinate, "Work") }; Unit } },
-              CarTapTargets.start?.takeIf { previewing }?.let { it to { viewModel.startPreview() } },
+              CarTapTargets.start?.takeIf { previewing }?.let { it to { viewModel.startPreview("on the car's map") } },
               CarTapTargets.cancel?.takeIf { previewing }?.let { it to { viewModel.cancelPreview() } },
           )
       // In split screen the tap comes measured from the map's window (see windowShift); the raw
@@ -690,7 +690,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
   private fun previewTemplate(): Template {
     val preview = viewModel.planner.value.preview
     if (preview != null && !themeStore.carGameHud.value && hostPanels) {
-      return previewCardTemplate(carContext, preview, viewModel.extras.value, themeStore.carTheme.value, viewModel::startPreview, viewModel::cancelPreview)
+      return previewCardTemplate(carContext, preview, viewModel.extras.value, themeStore.carTheme.value, { viewModel.startPreview("on the car's card") }, viewModel::cancelPreview)
     }
     return NavigationTemplate.Builder()
           .setActionStrip(
@@ -699,7 +699,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
                       Action.Builder()
                           .setTitle(carContext.getString(R.string.start))
                           .setFlags(Action.FLAG_PRIMARY)
-                          .setOnClickListener { viewModel.startPreview() }
+                          .setOnClickListener { viewModel.startPreview("on the car's strip") }
                           .build()
                   )
                   .addAction(Action.Builder().setTitle(carContext.getString(R.string.cancel)).setOnClickListener { viewModel.cancelPreview() }.build())

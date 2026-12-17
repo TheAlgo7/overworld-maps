@@ -1,0 +1,52 @@
+# India's road cameras from OpenStreetMap, rebuilt every week for the app (see
+# android/.../traffic/CameraBook.kt). The file goes to the camera-data branch, which holds only it,
+# so main's history stays clean. Phones fetch it from raw.githubusercontent.com at most once a week.
+name: Camera data
+
+on:
+  schedule:
+    - cron: "30 21 * * 0" # Monday 3:00 am in India
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: camera-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/cameras
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download India's map
+        # Geofabrik rebuilds it daily (about 1.7 GB); Overpass can't take a country-wide query.
+        run: curl -sSfL --retry 5 -o india.osm.pbf https://download.geofabrik.de/asia/india-latest.osm.pbf
+      - name: Find cameras
+        run: |
+          pip install --quiet osmium
+          python tools/cameras/fetch_cameras.py india.osm.pbf cameras-in.csv
+      - name: Check the file
+        # A broken or partial download would give far fewer; never publish a file that lost cameras.
+        run: |
+          n=$(grep -vc '^#' cameras-in.csv)
+          echo "cameras: $n"
+          test "$n" -ge 6000
+      - name: Publish to camera-data
+        run: |
+          gzip -9 -k cameras-in.csv
+          mkdir publish && mv cameras-in.csv cameras-in.csv.gz publish/
+          cd publish
+          git init -q -b camera-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cameras-in.csv cameras-in.csv.gz
+          git commit -q -m "Cameras $(date -u +%F): $(grep -vc '^#' cameras-in.csv)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" camera-data

@@ -62,15 +62,112 @@
             </intent-filter>
         </activity>
 
-        <!-- The launcher icons, one per world (tools/make_icon.py). Exactly one is enabled; AppIcons
-             switches them when the world or Settings > Display > App icon changes. GTA V's is on to
-             begin with because a first install opens on GTA V. -->
+        <!-- The launcher icons (tools/make_icon.py, AppIcon in AppIcons.kt): each world's original,
+             its three that unlock as you drive and its bonus, and the Overworld set. Exactly one is
+             enabled; AppIcons switches them when the world or Settings > Display > App icon changes.
+             GTA V's is on to begin with because a first install opens on GTA V. -->
+        <activity-alias
+            android:name=".IconOverworld"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_overworld"
+            android:roundIcon="@mipmap/ic_launcher_overworld"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconOverworld1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_overworld_1"
+            android:roundIcon="@mipmap/ic_launcher_overworld_1"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconOverworld2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_overworld_2"
+            android:roundIcon="@mipmap/ic_launcher_overworld_2"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconOverworld3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_overworld_3"
+            android:roundIcon="@mipmap/ic_launcher_overworld_3"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias
             android:name=".IconGta5"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_gta5"
             android:roundIcon="@mipmap/ic_launcher_gta5"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGta5T1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gta5_1"
+            android:roundIcon="@mipmap/ic_launcher_gta5_1"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGta5T2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gta5_2"
+            android:roundIcon="@mipmap/ic_launcher_gta5_2"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGta5T3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gta5_3"
+            android:roundIcon="@mipmap/ic_launcher_gta5_3"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGta5Chop"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gta5_chop"
+            android:roundIcon="@mipmap/ic_launcher_gta5_chop"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -90,11 +187,95 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
+            android:name=".IconRdr2T1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rdr2_1"
+            android:roundIcon="@mipmap/ic_launcher_rdr2_1"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconRdr2T2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rdr2_2"
+            android:roundIcon="@mipmap/ic_launcher_rdr2_2"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconRdr2T3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rdr2_3"
+            android:roundIcon="@mipmap/ic_launcher_rdr2_3"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconRdr2Gang"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rdr2_gang"
+            android:roundIcon="@mipmap/ic_launcher_rdr2_gang"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name=".IconGta6"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_gta6"
             android:roundIcon="@mipmap/ic_launcher_gta6"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGta6T1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gta6_1"
+            android:roundIcon="@mipmap/ic_launcher_gta6_1"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGta6T2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gta6_2"
+            android:roundIcon="@mipmap/ic_launcher_gta6_2"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGta6T3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_gta6_3"
+            android:roundIcon="@mipmap/ic_launcher_gta6_3"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -113,13 +294,48 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- Algothrim, Gaurav's own world (30 Nov 2026). -->
         <activity-alias
             android:name=".IconAlgo"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_algo"
             android:roundIcon="@mipmap/ic_launcher_algo"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconAlgoT1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_algo_1"
+            android:roundIcon="@mipmap/ic_launcher_algo_1"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconAlgoT2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_algo_2"
+            android:roundIcon="@mipmap/ic_launcher_algo_2"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconAlgoT3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_algo_3"
+            android:roundIcon="@mipmap/ic_launcher_algo_3"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

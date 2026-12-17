@@ -125,8 +125,10 @@ fun ThemedRouteAhead(
   fun fadeEnd(along: Double) = minOf(along.coerceAtMost(cut) + fade, cut)
   fun nearData(along: Double) = GeoJsonData.JsonString(lineJson(route.slice(fadeEnd(along), cut)))
   fun fadeData(along: Double) = GeoJsonData.JsonString(lineJson(route.slice(along.coerceAtMost(cut), fadeEnd(along))))
-  // Traffic starts where the solid route does: at the arrow, or past GTA VI's fade.
+  // Traffic on the solid route: from the arrow, or past GTA VI's fade (inside it, see fadeTrafficData).
   fun nearTrafficData(along: Double) = trafficData(route, traffic, fadeEnd(along), cut)
+  // And inside the fade, easing in with it, drawn over the fading route.
+  fun fadeTrafficData(along: Double) = trafficData(route, traffic, along.coerceAtMost(cut), fadeEnd(along), fadingIn = true)
   // Also fresh for a new map style: MapLibre gets these again when the style reloads.
   val startAlong = remember(route, cut, style) { Snapshot.withoutReadObservation { shown.along } ?: 0.0 }
   // The near pieces are handed to MapLibre straight from the animation, without composing anything.
@@ -141,6 +143,9 @@ fun ThemedRouteAhead(
             options = GeoJsonOptions(synchronousUpdate = true, lineMetrics = true),
         )
       } else null
+  val fadeTraffic =
+      if (fade > 0) rememberGeoJsonSource(remember(route, cut, style, traffic) { fadeTrafficData(startAlong) }, options = GeoJsonOptions(synchronousUpdate = true))
+      else null
   // The route on flyovers, still ahead of the arrow (past the fade): drawn again over the bridges.
   // A little longer than the stretch the routing server calls a bridge: the map's own bridge can
   // start a few metres sooner, and the route showed a gap there.
@@ -170,7 +175,7 @@ fun ThemedRouteAhead(
   val bridgeTraffic =
       if (bridges.isEmpty()) null
       else rememberGeoJsonSource(remember(route, bridges, style, traffic) { bridgeTrafficData(startAlong) }, options = GeoJsonOptions(synchronousUpdate = true))
-  LaunchedEffect(near, faded, onBridges, nearTraffic, bridgeTraffic, route, cut, traffic) {
+  LaunchedEffect(near, faded, onBridges, nearTraffic, fadeTraffic, bridgeTraffic, route, cut, traffic) {
     snapshotFlow { shown.along ?: 0.0 }
         .collect {
           near.setData(nearData(it))
@@ -178,13 +183,16 @@ fun ThemedRouteAhead(
           onBridges?.setData(bridgeData(it))
           if (traffic.isNotEmpty()) {
             nearTraffic.setData(nearTrafficData(it))
+            fadeTraffic?.setData(fadeTrafficData(it))
             bridgeTraffic?.setData(bridgeTrafficData(it))
           }
         }
   }
   // Under the flyovers, so a bridge the car drives beneath crosses over the route like in the games.
   RouteLayers(listOf(near, far), "ow-trip", theme, car, anchor = BRIDGES_LAYER, traffic = listOf(nearTraffic, farTraffic))
-  faded?.let { RouteLayers(emptyList(), "ow-trip-fade", theme, car, it, anchor = if (fadeOnBridge) FIRST_LABEL_LAYER else BRIDGES_LAYER) }
+  faded?.let {
+    RouteLayers(emptyList(), "ow-trip-fade", theme, car, it, anchor = if (fadeOnBridge) FIRST_LABEL_LAYER else BRIDGES_LAYER, traffic = listOfNotNull(fadeTraffic))
+  }
   onBridges?.let { RouteLayers(listOf(it), "ow-trip-bridge", theme, car, traffic = listOfNotNull(bridgeTraffic)) }
 }
 
@@ -323,8 +331,8 @@ private fun RouteLayers(
     // Traffic, like Google's route line: the slow and jammed stretches recoloured across the
     // route's whole band. GTA V's casing is the route's own purple, so a red line only the inner
     // width left purple down both sides of every jam; GTA VI's thin edge takes a paler tint of the
-    // traffic colour; Red Dead keeps its ink outline round it. Square ends, so a jam starts and
-    // stops where it does, not a round cap sooner.
+    // traffic colour; Red Dead keeps its ink outline round it. Each stretch eases in and out of the
+    // route's own colour (see trafficFeatures), so a jam blends in instead of starting on a hard edge.
     val wholeBand = edge == 0f && theme.routeCasing == theme.routeLine
     traffic.forEachIndexed { i, source ->
       if (edge > 0f) {
@@ -332,6 +340,7 @@ private fun RouteLayers(
             id = "$id-traffic-edge-$i",
             source = source,
             color = trafficColour(theme, tint = 0.4f),
+            opacity = feature["a"].asNumber(),
             width = casingWidth,
             cap = const(LineCap.Butt),
             join = const(LineJoin.Round),
@@ -341,6 +350,7 @@ private fun RouteLayers(
           id = "$id-traffic-$i",
           source = source,
           color = trafficColour(theme),
+          opacity = feature["a"].asNumber(),
           width = if (wholeBand) casingWidth else lineWidth,
           cap = const(LineCap.Butt),
           join = const(LineJoin.Round),
@@ -419,12 +429,13 @@ fun ThemedLastLeg(from: GeographicCoordinate, to: GeographicCoordinate, theme: O
  * towards white, for GTA VI's paler route edge.
  */
 private fun trafficColour(theme: OverworldTheme, tint: Float = 0f) =
-    // Red Dead's jam: solid deep crimson, darker than the chalk-red route but clear of the ink
-    // round it. The old maroon and black sank into the ink roads (RDR2 - 09; review, 5 Dec).
+    // Red Dead's jam: burnt orange, darker where closed. Its crimson jam sat on the red route and
+    // barely showed (Gaurav, 17 Dec: "use burnt orange for red dead jams"); maroon and black sank
+    // into the ink roads before that (RDR2 - 09; review, 5 Dec).
     // Algothrim's route is already crimson, so its jams go amber to orange, the heaviest burnt
     // orange: the red jam was the route's own colour, nothing showed (Algothrim - 09).
     (when (theme.skin) {
-          Skin.RDR -> listOf(Color(0xFFD08A1E), Color(0xFFA3161A), Color(0xFF5E0C12))
+          Skin.RDR -> listOf(Color(0xFFD08A1E), Color(0xFFCC5500), Color(0xFF9E3D08))
           Skin.ALGO -> listOf(Color(0xFFFFC233), Color(0xFFFF7A1A), Color(0xFFC24A00))
           else -> listOf(Color(0xFFFFB020), Color(0xFFFF3B30), Color(0xFF8F0E1A))
         })
@@ -432,13 +443,74 @@ private fun trafficColour(theme: OverworldTheme, tint: Float = 0f) =
         .let { (slow, heavy, closed) -> switch(feature["level"].asNumber(), case(3, closed), case(2, heavy), fallback = slow) }
 
 /** The slow and jammed stretches of [route] between [from] and [to] metres, one feature each with its level. */
-private fun trafficData(route: RoutePolyline, spans: List<TrafficSpan>, from: Double, to: Double) =
-    GeoJsonData.JsonString(featureCollection(trafficFeatures(route, spans, from, to)))
+private fun trafficData(route: RoutePolyline, spans: List<TrafficSpan>, from: Double, to: Double, fadingIn: Boolean = false) =
+    GeoJsonData.JsonString(featureCollection(trafficFeatures(route, spans, from, to, fadingIn)))
 
-private fun trafficFeatures(route: RoutePolyline, spans: List<TrafficSpan>, from: Double, to: Double): List<String> =
-    spans
-        .filter { it.to > from && it.from < to }
-        .map { """{"type":"Feature","properties":{"level":${it.level}},"geometry":${lineGeometry(route.slice(maxOf(it.from, from), minOf(it.to, to)))}}""" }
+/**
+ * Each stretch in pieces: [TRAFFIC_FADE_M] at each end, centred on where the jam starts and stops,
+ * in [TRAFFIC_FADE_STEPS] steps of rising strength ("a", the layer's opacity), and the middle solid.
+ * A hard-edged block of colour on the route read harsh (Gaurav, 17 Dec: "merge traffic line color
+ * to our route color softly"). Next to each other, a busy stretch fading out and a jam fading in
+ * blend amber into red. A line gradient can't take each stretch's own colour, so it's steps.
+ */
+private fun trafficFeatures(
+    route: RoutePolyline,
+    spans: List<TrafficSpan>,
+    from: Double,
+    to: Double,
+    /** [from]..[to] is GTA VI's fade ahead of the arrow: the traffic eases in with the route ([fadeInAlpha]). */
+    fadingIn: Boolean = false,
+): List<String> {
+  val out = ArrayList<String>()
+  fun add(s: Double, e: Double, level: Int, alpha: Double) {
+    out += """{"type":"Feature","properties":{"level":$level,"a":${"%.3f".format(java.util.Locale.US, alpha)}},"geometry":${lineGeometry(route.slice(s, e))}}"""
+  }
+  fun piece(a: Double, b: Double, level: Int, alpha: Double) {
+    val s = maxOf(a, from, 0.0)
+    val e = minOf(b, to, route.length)
+    if (e - s < 0.5) return
+    if (!fadingIn || to - from < 1.0) return add(s, e, level, alpha)
+    // In small steps, each as strong as the route's own fade is there: a jam reaching the arrow
+    // stopped dead where GTA VI's fade ended (Gaurav, 17 Dec, the hard red edge at a signal).
+    val step = (to - from) / FADE_IN_STEPS
+    var x = s
+    while (e - x > 0.5) {
+      val y = minOf(e, from + (kotlin.math.floor((x - from) / step) + 1) * step)
+      val k = fadeInAlpha(((x + y) / 2 - from) / (to - from))
+      if (k > 0.01) add(x, y, level, alpha * k)
+      x = y
+    }
+  }
+  for (span in spans) {
+    val a = span.from - TRAFFIC_FADE_M / 2
+    val b = span.to + TRAFFIC_FADE_M / 2
+    if (b < from || a > to) continue
+    val fade = minOf(TRAFFIC_FADE_M, (b - a) / 2)
+    val step = fade / TRAFFIC_FADE_STEPS
+    for (i in 0 until TRAFFIC_FADE_STEPS) {
+      val t = (i + 0.5) / TRAFFIC_FADE_STEPS
+      val alpha = t * t * (3 - 2 * t)
+      piece(a + i * step, a + (i + 1) * step, span.level, alpha)
+      piece(b - (i + 1) * step, b - i * step, span.level, alpha)
+    }
+    piece(a + fade, b - fade, span.level, 1.0)
+  }
+  return out
+}
+
+/** How strong GTA VI's route is at [p] (0 at the arrow, 1 where the fade ends), as [fadeIn] draws it. */
+private fun fadeInAlpha(p: Double): Double =
+    when {
+      p <= 0.15 -> 0.0
+      p <= 0.55 -> 0.45 * (p - 0.15) / 0.4
+      else -> 0.45 + 0.55 * (minOf(p, 1.0) - 0.55) / 0.45
+    }
+
+private const val FADE_IN_STEPS = 16
+
+/** How far a traffic stretch takes to blend in or out of the route's colour, in metres. */
+private const val TRAFFIC_FADE_M = 90.0
+private const val TRAFFIC_FADE_STEPS = 9
 
 private fun featureCollection(features: List<String>) = """{"type":"FeatureCollection","features":[${features.joinToString(",")}]}"""
 

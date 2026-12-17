@@ -111,7 +111,8 @@ fun HazardRow(spec: SkinSpec, hazard: HazardAhead, modifier: Modifier = Modifier
           }
       SkinText("$what ahead", spec.body, textSize, spec.fg)
       val delay = feature.delaySeconds.takeIf { it >= 60 }?.let { "+${formatDuration(it)}" }
-      SkinText(listOfNotNull(formatDistance(hazard.distance), delay).joinToString("  ·  "), spec.body, textSize * 0.8f, spec.sub)
+      val limit = if (feature.kind == RoadFeatureKind.SPEED_CAMERA) feature.limit.longLabel() else null
+      SkinText(listOfNotNull(formatDistance(hazard.distance), limit, delay).joinToString("  ·  "), spec.body, textSize * 0.8f, spec.sub)
     }
   }
 }
@@ -401,3 +402,13 @@ private fun AlgoLimitSign(limit: Int, redness: Float, size: Dp, modifier: Modifi
   }
 }
 
+/** A camera's limit for a small chip: "60", "~50" when guessed from the road's type, null unknown. */
+fun com.thealgothrim.overworld.traffic.CameraLimit?.shortLabel(): String? = this?.kmh?.let { if (guessed) "~$it" else "$it" }
+
+/** A camera's limit in words: "limit 60", "limit likely 50", "limit unknown". */
+fun com.thealgothrim.overworld.traffic.CameraLimit?.longLabel(): String =
+    when {
+      this?.kmh == null -> "limit unknown"
+      guessed -> "limit likely $kmh"
+      else -> "limit $kmh"
+    }

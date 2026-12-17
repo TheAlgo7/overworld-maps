@@ -53,18 +53,41 @@ import com.thealgothrim.overworld.ui.vi.Vi
 
 /**
  * Choices side by side, the one in use lit in the world's accent: one tap, no tick boxes (his rule
- * for every setting). [label] names each; [icon] adds a picture above the word.
+ * for every setting). [label] names each; [icon] adds a picture above the word. With [sameSize]
+ * every word takes the size the longest needs, so no chip's word looks smaller than the next one's.
  */
 @Composable
-fun <T> ChoiceRow(spec: SkinSpec, options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit, icon: ((T) -> GameIcon?)? = null) {
-  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    options.forEach { o -> ChoiceChip(spec, label(o), o == selected, { onPick(o) }, Modifier.weight(1f), icon?.invoke(o)) }
+fun <T> ChoiceRow(spec: SkinSpec, options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit, sameSize: Boolean = false, icon: ((T) -> GameIcon?)? = null) {
+  androidx.compose.foundation.layout.BoxWithConstraints {
+    val textSize =
+        if (!sameSize) null
+        else sharedFitSize(
+            options.map { spec.title(label(it)) },
+            TextStyle(fontFamily = spec.title, letterSpacing = spec.titleSpacing),
+            (maxWidth - 8.dp * (options.size - 1)) / options.size - 12.dp,
+            spec.titleSize(if (spec.vi) 15.sp else 14.sp, 15.sp),
+        )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      options.forEach { o -> ChoiceChip(spec, label(o), o == selected, { onPick(o) }, Modifier.weight(1f), icon?.invoke(o), textSize) }
+    }
+  }
+}
+
+/** The largest size from [max] down to [min], in half points, at which every one of [texts] fits [width] on one line. */
+@Composable
+fun sharedFitSize(texts: List<String>, style: TextStyle, width: Dp, max: androidx.compose.ui.unit.TextUnit, min: androidx.compose.ui.unit.TextUnit = 9.sp): androidx.compose.ui.unit.TextUnit {
+  val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+  val px = with(androidx.compose.ui.platform.LocalDensity.current) { width.roundToPx() }
+  return androidx.compose.runtime.remember(texts, style, px, max, min) {
+    var size = max.value
+    while (size > min.value && texts.any { measurer.measure(it, style.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width > px }) size -= 0.5f
+    size.sp
   }
 }
 
 /** One choice: lit in the accent when [on] (a chosen option, or a switch that's on). */
 @Composable
-fun ChoiceChip(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: GameIcon? = null) {
+fun ChoiceChip(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: GameIcon? = null, textSize: androidx.compose.ui.unit.TextUnit? = null) {
   val shape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
   val ink = if (on) spec.onAccent else spec.fg
   val press = rememberPress(0.94f)
@@ -100,7 +123,7 @@ fun ChoiceChip(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, 
         softWrap = false,
         maxLines = 1,
         style = androidx.compose.ui.text.TextStyle(fontFamily = spec.title, color = ink, letterSpacing = spec.titleSpacing, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = size, stepSize = 0.5.sp),
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = textSize ?: 9.sp, maxFontSize = textSize ?: size, stepSize = 0.5.sp),
     )
   }
 }
