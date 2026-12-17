@@ -691,7 +691,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
             onTry = {
               AppModule.prefs.seeAlgoGift()
               showGift = false
-              AppModule.themeStore.select("algo")
+              WorldSwitch.select("algo")
             },
             onLater = {
               AppModule.prefs.seeAlgoGift()

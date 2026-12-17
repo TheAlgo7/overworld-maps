@@ -242,7 +242,7 @@ private fun ColumnScope.WorldPage(spec: SkinSpec, theme: OverworldTheme) {
   val store = AppModule.themeStore
   val time by store.mapTime.collectAsState()
   Heading(spec, "Pick your world", "Each one redraws every road, building and icon. The map behind changes as you tap.")
-  ThemeGrid(spec, theme.id, gap = 10.dp) { store.select(it) }
+  ThemeGrid(spec, theme.id, gap = 10.dp) { WorldSwitch.select(it) }
   if (theme.timeOfDay) {
     Spacer(Modifier.height(8.dp))
     LabeledChoices(spec, "Time of day", MapTime.entries, time, { it.label }) { store.setMapTime(it) }

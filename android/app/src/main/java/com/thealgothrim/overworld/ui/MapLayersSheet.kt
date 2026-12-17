@@ -112,7 +112,7 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
       WorldAction(spec, GameIcon.CLOSE, "Close map layers", onClose)
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 16.dp, top = 6.dp)) {
-      ThemeGrid(spec, theme.id) { store.select(it) }
+      ThemeGrid(spec, theme.id) { WorldSwitch.select(it) }
       Spacer(Modifier.height(18.dp))
       SectionLabel(spec, "Map details")
       Spacer(Modifier.height(10.dp))
@@ -182,16 +182,16 @@ internal fun ThemeCard(
 ) {
   // No tick: the picked card's name sits on the theme's accent instead (his 7 Nov ask, everywhere
   // since the 8 Nov sweep found the Layers sheet and the car remote still ticking).
-  val frame = if (selected) spec.accent else spec.fg.copy(alpha = 0.25f)
+  val frame = choiceColor(selected, spec.accent, spec.fg.copy(alpha = 0.25f))
   // GTA VI's cards are rounded like the rest of its glass.
   val shape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
   Column(modifier.clickable(onClick = onClick)) {
-    Box(Modifier.fillMaxWidth().aspectRatio(400f / 230f).clip(shape).border(if (selected) 3.dp else 1.dp, frame, shape)) {
-      WorldArt(t, Modifier.fillMaxSize().padding(if (selected) 3.dp else 1.dp))
+    Box(Modifier.fillMaxWidth().aspectRatio(400f / 230f).clip(shape).border(choiceDp(selected, 3.dp, 1.dp), frame, shape)) {
+      WorldArt(t, Modifier.fillMaxSize().padding(choiceDp(selected, 3.dp, 1.dp)))
     }
     Spacer(Modifier.height(6.dp))
     Box(
-        Modifier.fillMaxWidth().clip(shape).background(if (selected) spec.accent else spec.fg.copy(alpha = 0.08f)).padding(vertical = 5.dp),
+        Modifier.fillMaxWidth().clip(shape).background(choiceColor(selected, spec.accent, spec.fg.copy(alpha = 0.08f))).padding(vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
       // Steps down rather than "RED DEA…" on a narrow phone (his is 384 dp wide).
@@ -207,11 +207,11 @@ internal fun ThemeCard(
  */
 @Composable
 internal fun AppIconTile(spec: SkinSpec, icon: com.thealgothrim.overworld.AppIcon, selected: Boolean, modifier: Modifier, locked: Boolean = false, labelSize: androidx.compose.ui.unit.TextUnit? = null, onClick: () -> Unit) {
-  val frame = if (selected) spec.accent else spec.fg.copy(alpha = if (locked) 0.12f else 0.25f)
+  val frame = choiceColor(selected, spec.accent, spec.fg.copy(alpha = if (locked) 0.12f else 0.25f))
   val shape = RoundedCornerShape(percent = 26)
   val nameShape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
   Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(Modifier.fillMaxWidth().aspectRatio(1f).border(if (selected) 3.dp else 1.dp, frame, shape).padding(if (selected) 5.dp else 3.dp)) {
+    Box(Modifier.fillMaxWidth().aspectRatio(1f).border(choiceDp(selected, 3.dp, 1.dp), frame, shape).padding(choiceDp(selected, 5.dp, 3.dp))) {
       Image(
           painterResource(icon.preview),
           contentDescription = if (locked) "${icon.label} icon, locked" else "${icon.label} icon",
@@ -223,7 +223,7 @@ internal fun AppIconTile(spec: SkinSpec, icon: com.thealgothrim.overworld.AppIco
     }
     Spacer(Modifier.height(6.dp))
     Box(
-        Modifier.fillMaxWidth().clip(nameShape).background(if (selected) spec.accent else spec.fg.copy(alpha = 0.08f)).padding(vertical = 5.dp),
+        Modifier.fillMaxWidth().clip(nameShape).background(choiceColor(selected, spec.accent, spec.fg.copy(alpha = 0.08f))).padding(vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
       SkinFitText(
@@ -323,7 +323,7 @@ private fun DetailTile(spec: SkinSpec, d: Detail, modifier: Modifier, onClick: (
           .pressScale(press)
           .heightIn(min = 60.dp)
           .clip(shape)
-          .background(if (lit) spec.accent else spec.fg.copy(alpha = 0.08f))
+          .background(choiceColor(lit, spec.accent, spec.fg.copy(alpha = 0.08f)))
           .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
           .padding(horizontal = 8.dp, vertical = 8.dp),
       horizontalAlignment = Alignment.CenterHorizontally,

@@ -175,17 +175,17 @@ private fun GameTab(spec: SkinSpec, label: String, on: Boolean, onClick: () -> U
   val tab = modifier.height(46.dp)
   when {
     spec.gta ->
-        Box(tab.background(if (on) Gta.RowSelected else Gta.Panel).clickable(onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-          Text(label.uppercase(), color = if (on) Color.Black else Gta.White, fontFamily = spec.title, fontSize = 14.sp, maxLines = 1)
+        Box(tab.background(choiceColor(on, Gta.RowSelected, Gta.Panel)).clickable(onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+          Text(label.uppercase(), color = choiceColor(on, Color.Black, Gta.White), fontFamily = spec.title, fontSize = 14.sp, maxLines = 1)
         }
     spec.vi -> {
       // The game's Settings tabs: slanted boxes, a faint fill and edge, the open one solid white.
       val shape = ViSlant
       Box(
-          tab.clip(shape).background(if (on) Color(0xFFF4F3F6) else Color(0x1AFFFFFF)).border(1.dp, if (on) Color(0xFFF4F3F6) else Color(0x40FFFFFF), shape).clickable(onClick = onClick).padding(horizontal = 14.dp),
+          tab.clip(shape).background(choiceColor(on, Color(0xFFF4F3F6), Color(0x1AFFFFFF))).border(1.dp, choiceColor(on, Color(0xFFF4F3F6), Color(0x40FFFFFF)), shape).clickable(onClick = onClick).padding(horizontal = 14.dp),
           contentAlignment = Alignment.Center,
       ) {
-        Text(label.uppercase(), color = if (on) Vi.OnSilver else Vi.White, fontFamily = Vi.condensedBold, fontSize = 17.sp, letterSpacing = 0.6.sp, maxLines = 1)
+        Text(label.uppercase(), color = choiceColor(on, Vi.OnSilver, Vi.White), fontFamily = Vi.condensedBold, fontSize = 17.sp, letterSpacing = 0.6.sp, maxLines = 1)
       }
     }
     // Algothrim: the site's pills, the open one crimson.
@@ -193,8 +193,8 @@ private fun GameTab(spec: SkinSpec, label: String, on: Boolean, onClick: () -> U
       val pill = RoundedCornerShape(percent = 50)
       Box(
           tab.clip(pill)
-              .background(if (on) com.thealgothrim.overworld.ui.algo.Algo.Crimson else Color(0x14FFFFFF))
-              .border(1.dp, if (on) com.thealgothrim.overworld.ui.algo.Algo.Crimson else Color(0x33FFFFFF), pill)
+              .background(choiceColor(on, com.thealgothrim.overworld.ui.algo.Algo.Crimson, Color(0x14FFFFFF)))
+              .border(1.dp, choiceColor(on, com.thealgothrim.overworld.ui.algo.Algo.Crimson, Color(0x33FFFFFF)), pill)
               .clickable(onClick = onClick)
               .padding(horizontal = 10.dp),
           contentAlignment = Alignment.Center,
@@ -316,7 +316,7 @@ fun IconPicker(spec: SkinSpec, icons: List<GameIcon>, selected: GameIcon, onPick
     icons.forEach { icon ->
       val on = icon == selected
       Box(
-          Modifier.size(46.dp).clip(shape).background(if (on) spec.accent else spec.fg.copy(alpha = 0.1f))
+          Modifier.size(46.dp).clip(shape).background(choiceColor(on, spec.accent, spec.fg.copy(alpha = 0.1f)))
               .then(if (spec.rdr && on) Modifier.border(1.5.dp, Rdr.White.copy(alpha = 0.8f)) else Modifier)
               .clickable { onPick(icon) },
           contentAlignment = Alignment.Center,
@@ -370,7 +370,7 @@ fun RouteSwatches(spec: SkinSpec, looks: List<com.thealgothrim.overworld.theme.T
       Column(Modifier.weight(1f).clip(shape).clickable { onPick(i) }) {
         Box(
             Modifier.fillMaxWidth().height(if (compact) 30.dp else 46.dp).clip(shape).background(look.ground)
-                .border(if (on) 3.dp else 1.dp, if (on) spec.accent else spec.fg.copy(alpha = 0.25f), shape),
+                .border(choiceDp(on, 3.dp, 1.dp), choiceColor(on, spec.accent, spec.fg.copy(alpha = 0.25f)), shape),
         ) {
           androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
             // A gentle bend, like a route round a corner: edge first, the line on top.
@@ -386,10 +386,10 @@ fun RouteSwatches(spec: SkinSpec, looks: List<com.thealgothrim.overworld.theme.T
         }
         Spacer(Modifier.height(6.dp))
         Box(
-            Modifier.fillMaxWidth().clip(shape).background(if (on) spec.accent else spec.fg.copy(alpha = 0.08f)).padding(vertical = 5.dp),
+            Modifier.fillMaxWidth().clip(shape).background(choiceColor(on, spec.accent, spec.fg.copy(alpha = 0.08f))).padding(vertical = 5.dp),
             contentAlignment = Alignment.Center,
         ) {
-          com.thealgothrim.overworld.ui.skin.SkinFitText(look.name, spec.title, spec.titleSize(if (spec.vi) 16.sp else 14.sp, 16.sp), if (on) spec.onAccent else spec.sub, spacing = spec.titleSpacing)
+          com.thealgothrim.overworld.ui.skin.SkinFitText(look.name, spec.title, spec.titleSize(if (spec.vi) 16.sp else 14.sp, 16.sp), choiceColor(on, spec.onAccent, spec.sub), spacing = spec.titleSpacing)
         }
       }
     }

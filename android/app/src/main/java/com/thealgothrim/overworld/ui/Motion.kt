@@ -6,6 +6,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -24,8 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -44,6 +48,8 @@ object Motion {
   const val SHORT = 150
   const val MEDIUM = 300
   const val LONG = 450
+  /** A pick's colour moving to its new place. */
+  const val CHOICE = 200
 
   /** Between the rows of a list coming in one after another, and the most rows that wait. */
   const val STAGGER = 35
@@ -154,3 +160,16 @@ fun Modifier.swapIn(key: Any?, rise: Int = 10): Modifier =
         translationY = (1f - p) * px
       }
     }
+
+/**
+ * A choice's fill, frame or ink (a world card, a tab, a detail turned on): eases across in 200 ms
+ * when picked instead of swapping in one frame, so the eye follows the pick to its new place.
+ */
+@Composable
+fun choiceColor(on: Boolean, onColor: Color, offColor: Color): Color =
+    animateColorAsState(if (on) onColor else offColor, tween(Motion.CHOICE, easing = Motion.Emphasized), label = "choice").value
+
+/** A choice's frame width or inset, eased with [choiceColor]. */
+@Composable
+fun choiceDp(on: Boolean, onDp: Dp, offDp: Dp): Dp =
+    animateDpAsState(if (on) onDp else offDp, tween(Motion.CHOICE, easing = Motion.Emphasized), label = "choiceDp").value

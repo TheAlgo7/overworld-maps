@@ -258,7 +258,7 @@ private fun MonthGrid(spec: SkinSpec, start: YearMonth, chosen: LocalDate, chang
                 val lit = date == chosen
                 val future = date > LocalDate.now()
                 Box(
-                    Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape).background(if (lit) spec.accent else spec.fg.copy(alpha = 0f)).then(if (!future) Modifier.clickable { onPick(date) } else Modifier),
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape).background(choiceColor(lit, spec.accent, spec.fg.copy(alpha = 0f))).then(if (!future) Modifier.clickable { onPick(date) } else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                   SkinText(day.toString(), spec.body, 15.sp, if (lit) spec.onAccent else if (future) spec.sub.copy(alpha = 0.4f) else spec.fg)

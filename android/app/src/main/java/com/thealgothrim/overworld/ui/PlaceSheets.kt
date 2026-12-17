@@ -222,9 +222,9 @@ private fun SavePanel(spec: SkinSpec, place: Place, saved: SavedState, onDone: (
 @Composable
 private fun ListToggleRow(spec: SkinSpec, name: String, icon: GameIcon, places: Int, on: Boolean, onClick: () -> Unit) {
   val shape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
-  val ink = if (on) spec.onAccent else spec.fg
+  val ink = choiceColor(on, spec.onAccent, spec.fg)
   Row(
-      Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(shape).background(if (on) spec.accent else spec.fg.copy(alpha = 0.08f)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+      Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(shape).background(choiceColor(on, spec.accent, spec.fg.copy(alpha = 0.08f))).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     GameIconView(icon, ink, Modifier.size(20.dp))

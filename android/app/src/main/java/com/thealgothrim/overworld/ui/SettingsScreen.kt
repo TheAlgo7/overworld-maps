@@ -277,7 +277,7 @@ private fun DisplayTab(phoneTheme: OverworldTheme, spec: SkinSpec, selected: Str
   // shows, the route, the app icon. Distance units went to Navigation, beside the speedometer.
   SkinSectionTitle(spec, "World")
   Gap(6)
-  ThemeGrid(spec, theme.id, gap = 10.dp) { if (car) store.selectCar(it) else store.select(it) }
+  ThemeGrid(spec, theme.id, gap = 10.dp) { if (car) store.selectCar(it) else WorldSwitch.select(it) }
   if (theme.timeOfDay) {
     Gap(6)
     val now = (variant ?: "day").replaceFirstChar { it.uppercase() }

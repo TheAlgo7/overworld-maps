@@ -162,11 +162,11 @@ fun GtaMenuRow(
     labelColor: Color? = null,
     hint: String? = null,
 ) {
-  val fg = if (selected) Color.Black else Gta.White
+  val fg = com.thealgothrim.overworld.ui.choiceColor(selected, Color.Black, Gta.White)
   Row(
       Modifier.fillMaxWidth()
           .height(42.dp)
-          .background(if (selected) Gta.RowSelected else Gta.Panel)
+          .background(com.thealgothrim.overworld.ui.choiceColor(selected, Gta.RowSelected, Gta.Panel))
           .clickable(onClick = onClick)
           .padding(horizontal = 10.dp),
       verticalAlignment = Alignment.CenterVertically,

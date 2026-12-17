@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    com.thealgothrim.overworld.ui.WorldSwitch.attach(this)
     AppModule.init(this)
     AppModule.ferrostarCore.spokenInstructionObserver = AppModule.spokenInstructions
     createFerrostarLogger()
@@ -101,11 +102,18 @@ class MainActivity : ComponentActivity() {
                   androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(com.thealgothrim.overworld.ui.Motion.MEDIUM, easing = com.thealgothrim.overworld.ui.Motion.Exit), targetScale = 1.04f),
               label = "tour",
           ) { com.thealgothrim.overworld.ui.IntroScreen(theme) }
+          com.thealgothrim.overworld.ui.WorldSwitchOverlay()
         }
       }
     }
     // Not again after the screen is rebuilt (dark mode switched, say): the place is already shown.
     if (savedInstanceState == null) openPlace(intent)
+  }
+
+  /** Notes where each touch starts, so a world switch opens from the tapped picture. */
+  override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+    if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) com.thealgothrim.overworld.ui.WorldSwitch.touched(ev.x, ev.y)
+    return super.dispatchTouchEvent(ev)
   }
 
   override fun onNewIntent(intent: Intent) {
