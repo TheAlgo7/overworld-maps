@@ -850,6 +850,10 @@ class OverworldViewModel :
           .distinctUntilChanged()
           .stateIn(viewModelScope, SharingStarted.Eagerly, carVariantFor(AppModule.themeStore.carTheme.value, AppModule.themeStore.carMapTime.value, carDark.value))
 
+  /** The ground colour [theme]'s map shows now (GTA VI's night one after dark): a world switch opens in it. */
+  fun landNow(theme: OverworldTheme): androidx.compose.ui.graphics.Color =
+      variantFor(theme, AppModule.themeStore.mapTime.value)?.let { theme.variants[it]?.land } ?: theme.land
+
   private fun variantFor(theme: OverworldTheme, time: MapTime): String? =
       if (!theme.timeOfDay) null else time.variant(sunPhase())
 

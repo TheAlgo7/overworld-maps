@@ -102,7 +102,6 @@ class MainActivity : ComponentActivity() {
                   androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(com.thealgothrim.overworld.ui.Motion.MEDIUM, easing = com.thealgothrim.overworld.ui.Motion.Exit), targetScale = 1.04f),
               label = "tour",
           ) { com.thealgothrim.overworld.ui.IntroScreen(theme) }
-          com.thealgothrim.overworld.ui.WorldSwitchOverlay()
         }
       }
     }

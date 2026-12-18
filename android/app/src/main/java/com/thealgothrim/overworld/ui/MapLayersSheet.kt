@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -186,7 +188,13 @@ internal fun ThemeCard(
   // GTA VI's cards are rounded like the rest of its glass.
   val shape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
   Column(modifier.clickable(onClick = onClick)) {
-    Box(Modifier.fillMaxWidth().aspectRatio(400f / 230f).clip(shape).border(choiceDp(selected, 3.dp, 1.dp), frame, shape)) {
+    val corner = with(androidx.compose.ui.platform.LocalDensity.current) { (if (spec.rounded) 10.dp else 0.dp).toPx() }
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(400f / 230f)
+            // Where this world's picture sits, so picking it zooms the picture into the world.
+            .onGloballyPositioned { WorldSwitch.card(t.id, it.boundsInWindow(), corner) }
+            .clip(shape).border(choiceDp(selected, 3.dp, 1.dp), frame, shape)
+    ) {
       WorldArt(t, Modifier.fillMaxSize().padding(choiceDp(selected, 3.dp, 1.dp)))
     }
     Spacer(Modifier.height(6.dp))
