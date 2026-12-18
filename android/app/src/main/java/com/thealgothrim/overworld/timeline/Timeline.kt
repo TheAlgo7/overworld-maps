@@ -140,6 +140,12 @@ class TimelineStore(context: Context) : SQLiteOpenHelper(context, "timeline.db",
         }
       }
 
+  /** Every car and bike drive's distance in metres, all time (a move with no mode is a drive, as in [totals]). */
+  @Synchronized fun drivenMetres(): Double =
+      readableDatabase.rawQuery("SELECT COALESCE(SUM(metres), 0) FROM seg WHERE move = 1 AND (mode IS NULL OR mode IN ('CAR', 'BIKE'))", null).use {
+        if (it.moveToFirst()) it.getDouble(0) else 0.0
+      }
+
   /** The newest piece, to carry on from when the app starts again. */
   fun last(): Segment? = query(null, null, "start DESC", "1").firstOrNull()
 

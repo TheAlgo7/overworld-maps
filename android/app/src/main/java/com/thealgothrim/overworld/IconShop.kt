@@ -60,6 +60,9 @@ class IconShop(context: Context) : PurchasesUpdatedListener {
   /** Play's price for each product, in the buyer's currency. Empty until Play answers, and on a build not from Play. */
   val prices: StateFlow<Map<String, String>> = _prices.asStateFlow()
 
+  /** The Play copy, which alone can sell: a GitHub or adb install is told to get it from Play. */
+  val fromPlay: Boolean = context.installedFromPlay()
+
   private val details = mutableMapOf<String, ProductDetails>()
 
   private val client =

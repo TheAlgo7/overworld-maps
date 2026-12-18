@@ -45,15 +45,7 @@ class UpdateCheck(private val context: Context, private val http: OkHttpClient) 
     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
   }
 
-  private fun fromPlay(): Boolean {
-    val installer =
-        runCatching {
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
-              else @Suppress("DEPRECATION") context.packageManager.getInstallerPackageName(context.packageName)
-            }
-            .getOrNull()
-    return installer == PLAY
-  }
+  private fun fromPlay(): Boolean = context.installedFromPlay()
 
   private suspend fun fromPlayStore(): UpdateInfo? {
     val info =
@@ -77,7 +69,6 @@ class UpdateCheck(private val context: Context, private val http: OkHttpClient) 
 
   companion object {
     private const val TAG = "UpdateCheck"
-    private const val PLAY = "com.android.vending"
     private const val LATEST = "https://api.github.com/repos/TheAlgo7/overworld-maps/releases/latest"
     private const val RELEASES = "https://github.com/TheAlgo7/overworld-maps/releases/latest"
     private const val EVERY_MS = 6 * 60 * 60 * 1000L
@@ -94,3 +85,11 @@ class UpdateCheck(private val context: Context, private val http: OkHttpClient) 
     }
   }
 }
+
+/** Whether this copy came from Google Play (not GitHub, adb or another store). */
+fun Context.installedFromPlay(): Boolean =
+    runCatching {
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) packageManager.getInstallSourceInfo(packageName).installingPackageName
+          else @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)
+        }
+        .getOrNull() == "com.android.vending"

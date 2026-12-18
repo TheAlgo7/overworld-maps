@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Kilometres driven in each world, for the icons that unlock as you drive (his idea, 16 Dec 2026:
  * three icons per world, tier 1 first; see Work/Ongoing Apps Assets/Overworld Maps/New Icons). Counted from 0.7.2 on,
- * before the art is in, so the first icons unlock on the day they ship for anyone who drove.
+ * plus the Timeline's drives from before it for the all-worlds icons ([creditEarlier]).
  *
  * A stretch counts for the world on the car screen when Android Auto is up, else the phone's. Only
  * real driving: a fix accurate to 30 m, moving at 10 km/h or more, and no jump a car couldn't make
@@ -43,12 +43,37 @@ class WorldOdometer(context: Context) {
   val totalKm: Double
     get() = _km.value.values.sum()
 
+  /**
+   * Once: driving from before the odometer, out of the Timeline (on the phone since 0.6.0), so people
+   * who drove before 0.7.2 aren't starting from zero (his ask, 18 Dec). It goes under [EARLIER],
+   * which only the all-worlds icons read: the Timeline never kept which world was on, and a guess
+   * would hand out a world's icons for driving done in another. [timelineMetres] is every drive the
+   * Timeline holds; what the odometer has counted since is taken off, so nothing counts twice.
+   */
+  @Synchronized
+  fun creditEarlier(timelineMetres: Double) {
+    if (prefs.getBoolean(KEY_EARLIER_DONE, false)) return
+    val km = earlierKm(timelineMetres, _km.value.filterKeys { it != EARLIER }.values.sum())
+    if (km >= 0.1) _km.value = _km.value + (EARLIER to km)
+    prefs.edit {
+      if (km >= 0.1) putFloat(EARLIER, km.toFloat())
+      putBoolean(KEY_EARLIER_DONE, true)
+    }
+  }
+
   companion object {
+    /** Not a world: kilometres from the Timeline before the odometer, for the all-worlds icons only. */
+    const val EARLIER = "earlier"
+    private const val KEY_EARLIER_DONE = "earlier_done"
+
     /** Kilometres in one world for its tier 1, 2 and 3 icons: a few days, two weeks, a month or two. */
     val WORLD_TIERS = listOf(50.0, 250.0, 1_000.0)
 
     /** The Overworld set belongs to no world: kilometres in all of them together. */
     val ALL_TIERS = listOf(100.0, 500.0, 2_000.0)
+
+    /** Kilometres to credit from the Timeline's [timelineMetres] when the odometer already has [countedKm]. */
+    fun earlierKm(timelineMetres: Double, countedKm: Double): Double = (timelineMetres / 1000.0 - countedKm).coerceAtLeast(0.0)
 
     /** Tiers (1 to 3) unlocked at [km]. */
     fun tiersUnlocked(km: Double, tiers: List<Double> = WORLD_TIERS): Int = tiers.count { km >= it }

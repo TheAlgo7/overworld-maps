@@ -401,7 +401,10 @@ private fun AppIconRow(
   }
   Gap(6)
   val driven = row.first().driven(km)
-  val done = "%,d km driven ${if (row.first().world == null) "in all worlds" else "here"}".format(driven.toInt())
+  val earlier = if (row.first().world == null) (km[com.thealgothrim.overworld.WorldOdometer.EARLIER] ?: 0.0).toInt() else 0
+  val done =
+      "%,d km driven ${if (row.first().world == null) "in all worlds" else "here"}".format(driven.toInt()) +
+          if (earlier > 0) ", %,d of them from your Timeline".format(earlier) else ""
   val next = row.filter { !it.unlocked(km, owned) }.minByOrNull { it.tier }
   SkinText(if (next == null) "$done. All unlocked." else "$done. ${next.label} at %,d km.".format(next.unlockKm!!.toInt()), spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = 2)
 }
@@ -438,7 +441,9 @@ private fun UnlockPanel(spec: SkinSpec, icon: AppIcon, km: Map<String, Double>, 
         allPrice?.let { SkinSecondaryButton(spec, "Every icon for $it", { buy(com.thealgothrim.overworld.IconProducts.ALL) }, Modifier.fillMaxWidth()) }
       }
       SkinText("A one-time purchase through Google Play, yours on any phone you sign in to. It helps keep Overworld free, with no ads.", spec.body, 12.sp, spec.sub, Modifier.padding(top = 8.dp), maxLines = 3)
-    } else {
+    } else if (!AppModule.iconShop.fromPlay) {
+      // Only off Play: on the Play copy with no prices (sales not open yet, or Play unreachable) the
+      // line read as if it were the wrong copy (18 Dec).
       SkinText("Unlocking early works in Overworld from Google Play.", spec.body, 12.sp, spec.sub, Modifier.padding(top = 6.dp), maxLines = 2)
     }
   }

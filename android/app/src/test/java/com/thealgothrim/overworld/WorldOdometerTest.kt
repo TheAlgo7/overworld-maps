@@ -26,4 +26,21 @@ class WorldOdometerTest {
     assertEquals(0.0, WorldOdometer.driven(500.0, 31.0, 16.0, 5.0), 0.0)
     assertEquals(0.0, WorldOdometer.driven(400.0, 1.0, null, 5.0), 0.0)
   }
+
+  @Test
+  fun timelineDrivesFromBeforeTheOdometerCountOnceAndOnlyForAllWorlds() {
+    // 320 km in the Timeline, 20 km of it already counted by the odometer since 0.7.2: 300 km more.
+    assertEquals(300.0, WorldOdometer.earlierKm(320_000.0, 20.0), 1e-9)
+    // The odometer already holds more than the Timeline (Timeline was off): nothing, never negative.
+    assertEquals(0.0, WorldOdometer.earlierKm(5_000.0, 12.0), 0.0)
+
+    val km = mapOf("gta5" to 10.0, WorldOdometer.EARLIER to 300.0)
+    val cartographer = AppIcon.entries.first { it.world == null && it.tier == 1 }
+    val gta5First = AppIcon.entries.first { it.world == "gta5" && it.tier == 1 }
+    assertEquals(310.0, cartographer.driven(km), 1e-9)
+    assertEquals(true, cartographer.unlocked(km))
+    // A world's icons read only that world: the Timeline never said which world was on.
+    assertEquals(10.0, gta5First.driven(km), 1e-9)
+    assertEquals(false, gta5First.unlocked(km))
+  }
 }

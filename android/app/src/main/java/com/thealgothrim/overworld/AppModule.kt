@@ -99,9 +99,17 @@ object AppModule {
         cameraBook.refresh()
       }
     }
+    // Drives from before the icon odometer, once, for the all-worlds icons.
+    if (!earlierCredited) {
+      earlierCredited = true
+      kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        runCatching { odometer.creditEarlier(timeline.store.drivenMetres()) }
+      }
+    }
   }
 
   private var cameraBookStarted = false
+  private var earlierCredited = false
   private var mapClientSet = false
 
   /** Kilometres per world, for the icons that unlock as you drive. */
