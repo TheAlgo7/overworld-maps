@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,13 +70,19 @@ fun <T> ChoiceRow(spec: SkinSpec, options: List<T>, selected: T, label: (T) -> S
     // "MONT"): they go on to a second row there instead. At normal text it's always one row.
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val asked = spec.titleSize(if (spec.vi) 15.sp else 14.sp, 15.sp)
     val perRow =
         if (density.fontScale <= 1.15f) options.size
         else androidx.compose.runtime.remember(words, style, maxWidth, density) {
-          val widest = words.maxOf { measurer.measure(it, style.copy(fontSize = 9.sp), softWrap = false, maxLines = 1).size.width }
-          (1..options.size).map { rows -> (options.size + rows - 1) / rows }.firstOrNull { widest <= with(density) { chip(it).toPx() } } ?: 1
+          fun fitting(size: androidx.compose.ui.unit.TextUnit): Int {
+            val widest = words.maxOf { measurer.measure(it, style.copy(fontSize = size), softWrap = false, maxLines = 1).size.width }
+            return (1..options.size).map { rows -> (options.size + rows - 1) / rows }.firstOrNull { widest <= with(density) { chip(it).toPx() } } ?: 1
+          }
+          // Four or five across wrap as soon as a word would shrink by more than a tenth, but no
+          // further than three across for that alone: below that only so a word isn't cut.
+          minOf(fitting(9.sp), if (options.size > 3) fitting(asked * 0.9f).coerceAtLeast(3) else options.size)
         }
-    val textSize = if (!sameSize) null else sharedFitSize(words, style, chip(perRow), spec.titleSize(if (spec.vi) 15.sp else 14.sp, 15.sp))
+    val textSize = if (!sameSize) null else sharedFitSize(words, style, chip(perRow), asked)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       options.chunked(perRow).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,7 +204,7 @@ private fun GameTab(spec: SkinSpec, label: String, on: Boolean, onClick: () -> U
       // The game's Settings tabs: slanted boxes, a faint fill and edge, the open one solid white.
       val shape = ViSlant
       Box(
-          tab.clip(shape).background(choiceColor(on, Vi.TabOpen, Color(0x1AFFFFFF))).border(1.dp, choiceColor(on, Vi.TabOpen, Color(0x40FFFFFF)), shape).clickable(onClick = onClick).padding(horizontal = 14.dp),
+          tab.clip(shape).background(choiceColor(on, Vi.TabOpen, Shade.White10)).border(1.dp, choiceColor(on, Vi.TabOpen, Shade.White25), shape).clickable(onClick = onClick).padding(horizontal = 14.dp),
           contentAlignment = Alignment.Center,
       ) {
         SkinFitText(label.uppercase(), Vi.condensedBold, 17.sp, choiceColor(on, Vi.OnSilver, Vi.White), spacing = 0.6.sp, minSize = 11.sp)
@@ -208,8 +215,8 @@ private fun GameTab(spec: SkinSpec, label: String, on: Boolean, onClick: () -> U
       val pill = RoundedCornerShape(percent = 50)
       Box(
           tab.clip(pill)
-              .background(choiceColor(on, com.thealgothrim.overworld.ui.algo.Algo.Crimson, Color(0x14FFFFFF)))
-              .border(1.dp, choiceColor(on, com.thealgothrim.overworld.ui.algo.Algo.Crimson, Color(0x33FFFFFF)), pill)
+              .background(choiceColor(on, com.thealgothrim.overworld.ui.algo.Algo.Crimson, Shade.White08))
+              .border(1.dp, choiceColor(on, com.thealgothrim.overworld.ui.algo.Algo.Crimson, Shade.White20), pill)
               .clickable(onClick = onClick)
               .padding(horizontal = 10.dp),
           contentAlignment = Alignment.Center,

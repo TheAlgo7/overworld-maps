@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -337,7 +338,7 @@ private fun RdrLetter(letter: String, at: DpOffset, size: Int, light: Boolean = 
                 fontSize = size.sp,
                 // On the corner dial's dark glass: paper letters with a dark halo.
                 color = if (light) PAPER else Rdr.OffBlack,
-                shadow = Shadow(color = if (light) Color(0xCC000000) else Color(0xE6E3CCA6), offset = Offset.Zero, blurRadius = 7f),
+                shadow = Shadow(color = if (light) Shade.Black80 else Color(0xE6E3CCA6), offset = Offset.Zero, blurRadius = 7f),
             ),
     )
   }
@@ -355,7 +356,7 @@ private fun RdrNorthArrow(n: DpOffset, north: Double, light: Boolean = false) {
     val dp = density
     // Distances out from the letter's centre, in dp.
     fun y(r: Float) = c - r * dp
-    val halo = if (light) Color(0x99000000) else Color(0xE6E3CCA6)
+    val halo = if (light) Shade.Black60 else Color(0xE6E3CCA6)
     val ink = if (light) PAPER else Rdr.OffBlack
     val head =
         Path().apply {

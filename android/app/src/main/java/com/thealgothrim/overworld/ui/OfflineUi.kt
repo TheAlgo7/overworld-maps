@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -77,7 +78,7 @@ fun BoxScope.OfflineAreaPicker(spec: SkinSpec, mapState: NavigationMapState, sug
       val top = FRAME_TOP.toPx()
       val right = size.width - FRAME_SIDE.toPx()
       val bottom = size.height - FRAME_BOTTOM.toPx()
-      val shade = Color(0x99000000)
+      val shade = Shade.Black60
       drawRect(shade, Offset.Zero, Size(size.width, top))
       drawRect(shade, Offset(0f, bottom), Size(size.width, size.height - bottom))
       drawRect(shade, Offset(0f, top), Size(left, bottom - top))

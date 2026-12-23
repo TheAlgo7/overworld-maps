@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui.rdr
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -62,6 +63,8 @@ import com.thealgothrim.overworld.ui.sectionHeading
 
 /** RDR2 UI colours from the game's colors.xml. */
 object Rdr {
+  /** The tint of the car screen's glass drive card. */
+  val CarGlass = Color(0xB01C1712)
   val White = Color(0xFFE6E6E6)
   val GreyLight = Color(0xFFD5D3D2)
   val Grey = Color(0xFFACA8A6)
@@ -196,7 +199,7 @@ fun RdrMenuRow(
 /** The selection box: a dark fill with a hand-drawn looking off-white frame. */
 fun Modifier.roughBox(): Modifier =
     this.drawBehind {
-      drawRect(Color(0x66000000))
+      drawRect(Shade.Black40)
       val w = 1.4.dp.toPx()
       val jitter = listOf(Offset(0f, 0f), Offset(1.2f, -0.8f), Offset(-0.9f, 1f))
       jitter.forEachIndexed { i, o ->
@@ -252,7 +255,7 @@ fun RdrCore(fraction: Float, icon: CoreIcon, modifier: Modifier = Modifier, ring
     val s = size.minDimension
     val c = Offset(size.width / 2f, size.height / 2f)
     val stroke = s * 0.09f
-    drawCircle(Color(0x99000000), s / 2f, c)
+    drawCircle(Shade.Black60, s / 2f, c)
     drawCircle(Rdr.GreyDark.copy(alpha = 0.7f), s / 2f - stroke / 2f, c, style = Stroke(width = stroke))
     drawArc(
         ring,

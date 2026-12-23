@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,7 +48,7 @@ fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, se
   StatusBars.Over(darkBehind = true)
   val scrim =
       when (theme.skin) {
-        Skin.GTA -> Color(0xEB000000)
+        Skin.GTA -> Shade.Black92
         // GTA VI's menus are solid: the pause menu's slate, or Settings' violet ([settings]).
         Skin.GTA6 -> com.thealgothrim.overworld.ui.vi.Vi.Slate
         Skin.RDR -> Color(0xF0080706)

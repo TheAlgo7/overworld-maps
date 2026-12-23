@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui.algo
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,6 +50,8 @@ import com.thealgothrim.overworld.ui.sectionHeading
  * Unbounded (the site's headings), everything else in Montserrat (its body text).
  */
 object Algo {
+  /** The tint of the car screen's glass drive card. */
+  val CarGlass = Color(0xA60A0A0B)
   val White = Color(0xFFF2F2F2)
   /** The site's body text, hsl(0, 0%, 75%). */
   val Sub = Color(0xFFBFBFBF)
@@ -65,7 +68,7 @@ object Algo {
   val Alert = Color(0xFFFF3B5F)
   val Raised = Color(0xFF16161A)
   val Black = Color(0xFF000000)
-  val Hairline = Color(0x1AFFFFFF)
+  val Hairline = Shade.White10
 
   /** The site's cards are rounded; its buttons are fully round. */
   val corner = 18.dp
@@ -93,7 +96,7 @@ object Algo {
       com.thealgothrim.overworld.ui.vi.RoundLook(
           fg = White, sub = Sub, tile = Crimson, onTile = Color.White, heavy = displayBold, text = sansMedium, street = sansSemiBold,
           label = sansSemiBold, upperLabels = false, big = displayBold, bigSpacing = 0.sp, upperBig = false,
-          band = Color(0xD9000000), glow = Crimson, track = Color(0x26FFFFFF),
+          band = Shade.Black85, glow = Crimson, track = Shade.White15,
       )
 
   /** The menus' backdrop: black, lit from the top corner by a soft crimson glow (the hero's light). */
@@ -220,7 +223,7 @@ fun AlgoPrompts(prompts: List<AlgoPrompt>, modifier: Modifier = Modifier) {
       Row(
           Modifier.clip(RoundedCornerShape(percent = 50))
               .background(Algo.Panel)
-              .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(percent = 50))
+              .border(1.dp, Shade.White20, RoundedCornerShape(percent = 50))
               .clickable(onClick = p.onClick)
               .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
           verticalAlignment = Alignment.CenterVertically,

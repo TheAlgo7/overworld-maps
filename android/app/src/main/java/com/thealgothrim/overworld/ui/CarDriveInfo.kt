@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,16 +90,16 @@ fun CarDriveInfo(theme: OverworldTheme, uiState: NavigationUiState, extras: Rout
 fun Modifier.carGlass(skin: Skin, shape: Shape = RoundedCornerShape(20.dp)): Modifier {
   val tint =
       when (skin) {
-        Skin.GTA -> Color(0xA6101012)
-        Skin.GTA6 -> Color(0x9E24122C)
-        Skin.RDR -> Color(0xB01C1712)
-        Skin.ALGO -> Color(0xA60A0A0B)
+        Skin.GTA -> com.thealgothrim.overworld.ui.gta.Gta.CarGlass
+        Skin.GTA6 -> com.thealgothrim.overworld.ui.vi.Vi.CarGlass
+        Skin.RDR -> com.thealgothrim.overworld.ui.rdr.Rdr.CarGlass
+        Skin.ALGO -> com.thealgothrim.overworld.ui.algo.Algo.CarGlass
       }
-  return this.outerShadow(shape, blur = 14.dp, drop = 3.dp, color = Color(0x66000000))
+  return this.outerShadow(shape, blur = 14.dp, drop = 3.dp, color = Shade.Black40)
       .clip(shape)
       .background(tint)
       .background(Brush.verticalGradient(0f to Color(0x2EFFFFFF), 0.45f to Color(0x08FFFFFF), 1f to Color.Transparent))
-      .border(1.dp, Brush.verticalGradient(0f to Color(0x8CFFFFFF), 0.5f to Color(0x26FFFFFF), 1f to Color(0x14FFFFFF)), shape)
+      .border(1.dp, Brush.verticalGradient(0f to Color(0x8CFFFFFF), 0.5f to Shade.White15, 1f to Shade.White08), shape)
 }
 
 /**

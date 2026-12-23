@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +43,7 @@ internal fun Modifier.instrument(spec: SkinSpec, rail: Boolean = false, inset: B
       spec.rdr -> shadow(8.dp, androidx.compose.ui.graphics.RectangleShape, clip = false)
           .background(com.thealgothrim.overworld.ui.rdr.Rdr.OffBlack)
           .border(1.5.dp, com.thealgothrim.overworld.ui.rdr.Rdr.Grey.copy(alpha = 0.7f))
-      else -> shadow(8.dp, androidx.compose.ui.graphics.RectangleShape, clip = false).background(Color(0xE6000000))
+      else -> shadow(8.dp, androidx.compose.ui.graphics.RectangleShape, clip = false).background(Shade.Black90)
     }
 
 @Composable

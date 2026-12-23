@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui.gta
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -61,9 +62,13 @@ import com.thealgothrim.overworld.ui.sectionHeading
 
 /** GTA V HUD colours (the game's HUD_COLOUR_* values) and panel tones. */
 object Gta {
+  /** The tint of the car screen's glass drive card. */
+  val CarGlass = Color(0xA6101012)
   val White = Color(0xFFFEFEFE)
   val Yellow = Color(0xFFF0C850)
   val Waypoint = Color(0xFFA44CF2)
+  /** Buttons and picked chips: the waypoint purple a touch deeper, so white words on it read (4.6 to 1, was 4.3). */
+  val PurpleFill = Color(0xFF9D49E8)
   val WaypointDark = Color(0xFF522679)
   /** The purple for small text and marks on black. */
   val PurpleText = Color(0xFFC89AFF)
@@ -228,7 +233,7 @@ data class GtaPrompt(val key: String, val label: String, val onClick: () -> Unit
 @Composable
 fun GtaInstructionalButtons(prompts: List<GtaPrompt>, modifier: Modifier = Modifier) {
   Row(
-      modifier.background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
+      modifier.background(Shade.Black60, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
       horizontalArrangement = Arrangement.spacedBy(6.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -256,7 +261,7 @@ fun GtaInstructionalButtons(prompts: List<GtaPrompt>, modifier: Modifier = Modif
 @Composable
 fun GtaHudBars(green: Float, blue: Float, modifier: Modifier = Modifier) {
   Row(
-      modifier.height(10.dp).background(Color(0x99000000)).padding(2.dp),
+      modifier.height(10.dp).background(Shade.Black60).padding(2.dp),
       horizontalArrangement = Arrangement.spacedBy(3.dp),
   ) {
     Bar(Gta.Health, green, Modifier.weight(0.62f))

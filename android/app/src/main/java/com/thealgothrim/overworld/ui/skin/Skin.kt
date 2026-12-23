@@ -143,7 +143,7 @@ val OverworldTheme.spec: SkinSpec
       when (skin) {
         Skin.GTA ->
             SkinSpec(
-                skin, Gta.White, Gta.Grey, hudAccent, Gta.WaypointDark, hudGood, Color(0xD9000000),
+                skin, Gta.White, Gta.Grey, Gta.PurpleFill, Gta.WaypointDark, hudGood, Shade.Black85,
                 title = GameFonts.menu, body = GameFonts.menu, big = GameFonts.price, number = GameFonts.condensed,
                 upperTitles = false,
             )
@@ -183,7 +183,9 @@ fun SkinText(
   Text(
       text,
       modifier = modifier,
-      maxLines = maxLines,
+      // A paragraph (three lines or more) gets twice the room once the phone's text is enlarged, so
+      // its last words aren't cut.
+      maxLines = if (maxLines >= 3 && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) maxLines * 2 else maxLines,
       overflow = TextOverflow.Ellipsis,
       style = TextStyle(fontFamily = font, fontSize = size, color = color, letterSpacing = spacing, lineHeight = size * 1.2f),
   )
@@ -306,7 +308,7 @@ private fun Modifier.mapButtonFace(spec: SkinSpec, shape: androidx.compose.ui.gr
     this.then(if (spec.rounded) Modifier.outerShadow(shape, blur = 6.dp, drop = 1.5.dp) else Modifier.shadow(8.dp, shape, clip = false))
         .background(
             when (spec.skin) {
-              Skin.GTA -> Color(0xE6000000)
+              Skin.GTA -> Shade.Black90
               Skin.GTA6 -> Vi.Glass
               Skin.RDR -> Rdr.OffBlack
               Skin.ALGO -> Algo.Panel
@@ -318,7 +320,7 @@ private fun Modifier.mapButtonFace(spec: SkinSpec, shape: androidx.compose.ui.gr
               Skin.GTA -> Modifier
               Skin.GTA6 -> Modifier.border(1.dp, Vi.Hairline, shape)
               Skin.RDR -> Modifier.border(1.5.dp, Rdr.Grey.copy(alpha = 0.7f), shape)
-              Skin.ALGO -> Modifier.border(1.dp, Color(0x26FFFFFF), shape)
+              Skin.ALGO -> Modifier.border(1.dp, Shade.White15, shape)
             }
         )
         .clip(shape)
@@ -363,11 +365,11 @@ fun SkinSecondaryButton(spec: SkinSpec, label: String, onClick: () -> Unit, modi
           .height(50.dp)
           .then(
               when (spec.skin) {
-                Skin.GTA -> Modifier.background(Color(0x26FFFFFF)).border(1.dp, spec.fg.copy(alpha = 0.25f))
-                Skin.GTA6 -> Modifier.clip(RoundedCornerShape(Vi.corner)).background(Color(0x1FFFFFFF)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(Vi.corner))
-                Skin.RDR -> Modifier.background(Color(0x33000000)).border(1.dp, spec.fg.copy(alpha = 0.6f))
+                Skin.GTA -> Modifier.background(Shade.White15).border(1.dp, spec.fg.copy(alpha = 0.25f))
+                Skin.GTA6 -> Modifier.clip(RoundedCornerShape(Vi.corner)).background(Shade.White12).border(1.dp, Shade.White20, RoundedCornerShape(Vi.corner))
+                Skin.RDR -> Modifier.background(Shade.Black20).border(1.dp, spec.fg.copy(alpha = 0.6f))
                 // The site's other button: a dark pill with a grey edge.
-                Skin.ALGO -> Modifier.clip(RoundedCornerShape(percent = 50)).background(Color(0x14FFFFFF)).border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(percent = 50))
+                Skin.ALGO -> Modifier.clip(RoundedCornerShape(percent = 50)).background(Shade.White08).border(1.dp, Shade.White25, RoundedCornerShape(percent = 50))
               }
           )
           .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
@@ -429,7 +431,7 @@ fun SkinRow(
     trailing: String? = null,
 ) {
   val fg = when { highlighted && spec.gta -> Color.Black; highlighted && spec.vi -> Vi.OnSilver; else -> spec.fg }
-  val sub = when { highlighted && spec.gta -> Gta.OnRowSub; highlighted && spec.vi -> Vi.OnSilver.copy(alpha = 0.7f); else -> spec.sub }
+  val sub = when { highlighted && spec.gta -> Gta.OnRowSub; highlighted && spec.vi -> Vi.OnSilver; else -> spec.sub }
   val press = rememberPress(0.985f)
   Row(
       Modifier.then(if (onClick != null) Modifier.pressScale(press) else Modifier).fillMaxWidth()
@@ -441,7 +443,7 @@ fun SkinRow(
                 highlighted && spec.vi -> Modifier.background(Vi.Silver)
                 // Algothrim: the crimson bar.
                 highlighted && spec.algo -> Modifier.background(Algo.Selected)
-                highlighted -> Modifier.background(Color(0x40000000)).border(1.5.dp, Rdr.White.copy(alpha = 0.9f))
+                highlighted -> Modifier.background(Shade.Black25).border(1.5.dp, Rdr.White.copy(alpha = 0.9f))
                 else -> Modifier
               }
           )
@@ -472,7 +474,7 @@ fun SkinDivider(spec: SkinSpec, modifier: Modifier = Modifier) {
     if (spec.vi || spec.algo) {
       drawLine(Vi.Hairline, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
     } else if (spec.gta) {
-      drawLine(Color(0x33FFFFFF), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+      drawLine(Shade.White20, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
     } else {
       drawLine(Rdr.Grey.copy(alpha = 0.45f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
       val c = Offset(size.width / 2f, y)

@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,7 +88,7 @@ fun CardDivider(spec: SkinSpec, modifier: Modifier = Modifier) {
       modifier.fillMaxWidth()
           .padding(horizontal = when (spec.skin) { Skin.GTA -> 0.dp; Skin.GTA6, Skin.ALGO -> 16.dp; Skin.RDR -> 5.dp })
           .height(1.dp)
-          .background(when (spec.skin) { Skin.GTA -> Color(0x24FFFFFF); Skin.GTA6, Skin.ALGO -> Color(0x1FFFFFFF); Skin.RDR -> Rdr.Grey.copy(alpha = 0.35f) })
+          .background(when (spec.skin) { Skin.GTA -> Color(0x24FFFFFF); Skin.GTA6, Skin.ALGO -> Shade.White12; Skin.RDR -> Rdr.Grey.copy(alpha = 0.35f) })
   )
 }
 
@@ -207,7 +208,7 @@ fun SpeedCircle(spec: SkinSpec, speed: SpeedNow, size: Dp, modifier: Modifier = 
     if (limit != null) {
       val at = size * BADGE_AT - badge / 2
       // A dark collar cuts the badge out of the circle's rim so the two read as separate signs.
-      Box(Modifier.padding(start = at, top = at).size(badge).background(Color(0xCC000000), CircleShape).padding(1.5.dp)) {
+      Box(Modifier.padding(start = at, top = at).size(badge).background(Shade.Black80, CircleShape).padding(1.5.dp)) {
         LimitSign(spec, limit, speed.over, badge - 3.dp, Modifier)
       }
     }

@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -414,9 +415,9 @@ private fun SheetIconButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit,
       Modifier.size(48.dp).semantics { contentDescription = label }
           .then(
               when {
-                spec.rounded -> Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x1FFFFFFF))
-                spec.gta -> Modifier.background(Color(0x26FFFFFF))
-                else -> Modifier.background(Color(0x33000000))
+                spec.rounded -> Modifier.clip(RoundedCornerShape(12.dp)).background(Shade.White12)
+                spec.gta -> Modifier.background(Shade.White15)
+                else -> Modifier.background(Shade.Black20)
               }
           )
           .clickable(onClick = onClick),

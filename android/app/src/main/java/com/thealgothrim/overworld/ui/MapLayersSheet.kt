@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -85,7 +86,7 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
   Box(
       Modifier.fillMaxSize()
           .entrance(rise = 0)
-          .background(Color(0x66000000))
+          .background(Shade.Black40)
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
   )
   Column(

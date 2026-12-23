@@ -47,7 +47,7 @@ fun RdrCursor(camera: CameraState, at: GeographicCoordinate, label: String, lift
       val gap = 11.dp.toPx()
       val len = 13.dp.toPx()
       val w = 2.5.dp.toPx()
-      val red = Color(0xFFCC0000)
+      val red = Rdr.Red
       val edge = Color(0x991B1A1A)
       for ((dx, dy) in listOf(0f to -1f, 1f to 0f, 0f to 1f, -1f to 0f)) {
         val a = Offset(c.x + dx * gap, c.y + dy * gap)

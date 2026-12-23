@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -127,7 +128,7 @@ fun IntroScreen(theme: OverworldTheme) {
           // black: the steps and Skip sat on the map's own search bar and read as part of it.
           .background(
               Brush.verticalGradient(
-                  0f to Color(0xFA000000), 0.14f to Color(0xF5000000), 0.3f to Color(0x40000000), 0.55f to Color(0x66000000), 0.86f to Color(0xEB000000), 1f to Color(0xFA000000)
+                  0f to Color(0xFA000000), 0.14f to Color(0xF5000000), 0.3f to Shade.Black25, 0.55f to Shade.Black40, 0.86f to Shade.Black92, 1f to Color(0xFA000000)
               )
           )
           .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}

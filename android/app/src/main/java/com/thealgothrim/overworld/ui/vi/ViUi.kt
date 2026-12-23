@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui.vi
 
+import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -83,6 +84,8 @@ import com.thealgothrim.overworld.ui.sectionHeading
  * colour (#FB74A5); mint is the ally blip.
  */
 object Vi {
+  /** The tint of the car screen's glass drive card. */
+  val CarGlass = Color(0x9E24122C)
   val White = Color(0xFFF1F3F7)
   val Sub = Color(0xFFA1A6B4)
   /** [Sub] on Settings' violet, where the slate's grey was too faint to read (3.1 to 1). */
@@ -106,14 +109,14 @@ object Vi {
   val Slate = Color(0xFF20212C)
   /** The selected row and other raised pieces. */
   val GlassRaised = Color(0xF8303140)
-  val Hairline = Color(0x1AFFFFFF)
+  val Hairline = Shade.White10
   /** Text on the silver selection bar. */
   val OnSilver = Color(0xFF24232C)
   /**
    * The selected row: a bar of white that holds for most of the row, then greys out to the right
-   * (the pause menu's Map row: #E7E7E7, #DEDEDE at 60%, #A9A8AD, #6E6F76 at the end).
+   * (the pause menu's Map row: #E7E7E7, #DEDEDE at 60%, #A9A8AD, #6E6F76 at the end). The end is lighter here, so a value on it reads.
    */
-  val Silver = Brush.horizontalGradient(0f to Color(0xFFE9E9EC), 0.55f to Color(0xFFDEDEDF), 0.8f to Color(0xFFA9A8AD), 1f to Color(0xFF6E6F76))
+  val Silver = Brush.horizontalGradient(0f to Color(0xFFE9E9EC), 0.55f to Color(0xFFDEDEDF), 0.8f to Color(0xFFA9A8AD), 1f to Color(0xFF8B8B91))
   /** Settings sits on violet: #744374 at the top, #5F3D66, #4A2F56 at the bottom. */
   val Violet = Brush.verticalGradient(0f to Color(0xFF744374), 0.45f to Color(0xFF5F3D66), 1f to Color(0xFF4A2F56))
   /** Text and arrows on pink. */
@@ -141,7 +144,7 @@ object Vi {
       RoundLook(
           fg = White, sub = Sub, tile = Pink, onTile = Ink, heavy = sansSemiBold, text = sans, street = sansSemiBold,
           label = condensed, upperLabels = true, big = sansSemiBold, bigSpacing = 9.sp, upperBig = true,
-          band = Color(0xC21C1B26), glow = Pink, track = Color(0x33FFFFFF),
+          band = Color(0xC21C1B26), glow = Pink, track = Shade.White20,
       )
 }
 
@@ -219,7 +222,7 @@ fun ViText(
   Box(modifier) {
     Text(
         AnnotatedString(text),
-        style = base.copy(color = Color(0xE6000000), drawStyle = Stroke(width = stroke, join = StrokeJoin.Round)),
+        style = base.copy(color = Shade.Black90, drawStyle = Stroke(width = stroke, join = StrokeJoin.Round)),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
