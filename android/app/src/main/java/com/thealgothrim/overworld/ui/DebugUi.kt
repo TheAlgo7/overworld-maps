@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * screenshots without tapping a phone someone is holding. Each is read once and cleared.
  */
 object DebugUi {
+  /** Show this speed (km/h) in the speed circle, whatever the drive says: to check its number. */
+  val speed = MutableStateFlow<Int?>(null)
+
   /** Open You on this tab ("none" closes it). */
   val you = MutableStateFlow<String?>(null)
 

@@ -145,7 +145,8 @@ fun rememberSpeedNow(uiState: NavigationUiState): SpeedNow {
     delay(STALE_SPEED_MS)
     value = false
   }
-  val kmh = if (!fresh) null else uiState.location?.speed?.value?.let { (it * 3.6).roundToInt().coerceAtLeast(0) } ?: estimate
+  val forcedSpeed by DebugUi.speed.collectAsState()
+  val kmh = forcedSpeed ?: if (!fresh) null else uiState.location?.speed?.value?.let { (it * 3.6).roundToInt().coerceAtLeast(0) } ?: estimate
   val forced by DebugUi.limit.collectAsState()
   val limit = forced ?: (uiState.currentAnnotation?.speed as? Speed.Value)?.let {
     if (it.unit.name.contains("MILE", ignoreCase = true)) (it.value * 1.609).roundToInt() else it.value.roundToInt()
@@ -241,7 +242,7 @@ private fun SpeedDial(spec: SkinSpec, kmh: Int, over: Boolean, size: Dp) {
     drawImage(normal, dstSize = box, filterQuality = FilterQuality.High)
     if (redness > 0f) drawImage(red, dstSize = box, alpha = redness, filterQuality = FilterQuality.High)
     val ink = if (spec.rdr) Color(0xFFE9DDC6) else Color.White
-    signNumber(spec, kmh.toString(), d, face, androidx.compose.ui.graphics.lerp(ink, spec.overRed(), redness))
+    signNumber(spec, kmh.toString(), d, face, androidx.compose.ui.graphics.lerp(ink, spec.overRed(), redness), centre = dialCentre(spec))
   }
 }
 
@@ -301,6 +302,14 @@ private val GTA_SIGN_FONT = androidx.compose.ui.text.font.FontFamily(androidx.co
 /** The GTA VI art's numbers are a bold grotesk, like Inter Bold. */
 private val GTA6_SIGN_FONT = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.inter_bold))
 
+/**
+ * Where the live speed sits in its dial, down from the top. The limit signs' own places (below) are
+ * up to 3% off the ring's middle, which showed on the car's screen (Gaurav's Curvv drive, 23 Dec):
+ * GTA VI's number rode high, GTA V's and Red Dead's low. The dial centres its number on the ring;
+ * GTA V's goes midway between "LIMIT" and "KM/H", or it would touch "LIMIT".
+ */
+private fun dialCentre(spec: SkinSpec): Offset = Offset(0.5f, if (spec.skin == Skin.GTA) 0.51f else 0.5f)
+
 private data class NumberBox(val x: Float, val y: Float, val height: Float, val width: Float)
 private val GTA_NUMBER = NumberBox(0.501f, 0.521f, 0.412f, 0.522f) to NumberBox(0.501f, 0.513f, 0.415f, 0.618f)
 private val RDR_NUMBER = NumberBox(0.502f, 0.509f, 0.448f, 0.413f) to NumberBox(0.502f, 0.508f, 0.420f, 0.520f)
@@ -345,10 +354,11 @@ private fun LimitSign(spec: SkinSpec, limit: Int, over: Boolean, size: Dp, modif
 /**
  * A number set as Gaurav's signs set theirs: it fills exactly the box the art's numbers fill
  * (height and width, measured by tools/make_limit_signs.py), bold and wide for the GTAs, tall and
- * narrow for Red Dead. For a limit his set doesn't have (25, 65...) and for the speed dial.
+ * narrow for Red Dead. For a limit his set doesn't have (25, 65...) and for the speed dial, which
+ * passes its own [centre] (see [dialCentre]).
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.signNumber(
-    spec: SkinSpec, digits: String, d: Float, face: android.graphics.Typeface, color: Color,
+    spec: SkinSpec, digits: String, d: Float, face: android.graphics.Typeface, color: Color, centre: Offset? = null,
 ) {
   val place = when (spec.skin) { Skin.GTA -> GTA_NUMBER; Skin.GTA6 -> GTA6_NUMBER; Skin.RDR -> RDR_NUMBER; Skin.ALGO -> ALGO_NUMBER }.let { if (digits.length > 2) it.second else it.first }
   // Measured by the digits' own ink (Paint.getTextBounds). Compose's getPathForRange is the line's
@@ -365,7 +375,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.signNumber(
   drawIntoCanvas { canvas ->
     val n = canvas.nativeCanvas
     n.save()
-    n.translate(place.x * d, place.y * d)
+    n.translate((centre?.x ?: place.x) * d, (centre?.y ?: place.y) * d)
     n.scale(sx, sy)
     n.drawText(digits, -ink.exactCenterX(), -ink.exactCenterY(), paint)
     n.restore()
