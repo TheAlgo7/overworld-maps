@@ -5,6 +5,7 @@ import java.util.WeakHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.style.sources.VectorSource
 import org.maplibre.compose.camera.CameraState
@@ -19,14 +20,17 @@ import org.maplibre.geojson.Feature
  * (the biggest "not responding" group on Play, 0.7.0). So each question waits on a thread of its
  * own. One that is never answered costs that one idle thread, and nothing more is asked of the
  * source until it is.
+ *
+ * MapLibre's answer is very big (every corner of every building is several objects: about 100 MB in
+ * central Barcelona, of the 256 MB a phone gives the app), so [ask] turns it into something small on
+ * that same thread, and no answer is held here once it's handed over.
  */
-internal class BuildingQuery(private val ask: () -> List<Feature>?) {
-  constructor(source: VectorSource, layer: String) : this({ query(source, layer) })
+internal class BuildingQuery<T : Any>(private val ask: () -> T?) {
+  /** Done once the last question is answered. Only that, never the answer: kept, it filled the memory until the next question. */
+  private var last: Job? = null
 
-  private var last: CompletableDeferred<List<Feature>?>? = null
-
-  /** The features, or null when the map didn't answer in time or the query failed. Called on the main thread. */
-  suspend fun features(patience: Long = PATIENCE_MS): List<Feature>? {
+  /** The answer, or null when the map didn't answer in time or the query failed. Called on the main thread. */
+  suspend fun features(patience: Long = PATIENCE_MS): T? {
     val before = last
     if (before != null && !before.isCompleted) withTimeoutOrNull(patience) { before.join() } ?: return null
     val answer = put()
@@ -37,19 +41,22 @@ internal class BuildingQuery(private val ask: () -> List<Feature>?) {
   fun answers(limit: Long = 400): Boolean {
     if (last?.isCompleted == false) return false
     val done = CountDownLatch(1)
-    put().invokeOnCompletion { done.countDown() }
+    put()
+    last?.invokeOnCompletion { done.countDown() }
     return done.await(limit, TimeUnit.MILLISECONDS)
   }
 
-  private fun put(): CompletableDeferred<List<Feature>?> {
-    val answer = CompletableDeferred<List<Feature>?>()
-    last = answer
+  private fun put(): CompletableDeferred<T?> {
+    val answer = CompletableDeferred<T?>()
+    val answered = Job()
+    last = answered
     val asking = CountDownLatch(1)
     Thread(
             {
               asking.countDown()
               // Throwable, so a query too big for the memory left is given up, not a crash.
               answer.complete(runCatching(ask).onFailure { Log.w("OwBuildings", "query failed", it) }.getOrNull())
+              answered.complete()
             },
             "OwBuildingQuery",
         )
@@ -61,8 +68,8 @@ internal class BuildingQuery(private val ask: () -> List<Feature>?) {
     return answer
   }
 
-  private companion object {
-    const val PATIENCE_MS = 4_000L
+  internal companion object {
+    private const val PATIENCE_MS = 4_000L
 
     /**
      * MapLibre's own native query. Its public wrapper only adds a check that debug builds ask from
@@ -72,7 +79,13 @@ internal class BuildingQuery(private val ask: () -> List<Feature>?) {
       VectorSource::class.java.getDeclaredMethod("querySourceFeatures", Array<String>::class.java, Array<Any>::class.java).apply { isAccessible = true }
     }
 
-    fun query(source: VectorSource, layer: String): List<Feature>? =
+    /** The buildings [source]'s map has loaded, as [BuildingShades.Footprint]s. */
+    fun buildings(source: VectorSource) = BuildingQuery { query(source, "building")?.let(BuildingShades::footprints) }
+
+    /** Asks for a layer no tile has: nothing to collect, so the answer is immediate. */
+    fun probe(source: VectorSource) = BuildingQuery { query(source, "overworld-none") }
+
+    private fun query(source: VectorSource, layer: String): List<Feature>? =
         (native.invoke(source, arrayOf(layer), null) as? Array<*>)?.filterIsInstance<Feature>()
   }
 }
@@ -83,12 +96,11 @@ internal class BuildingQuery(private val ask: () -> List<Feature>?) {
  * froze the app the same way (see [BuildingQuery]). Main thread only.
  */
 internal object MapAnswers {
-  private val probes = WeakHashMap<CameraState, BuildingQuery>()
+  private val probes = WeakHashMap<CameraState, BuildingQuery<*>>()
 
   /** [source] is on [camera]'s map now; null when it has left it. */
   fun watch(camera: CameraState, source: VectorSource?) {
-    // A layer no tile has: nothing to collect, so the answer is immediate.
-    if (source == null) probes.remove(camera) else probes[camera] = BuildingQuery(source, "overworld-none")
+    if (source == null) probes.remove(camera) else probes[camera] = BuildingQuery.probe(source)
   }
 
   fun check(camera: CameraState): Boolean = probes[camera]?.answers() ?: true

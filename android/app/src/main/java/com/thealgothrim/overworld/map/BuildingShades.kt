@@ -18,6 +18,8 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.tan
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.maplibre.compose.camera.CameraState
@@ -309,7 +311,7 @@ fun GroupedBuildingLayers(styleJson: String?, camera: CameraState) {
   val native = remember(source) { nativeSource(source) } ?: return
   // Part id to dark, kept across pans (most recent last) so a building never flips back.
   val known = remember(source) { object : LinkedHashMap<Long, BuildingShades.Shade>(1024, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, BuildingShades.Shade>?) = size > MAX_PARTS } }
-  val query = remember(source) { BuildingQuery(native, "building") }
+  val query = remember(source) { BuildingQuery.buildings(native) }
   var groups by remember(source) { mutableStateOf<Map<Long, Boolean>>(emptyMap()) }
   val window = LocalView.current
   LaunchedEffect(source, camera, window) {
@@ -328,9 +330,10 @@ fun GroupedBuildingLayers(styleJson: String?, camera: CameraState) {
             // MapLibre's own query: plain Java features, waited for off the main thread (BuildingQuery).
             // The compose wrapper turned every building into JSON and back on the main thread, 0.7 to
             // 2.9 s a time in a debug build, freezing touch while the map was swiped and zoomed (Gaurav, 3 Dec).
-            val features = query.features() ?: continue
+            // One map at a time: the phone's and the car's together asked for twice the memory at once.
+            val footprints = reading.withLock { query.features() } ?: continue
             // Running out of memory here leaves the buildings in their own shades, not the app closed.
-            val found = withContext(Dispatchers.Default) { try { BuildingShades.group(BuildingShades.footprints(features)) } catch (e: OutOfMemoryError) { null } } ?: continue
+            val found = withContext(Dispatchers.Default) { try { BuildingShades.group(footprints) } catch (e: OutOfMemoryError) { null } } ?: continue
             // Only a bigger container changes a building's shade, so one seen whole never flips back
             // when part of it scrolls out of the loaded tiles.
             var changed = false
@@ -395,5 +398,8 @@ private fun heightPick() =
     ((floor(feature["render_height"].asNumber(const(5f))) + floor(feature["render_min_height"].asNumber(const(0f))) * const(13)) * const(618_034) + const(500_000)) % const(1_000_000)
 
 private fun featureId() = feature.id<org.maplibre.compose.expressions.value.NumberValue<Number>>().asNumber(const(0))
+
+/** Held by the map whose buildings are being read (a few seconds at most, see [BuildingQuery]). */
+private val reading = Mutex()
 
 private const val MAX_PARTS = 6_000
