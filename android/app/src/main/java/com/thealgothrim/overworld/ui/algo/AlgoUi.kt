@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thealgothrim.overworld.R
 import com.thealgothrim.overworld.ui.vi.outerShadow
+import androidx.compose.foundation.layout.heightIn
+import com.thealgothrim.overworld.ui.roomyLines
+import com.thealgothrim.overworld.ui.sectionHeading
 
 /**
  * Algothrim's interface: Gaurav's own world (30 Nov 2026), drawn from his portfolio,
@@ -56,6 +59,10 @@ object Algo {
   val CrimsonText = Color(0xFFEC4D6E)
   /** Near-black panels, the site's container colour (hsl(0, 0%, 3%)), nearly solid. */
   val Panel = Color(0xF20A0A0B)
+  /** [Panel] with nothing showing through: sheets and signs. */
+  val Ground = Color(0xFF0A0A0B)
+  /** Over the speed limit. */
+  val Alert = Color(0xFFFF3B5F)
   val Raised = Color(0xFF16161A)
   val Black = Color(0xFF000000)
   val Hairline = Color(0x1AFFFFFF)
@@ -136,7 +143,7 @@ fun AlgoMenuHeader(title: String, subtitle: String) {
   Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp)) {
     Text(subtitle, color = Algo.CrimsonText, fontFamily = Algo.display, fontSize = 15.sp, maxLines = 1)
     Spacer(Modifier.height(2.dp))
-    Text(title, color = Algo.White, fontFamily = Algo.display, fontSize = 34.sp, lineHeight = 38.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(title, color = Algo.White, fontFamily = Algo.display, fontSize = 34.sp, lineHeight = 38.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.sectionHeading())
     Spacer(Modifier.height(10.dp))
     Box(Modifier.width(44.dp).height(3.dp).background(Algo.Crimson, RoundedCornerShape(2.dp)))
   }
@@ -144,8 +151,7 @@ fun AlgoMenuHeader(title: String, subtitle: String) {
 
 /**
  * A menu row: flat on the page with a hairline under it; the selected one is the crimson bar with
- * white text, its value framed "‹ › " like the other worlds'. On/off settings use the crimson switch
- * with its word beside it.
+ * white text, its value framed "‹ › " like the other worlds'.
  */
 @Composable
 fun AlgoMenuRow(
@@ -153,16 +159,15 @@ fun AlgoMenuRow(
     selected: Boolean,
     onClick: () -> Unit,
     value: String? = null,
-    checked: Boolean? = null,
     labelColor: Color? = null,
 ) {
   Column(Modifier.fillMaxWidth()) {
     Row(
         Modifier.fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .then(if (selected) Modifier.clip(RoundedCornerShape(12.dp)).background(Algo.Selected) else Modifier)
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 14.dp),
+            .padding(start = 16.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -171,7 +176,7 @@ fun AlgoMenuRow(
           fontFamily = Algo.sans,
           fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
           fontSize = 16.sp,
-          maxLines = 1,
+          maxLines = roomyLines(),
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.weight(1f),
       )
@@ -184,33 +189,11 @@ fun AlgoMenuRow(
             fontSize = 15.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 190.dp),
+            modifier = Modifier.padding(start = 10.dp).widthIn(max = 190.dp),
         )
-      }
-      checked?.let {
-        Text(if (it) "On" else "Off", color = if (selected) Algo.White else Algo.Sub, fontFamily = Algo.sans, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-        Spacer(Modifier.width(10.dp))
-        AlgoSwitch(it, onCrimson = selected)
       }
     }
     if (!selected) Box(Modifier.fillMaxWidth().height(1.dp).background(Algo.Hairline))
-  }
-}
-
-/** The switch: a crimson pill with a white knob when on (white on a crimson row), outlined grey when off. */
-@Composable
-fun AlgoSwitch(on: Boolean, modifier: Modifier = Modifier, onCrimson: Boolean = false) {
-  Canvas(modifier.size(width = 40.dp, height = 24.dp)) {
-    val r = CornerRadius(size.height / 2f)
-    val knob = size.height * 0.36f
-    if (on) {
-      drawRoundRect(if (onCrimson) Color.White else Algo.Crimson, cornerRadius = r)
-      drawCircle(if (onCrimson) Algo.Crimson else Color.White, knob, Offset(size.width - size.height / 2f, size.height / 2f))
-    } else {
-      drawRoundRect(Color(0x1FFFFFFF), cornerRadius = r)
-      drawRoundRect(Algo.Sub, cornerRadius = r, style = Stroke(width = 1.5.dp.toPx()))
-      drawCircle(Algo.Sub, knob, Offset(size.height / 2f, size.height / 2f))
-    }
   }
 }
 

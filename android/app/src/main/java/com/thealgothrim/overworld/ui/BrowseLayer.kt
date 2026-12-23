@@ -219,8 +219,8 @@ fun BoxScope.BrowseLayer(
         }
         when {
           // The Re-centre button's 52 dp, so the corner button keeps its size as it changes.
-          compass -> SkinRoundButton(spec, GameIcon.NAVIGATE, onLocate, tint = spec.accent, size = 52.dp)
-          following -> SkinRoundButton(spec, GameIcon.LOCATE, onLocate, tint = spec.accent, size = 52.dp)
+          compass -> SkinRoundButton(spec, GameIcon.NAVIGATE, "Stop turning the map with the phone", onLocate, tint = spec.accent, size = 52.dp)
+          following -> SkinRoundButton(spec, GameIcon.LOCATE, "Turn the map with the phone", onLocate, tint = spec.accent, size = 52.dp)
           else -> SkinRecenterButton(spec, onLocate)
         }
       }

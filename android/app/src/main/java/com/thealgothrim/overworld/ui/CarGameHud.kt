@@ -621,7 +621,7 @@ private fun MapButton(spec: SkinSpec, icon: GameIcon, key: String, label: String
   when {
     key == "overview" && label != null -> SkinRecenterButton(spec, {}, modifier, label = label, size = 60.dp)
     label != null -> SkinPillButton(spec, icon, label, {}, modifier.height(60.dp))
-    else -> SkinRoundButton(spec, icon, {}, modifier.size(60.dp))
+    else -> SkinRoundButton(spec, icon, key, {}, modifier.size(60.dp))
   }
 }
 

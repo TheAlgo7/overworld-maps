@@ -111,7 +111,7 @@ fun HazardRow(spec: SkinSpec, hazard: HazardAhead, modifier: Modifier = Modifier
             RoadFeatureKind.JAM -> feature.description?.takeIf { it.isNotBlank() && it.length < 28 } ?: "Traffic jam"
             else -> feature.kind.label
           }
-      SkinText("$what ahead", spec.body, textSize, spec.fg)
+      SkinText("$what ahead", spec.body, textSize, spec.fg, Modifier.announces())
       val delay = feature.delaySeconds.takeIf { it >= 60 }?.let { "+${formatDuration(it)}" }
       val limit = if (feature.kind == RoadFeatureKind.SPEED_CAMERA) feature.limit.longLabel() else null
       SkinText(listOfNotNull(formatDistance(hazard.distance), limit, delay).joinToString("  ·  "), spec.body, textSize * 0.8f, spec.sub)
@@ -158,7 +158,7 @@ fun rememberSpeedNow(uiState: NavigationUiState): SpeedNow {
 }
 
 /** The red of each game's over-limit sign ring, for the speed too. */
-internal fun SkinSpec.overRed(): Color = when (skin) { Skin.GTA -> Color(0xFFE8262B); Skin.GTA6 -> Color(0xFFF92F45); Skin.RDR -> Color(0xFFCC0000); Skin.ALGO -> Color(0xFFFF3B5F) }
+internal fun SkinSpec.overRed(): Color = when (skin) { Skin.GTA -> Gta.Alert; Skin.GTA6 -> Vi.Alert; Skin.RDR -> Rdr.Red; Skin.ALGO -> com.thealgothrim.overworld.ui.algo.Algo.Alert }
 
 private fun SkinSpec.hudWhite(): Color = when (skin) { Skin.GTA -> Gta.White; Skin.GTA6 -> Vi.White; Skin.RDR -> Rdr.White; Skin.ALGO -> com.thealgothrim.overworld.ui.algo.Algo.White }
 
@@ -241,7 +241,7 @@ private fun SpeedDial(spec: SkinSpec, kmh: Int, over: Boolean, size: Dp) {
     val box = androidx.compose.ui.unit.IntSize(d.toInt(), d.toInt())
     drawImage(normal, dstSize = box, filterQuality = FilterQuality.High)
     if (redness > 0f) drawImage(red, dstSize = box, alpha = redness, filterQuality = FilterQuality.High)
-    val ink = if (spec.rdr) Color(0xFFE9DDC6) else Color.White
+    val ink = if (spec.rdr) Rdr.SignCream else Color.White
     signNumber(spec, kmh.toString(), d, face, androidx.compose.ui.graphics.lerp(ink, spec.overRed(), redness), centre = dialCentre(spec))
   }
 }
@@ -347,7 +347,7 @@ private fun LimitSign(spec: SkinSpec, limit: Int, over: Boolean, size: Dp, modif
     if (redness > 0f) drawImage(red, dstSize = box, alpha = redness, filterQuality = FilterQuality.High)
     if (art != null) return@Canvas
 
-    signNumber(spec, limit.toString(), d.toFloat(), face, if (spec.rdr) Color(0xFFE9DDC6) else Color.White)
+    signNumber(spec, limit.toString(), d.toFloat(), face, if (spec.rdr) Rdr.SignCream else Color.White)
   }
 }
 
@@ -412,7 +412,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAlgoSign(
 ) {
   val c = Offset(d / 2f, d / 2f)
   val ring = d * 0.11f
-  val fill = androidx.compose.ui.graphics.lerp(Color(0xFF0A0A0B), com.thealgothrim.overworld.ui.algo.Algo.Crimson, redness)
+  val fill = androidx.compose.ui.graphics.lerp(com.thealgothrim.overworld.ui.algo.Algo.Ground, com.thealgothrim.overworld.ui.algo.Algo.Crimson, redness)
   val rim = androidx.compose.ui.graphics.lerp(com.thealgothrim.overworld.ui.algo.Algo.Crimson, Color.White, redness)
   drawCircle(fill, d / 2f, c)
   drawCircle(rim, d / 2f - ring / 2f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(ring))

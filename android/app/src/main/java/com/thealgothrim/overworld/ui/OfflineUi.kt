@@ -98,13 +98,13 @@ fun BoxScope.OfflineAreaPicker(spec: SkinSpec, mapState: NavigationMapState, sug
               tooBig -> "Too big to download at once. Zoom in a little."
               else -> "About ${OfflineMaps.estimateMegabytes(b[0], b[1], b[2], b[3])} MB. Pinch and drag to fit the frame."
             },
-            spec.body, 15.sp, if (tooBig) spec.accent else spec.sub, maxLines = 2,
+            spec.body, 15.sp, if (tooBig) spec.accentText else spec.sub, maxLines = 2,
         )
         Gap(10)
         SkinField(spec, name, { name = it }, "Name, e.g. Delhi")
         message?.let {
           Gap(8)
-          SkinText(it, spec.body, 14.sp, spec.accent, maxLines = 3)
+          SkinText(it, spec.body, 14.sp, spec.accentText, maxLines = 3)
         }
         Gap(12)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -190,7 +190,7 @@ private fun DrawScope.drawWantedBadge(spec: SkinSpec, lit: Boolean) {
   }
   star.close()
   val edge = Color.Black.copy(alpha = 0.85f)
-  val ink = if (rdr) Color(0xFFCC0000) else spec.fg
+  val ink = if (rdr) com.thealgothrim.overworld.ui.rdr.Rdr.Red else spec.fg
   val line = size.minDimension * 0.07f
   // The dark edge first, a little wider, so the star reads on any map.
   drawPath(star, edge, style = Stroke(width = line * 2.2f, join = StrokeJoin.Round))

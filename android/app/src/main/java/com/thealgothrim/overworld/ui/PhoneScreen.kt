@@ -615,6 +615,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
             Modifier.align(Alignment.TopCenter)
                 .padding(top = top)
                 .instrument(spec, inset = true)
+                .announces()
                 .then(if (off) Modifier.clickable { turnOn() } else Modifier)
                 .padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -628,16 +629,16 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
 
     val arrivedVisible = arrivedAt != null
     when (theme.skin) {
-      Skin.GTA -> GtaBigMessage(arrivedVisible, "ARRIVED", arrivedAt.orEmpty(), Modifier.align(Alignment.Center))
-      Skin.GTA6 -> ViBigMessage(arrivedVisible, "Arrived", arrivedAt.orEmpty(), Modifier.align(Alignment.Center))
-      Skin.RDR -> RdrBigMessage(arrivedVisible, "ARRIVED", arrivedAt.orEmpty(), Modifier.align(Alignment.Center))
-      Skin.ALGO -> ViBigMessage(arrivedVisible, "Arrived", arrivedAt.orEmpty(), Modifier.align(Alignment.Center), look = com.thealgothrim.overworld.ui.algo.Algo.look)
+      Skin.GTA -> GtaBigMessage(arrivedVisible, "ARRIVED", arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces())
+      Skin.GTA6 -> ViBigMessage(arrivedVisible, "Arrived", arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces())
+      Skin.RDR -> RdrBigMessage(arrivedVisible, "ARRIVED", arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces())
+      Skin.ALGO -> ViBigMessage(arrivedVisible, "Arrived", arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces(), look = com.thealgothrim.overworld.ui.algo.Algo.look)
     }
 
     // A word that something started (an offline download), over the map for a few seconds.
     notice?.let { text ->
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Row(Modifier.align(Alignment.TopCenter).padding(top = 76.dp, start = 16.dp, end = 16.dp).instrument(spec).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.TopCenter).padding(top = 76.dp, start = 16.dp, end = 16.dp).instrument(spec).announces().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
           GameIconView(GameIcon.DOWNLOAD, spec.accent, Modifier.size(22.dp))
           Spacer(Modifier.width(10.dp))
           SkinText(text, spec.body, 15.sp, spec.fg, maxLines = 3)
@@ -651,7 +652,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     CardMotion(carLeft && navigating && !overlay) {
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp).fillMaxWidth().instrument(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
-          SkinText("Android Auto closed", spec.body, 17.sp, spec.fg)
+          SkinText("Android Auto closed", spec.body, 17.sp, spec.fg, Modifier.announces())
           SkinText("The trip is still running on this phone. Keep navigating?", spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
           Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
             com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, "End trip", { viewModel.keepTripAfterCar(false) }, Modifier.weight(1f), GameIcon.CLOSE)

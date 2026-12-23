@@ -51,6 +51,8 @@ import com.thealgothrim.overworld.ui.skin.SkinSpec
 import com.thealgothrim.overworld.ui.skin.SkinFitText
 import com.thealgothrim.overworld.ui.skin.SkinText
 import com.thealgothrim.overworld.ui.vi.Vi
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /**
  * Choices side by side, the one in use lit in the world's accent: one tap, no tick boxes (his rule
@@ -60,16 +62,27 @@ import com.thealgothrim.overworld.ui.vi.Vi
 @Composable
 fun <T> ChoiceRow(spec: SkinSpec, options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit, sameSize: Boolean = false, icon: ((T) -> GameIcon?)? = null) {
   androidx.compose.foundation.layout.BoxWithConstraints {
-    val textSize =
-        if (!sameSize) null
-        else sharedFitSize(
-            options.map { spec.title(label(it)) },
-            TextStyle(fontFamily = spec.title, letterSpacing = spec.titleSpacing),
-            (maxWidth - 8.dp * (options.size - 1)) / options.size - 12.dp,
-            spec.titleSize(if (spec.vi) 15.sp else 14.sp, 15.sp),
-        )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      options.forEach { o -> ChoiceChip(spec, label(o), o == selected, { onPick(o) }, Modifier.weight(1f), icon?.invoke(o), textSize) }
+    val words = options.map { spec.title(label(it)) }
+    val style = TextStyle(fontFamily = spec.title, letterSpacing = spec.titleSpacing)
+    fun chip(perRow: Int) = (maxWidth - 8.dp * (perRow - 1)) / perRow - 12.dp
+    // With the phone's text enlarged, five chips across left no room for their words ("PETR",
+    // "MONT"): they go on to a second row there instead. At normal text it's always one row.
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val perRow =
+        if (density.fontScale <= 1.15f) options.size
+        else androidx.compose.runtime.remember(words, style, maxWidth, density) {
+          val widest = words.maxOf { measurer.measure(it, style.copy(fontSize = 9.sp), softWrap = false, maxLines = 1).size.width }
+          (1..options.size).map { rows -> (options.size + rows - 1) / rows }.firstOrNull { widest <= with(density) { chip(it).toPx() } } ?: 1
+        }
+    val textSize = if (!sameSize) null else sharedFitSize(words, style, chip(perRow), spec.titleSize(if (spec.vi) 15.sp else 14.sp, 15.sp))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      options.chunked(perRow).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          row.forEach { o -> ChoiceChip(spec, label(o), o == selected, { onPick(o) }, Modifier.weight(1f), icon?.invoke(o), textSize) }
+          repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+      }
     }
   }
 }
@@ -79,9 +92,10 @@ fun <T> ChoiceRow(spec: SkinSpec, options: List<T>, selected: T, label: (T) -> S
 fun sharedFitSize(texts: List<String>, style: TextStyle, width: Dp, max: androidx.compose.ui.unit.TextUnit, min: androidx.compose.ui.unit.TextUnit = 9.sp): androidx.compose.ui.unit.TextUnit {
   val measurer = androidx.compose.ui.text.rememberTextMeasurer()
   val px = with(androidx.compose.ui.platform.LocalDensity.current) { width.roundToPx() }
-  return androidx.compose.runtime.remember(texts, style, px, max, min) {
+  val floor = fitFloor(min)
+  return androidx.compose.runtime.remember(texts, style, px, max, floor) {
     var size = max.value
-    while (size > min.value && texts.any { measurer.measure(it, style.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width > px }) size -= 0.5f
+    while (size > floor.value && texts.any { measurer.measure(it, style.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width > px }) size -= 0.5f
     size.sp
   }
 }
@@ -100,6 +114,7 @@ fun ChoiceChip(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, 
   )
   Column(
       modifier
+          .picked(on)
           .pressScale(press)
           .heightIn(min = if (icon != null) 58.dp else 42.dp)
           .clip(shape)
@@ -124,7 +139,7 @@ fun ChoiceChip(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, 
         softWrap = false,
         maxLines = 1,
         style = androidx.compose.ui.text.TextStyle(fontFamily = spec.title, color = ink, letterSpacing = spec.titleSpacing, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = textSize ?: 9.sp, maxFontSize = textSize ?: size, stepSize = 0.5.sp),
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = textSize ?: fitFloor(9.sp), maxFontSize = textSize ?: size, stepSize = 0.5.sp),
     )
   }
 }
@@ -172,20 +187,20 @@ fun Modifier.bleed(x: Dp): Modifier =
 
 @Composable
 private fun GameTab(spec: SkinSpec, label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier) {
-  val tab = modifier.height(46.dp)
+  val tab = modifier.picked(on, tab = true).height(48.dp)
   when {
     spec.gta ->
         Box(tab.background(choiceColor(on, Gta.RowSelected, Gta.Panel)).clickable(onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-          Text(label.uppercase(), color = choiceColor(on, Color.Black, Gta.White), fontFamily = spec.title, fontSize = 14.sp, maxLines = 1)
+          SkinFitText(label.uppercase(), spec.title, 14.sp, choiceColor(on, Color.Black, Gta.White), spacing = androidx.compose.material3.LocalTextStyle.current.letterSpacing, minSize = 11.sp)
         }
     spec.vi -> {
       // The game's Settings tabs: slanted boxes, a faint fill and edge, the open one solid white.
       val shape = ViSlant
       Box(
-          tab.clip(shape).background(choiceColor(on, Color(0xFFF4F3F6), Color(0x1AFFFFFF))).border(1.dp, choiceColor(on, Color(0xFFF4F3F6), Color(0x40FFFFFF)), shape).clickable(onClick = onClick).padding(horizontal = 14.dp),
+          tab.clip(shape).background(choiceColor(on, Vi.TabOpen, Color(0x1AFFFFFF))).border(1.dp, choiceColor(on, Vi.TabOpen, Color(0x40FFFFFF)), shape).clickable(onClick = onClick).padding(horizontal = 14.dp),
           contentAlignment = Alignment.Center,
       ) {
-        Text(label.uppercase(), color = choiceColor(on, Vi.OnSilver, Vi.White), fontFamily = Vi.condensedBold, fontSize = 17.sp, letterSpacing = 0.6.sp, maxLines = 1)
+        SkinFitText(label.uppercase(), Vi.condensedBold, 17.sp, choiceColor(on, Vi.OnSilver, Vi.White), spacing = 0.6.sp, minSize = 11.sp)
       }
     }
     // Algothrim: the site's pills, the open one crimson.
@@ -222,7 +237,7 @@ private val ViSlant =
 @Composable
 fun SkinSectionTitle(spec: SkinSpec, title: String) {
   when (spec.skin) {
-    Skin.GTA -> Box(Modifier.padding(top = 10.dp)) { GtaMenuSubheader(title) }
+    Skin.GTA -> Box(Modifier.padding(top = 10.dp).sectionHeading()) { GtaMenuSubheader(title) }
     // Big white condensed capitals, like Settings' "VISUAL EFFECTS".
     Skin.GTA6 ->
         Text(
@@ -231,17 +246,17 @@ fun SkinSectionTitle(spec: SkinSpec, title: String) {
             fontFamily = Vi.condensedBold,
             fontSize = 24.sp,
             letterSpacing = 0.4.sp,
-            modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 6.dp).sectionHeading(),
         )
     Skin.RDR ->
         Column(Modifier.padding(top = 14.dp)) {
-          RdrText(title.uppercase(), 16.sp, color = Rdr.Grey, spacing = 2.sp)
+          RdrText(title.uppercase(), 16.sp, Modifier.sectionHeading(), color = Rdr.Grey, spacing = 2.sp)
           RdrDivider()
         }
     // The site's section headings: Unbounded, white, with a short crimson line under it.
     Skin.ALGO ->
         Column(Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp)) {
-          Text(title, color = com.thealgothrim.overworld.ui.algo.Algo.White, fontFamily = com.thealgothrim.overworld.ui.algo.Algo.display, fontSize = 19.sp)
+          Text(title, color = com.thealgothrim.overworld.ui.algo.Algo.White, fontFamily = com.thealgothrim.overworld.ui.algo.Algo.display, fontSize = 19.sp, modifier = Modifier.sectionHeading())
           Spacer(Modifier.height(6.dp))
           Box(Modifier.width(28.dp).height(2.dp).background(com.thealgothrim.overworld.ui.algo.Algo.Crimson, RoundedCornerShape(1.dp)))
         }
@@ -316,7 +331,7 @@ fun IconPicker(spec: SkinSpec, icons: List<GameIcon>, selected: GameIcon, onPick
     icons.forEach { icon ->
       val on = icon == selected
       Box(
-          Modifier.size(46.dp).clip(shape).background(choiceColor(on, spec.accent, spec.fg.copy(alpha = 0.1f)))
+          Modifier.size(48.dp).picked(on).semantics { contentDescription = icon.name.lowercase().replace('_', ' ') + " icon" }.clip(shape).background(choiceColor(on, spec.accent, spec.fg.copy(alpha = 0.1f)))
               .then(if (spec.rdr && on) Modifier.border(1.5.dp, Rdr.White.copy(alpha = 0.8f)) else Modifier)
               .clickable { onPick(icon) },
           contentAlignment = Alignment.Center,
@@ -351,7 +366,7 @@ fun SupportLine(spec: SkinSpec) {
     Spacer(Modifier.width(12.dp))
     androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
       com.thealgothrim.overworld.ui.skin.SkinText("Overworld is free, with no ads.", spec.body, 15.sp, spec.fg)
-      com.thealgothrim.overworld.ui.skin.SkinText("Support it and help keep it that way", spec.body, 13.sp, spec.accent)
+      com.thealgothrim.overworld.ui.skin.SkinText("Support it and help keep it that way", spec.body, 13.sp, spec.fg)
     }
     com.thealgothrim.overworld.ui.skin.GameIconView(com.thealgothrim.overworld.ui.skin.GameIcon.NAVIGATE, spec.sub, Modifier.size(16.dp))
   }
@@ -367,7 +382,7 @@ fun RouteSwatches(spec: SkinSpec, looks: List<com.thealgothrim.overworld.theme.T
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     looks.forEachIndexed { i, look ->
       val on = i == selected
-      Column(Modifier.weight(1f).clip(shape).clickable { onPick(i) }) {
+      Column(Modifier.weight(1f).picked(on).clip(shape).clickable { onPick(i) }) {
         Box(
             Modifier.fillMaxWidth().height(if (compact) 30.dp else 46.dp).clip(shape).background(look.ground)
                 .border(choiceDp(on, 3.dp, 1.dp), choiceColor(on, spec.accent, spec.fg.copy(alpha = 0.25f)), shape),

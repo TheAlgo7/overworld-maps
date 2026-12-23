@@ -110,7 +110,7 @@ internal fun PlaceSheet(
           SkinText(note, spec.body, 15.sp, spec.fg, maxLines = 3)
         }
       }
-      planner.error?.let { SkinText(it, spec.body, 14.sp, spec.accent, Modifier.padding(top = 8.dp), maxLines = 2) }
+      planner.error?.let { SkinText(it, spec.body, 14.sp, spec.accentText, Modifier.padding(top = 8.dp), maxLines = 2) }
       Spacer(Modifier.height(14.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SkinPrimaryButton(spec, if (planner.routing) "Finding route" else "Directions", onDirections, Modifier.weight(1f), GameIcon.ROUTE)
@@ -259,7 +259,7 @@ internal fun ParkingSheet(spec: SkinSpec, spot: ParkingSpot, here: GeographicCoo
         }
       }
       Gap(12)
-      SkinText(spot.until?.let { u -> if (u > System.currentTimeMillis()) "Time left: ${formatDuration((u - System.currentTimeMillis()) / 1000.0)}" else "Time's up" } ?: "Time limit", spec.body, 15.sp, if (spot.until != null && spot.until < System.currentTimeMillis()) spec.accent else spec.fg)
+      SkinText(spot.until?.let { u -> if (u > System.currentTimeMillis()) "Time left: ${formatDuration((u - System.currentTimeMillis()) / 1000.0)}" else "Time's up" } ?: "Time limit", spec.body, 15.sp, if (spot.until != null && spot.until < System.currentTimeMillis()) spec.accentText else spec.fg)
       Gap(6)
       val options = listOf<Int?>(null, 30, 60, 120, 240)
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

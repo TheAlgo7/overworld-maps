@@ -55,6 +55,9 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import androidx.compose.foundation.layout.heightIn
+import com.thealgothrim.overworld.ui.roomyLines
+import com.thealgothrim.overworld.ui.sectionHeading
 
 /** GTA V HUD colours (the game's HUD_COLOUR_* values) and panel tones. */
 object Gta {
@@ -62,6 +65,12 @@ object Gta {
   val Yellow = Color(0xFFF0C850)
   val Waypoint = Color(0xFFA44CF2)
   val WaypointDark = Color(0xFF522679)
+  /** The purple for small text and marks on black. */
+  val PurpleText = Color(0xFFC89AFF)
+  /** The radar's red: over the limit, the wanted flash, a jam's time to go. */
+  val Alert = Color(0xFFE8262B)
+  /** A menu row's second text while its white bar is on it. */
+  val OnRowSub = Color(0xFF555555)
   val Health = Color(0xFF359A47)
   val Armour = Color(0xFF5DB6E5)
   val Red = Color(0xFFEB2427)
@@ -136,14 +145,14 @@ fun GtaMenuHeader(title: String) {
           .background(Brush.verticalGradient(listOf(Color(0xFF6B35AB), Gta.WaypointDark))),
       contentAlignment = Alignment.Center,
   ) {
-    GtaText(title, 36.sp, font = GameFonts.price, outline = 2.dp)
+    GtaText(title, 36.sp, Modifier.sectionHeading(), font = GameFonts.price, outline = 2.dp)
   }
 }
 
 @Composable
 fun GtaMenuSubheader(left: String, right: String = "") {
   Row(
-      Modifier.fillMaxWidth().height(30.dp).background(Color.Black).padding(horizontal = 10.dp),
+      Modifier.fillMaxWidth().heightIn(min = 30.dp).background(Color.Black).padding(horizontal = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(left.uppercase(), color = Gta.White, fontFamily = GameFonts.menu, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -158,17 +167,16 @@ fun GtaMenuRow(
     selected: Boolean,
     onClick: () -> Unit,
     value: String? = null,
-    checked: Boolean? = null,
     labelColor: Color? = null,
     hint: String? = null,
 ) {
   val fg = com.thealgothrim.overworld.ui.choiceColor(selected, Color.Black, Gta.White)
   Row(
       Modifier.fillMaxWidth()
-          .height(42.dp)
+          .heightIn(min = 48.dp)
           .background(com.thealgothrim.overworld.ui.choiceColor(selected, Gta.RowSelected, Gta.Panel))
           .clickable(onClick = onClick)
-          .padding(horizontal = 10.dp),
+          .padding(horizontal = 10.dp, vertical = 5.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
@@ -176,14 +184,14 @@ fun GtaMenuRow(
         color = labelColor?.takeIf { !selected } ?: fg,
         fontFamily = GameFonts.menu,
         fontSize = 16.sp,
-        maxLines = 1,
+        maxLines = roomyLines(),
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
     )
     hint?.let {
       Text(
           it,
-          color = if (selected) Color(0xFF555555) else Gta.Grey,
+          color = if (selected) Gta.OnRowSub else Gta.Grey,
           fontFamily = GameFonts.menu,
           fontSize = 13.sp,
           maxLines = 1,
@@ -198,25 +206,8 @@ fun GtaMenuRow(
           fontFamily = GameFonts.menu,
           fontSize = 16.sp,
           maxLines = 1,
+          modifier = Modifier.padding(start = 10.dp),
       )
-    }
-    checked?.let { GtaCheckbox(it, fg) }
-  }
-}
-
-@Composable
-private fun GtaCheckbox(checked: Boolean, color: Color) {
-  Canvas(Modifier.size(18.dp)) {
-    val w = size.width
-    drawRect(color, style = Stroke(width = w * 0.12f))
-    if (checked) {
-      val tick =
-          Path().apply {
-            moveTo(w * 0.2f, w * 0.52f)
-            lineTo(w * 0.42f, w * 0.74f)
-            lineTo(w * 0.82f, w * 0.28f)
-          }
-      drawPath(tick, color, style = Stroke(width = w * 0.14f, cap = StrokeCap.Square, join = StrokeJoin.Miter))
     }
   }
 }

@@ -472,13 +472,9 @@ private fun trafficFeatures(
     if (!fadingIn || to - from < 1.0) return add(s, e, level, alpha)
     // In small steps, each as strong as the route's own fade is there: a jam reaching the arrow
     // stopped dead where GTA VI's fade ended (Gaurav, 17 Dec, the hard red edge at a signal).
-    val step = (to - from) / FADE_IN_STEPS
-    var x = s
-    while (e - x > 0.5) {
-      val y = minOf(e, from + (kotlin.math.floor((x - from) / step) + 1) * step)
+    for ((x, y) in fadeSteps(from, to, s, e)) {
       val k = fadeInAlpha(((x + y) / 2 - from) / (to - from))
       if (k > 0.01) add(x, y, level, alpha * k)
-      x = y
     }
   }
   for (span in spans) {
@@ -496,6 +492,21 @@ private fun trafficFeatures(
     piece(a + fade, b - fade, span.level, 1.0)
   }
   return out
+}
+
+/**
+ * The part [s]..[e] of the fade [from]..[to], cut at the fade's own steps. Counted by step, never by
+ * walking a position forward: worked out from the position, a step's end could round to where the
+ * step began, and the walk stood still for ever, adding pieces until the memory ran out (0.7.2, in
+ * GTA VI with a jam at the arrow).
+ */
+internal fun fadeSteps(from: Double, to: Double, s: Double, e: Double): List<Pair<Double, Double>> {
+  val step = (to - from) / FADE_IN_STEPS
+  return (0 until FADE_IN_STEPS).mapNotNull { i ->
+    val a = maxOf(s, from + i * step)
+    val b = minOf(e, if (i == FADE_IN_STEPS - 1) to else from + (i + 1) * step)
+    if (b - a > 0.01) a to b else null
+  }
 }
 
 /** How strong GTA VI's route is at [p] (0 at the arrow, 1 where the fade ends), as [fadeIn] draws it. */

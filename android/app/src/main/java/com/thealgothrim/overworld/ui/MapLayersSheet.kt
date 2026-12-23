@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.thealgothrim.overworld.AppModule
@@ -100,8 +101,8 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
           // GTA panels are see-through; over the locate button and credit that reads as a glitch.
           .then(
               when {
-                spec.vi -> Modifier.background(Color(0xFF1C1B26), RoundedCornerShape(14.dp))
-                spec.algo -> Modifier.background(Color(0xFF0A0A0B), RoundedCornerShape(com.thealgothrim.overworld.ui.algo.Algo.corner))
+                spec.vi -> Modifier.background(com.thealgothrim.overworld.ui.vi.Vi.SheetGround, RoundedCornerShape(14.dp))
+                spec.algo -> Modifier.background(com.thealgothrim.overworld.ui.algo.Algo.Ground, RoundedCornerShape(com.thealgothrim.overworld.ui.algo.Algo.corner))
                 else -> Modifier.background(Color.Black)
               }
           )
@@ -187,7 +188,7 @@ internal fun ThemeCard(
   val frame = choiceColor(selected, spec.accent, spec.fg.copy(alpha = 0.25f))
   // GTA VI's cards are rounded like the rest of its glass.
   val shape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
-  Column(modifier.clickable(onClick = onClick)) {
+  Column(modifier.picked(selected).clickable(onClick = onClick)) {
     val corner = with(androidx.compose.ui.platform.LocalDensity.current) { (if (spec.rounded) 10.dp else 0.dp).toPx() }
     Box(
         Modifier.fillMaxWidth().aspectRatio(400f / 230f)
@@ -195,7 +196,8 @@ internal fun ThemeCard(
             .onGloballyPositioned { WorldSwitch.card(t.id, it.boundsInWindow(), corner) }
             .clip(shape).border(choiceDp(selected, 3.dp, 1.dp), frame, shape)
     ) {
-      WorldArt(t, Modifier.fillMaxSize().padding(choiceDp(selected, 3.dp, 1.dp)))
+      // The name under it says which world this is; the picture saying it too read it out twice.
+      WorldArt(t, Modifier.fillMaxSize().padding(choiceDp(selected, 3.dp, 1.dp)).clearAndSetSemantics {})
     }
     Spacer(Modifier.height(6.dp))
     Box(
@@ -218,7 +220,7 @@ internal fun AppIconTile(spec: SkinSpec, icon: com.thealgothrim.overworld.AppIco
   val frame = choiceColor(selected, spec.accent, spec.fg.copy(alpha = if (locked) 0.12f else 0.25f))
   val shape = RoundedCornerShape(percent = 26)
   val nameShape = RoundedCornerShape(if (spec.rounded) 10.dp else 0.dp)
-  Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+  Column(modifier.picked(selected).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
     Box(Modifier.fillMaxWidth().aspectRatio(1f).border(choiceDp(selected, 3.dp, 1.dp), frame, shape).padding(choiceDp(selected, 5.dp, 3.dp))) {
       Image(
           painterResource(icon.preview),
@@ -238,7 +240,7 @@ internal fun AppIconTile(spec: SkinSpec, icon: com.thealgothrim.overworld.AppIco
           appIconLabel(icon, locked),
           appIconLabelFont(spec),
           labelSize ?: appIconLabelMax(spec),
-          if (selected) spec.onAccent else if (locked) spec.sub.copy(alpha = 0.6f) else spec.sub,
+          if (selected) spec.onAccent else spec.sub,
           spacing = spec.titleSpacing,
           // Five to a row: "Crimson Stage" in a 62 dp tile.
           minSize = labelSize ?: 8.sp,
@@ -269,7 +271,7 @@ internal fun ThemeGrid(spec: SkinSpec, selectedId: String, gap: androidx.compose
     }
     if (caption) {
       val spot by com.thealgothrim.overworld.theme.WorldPictures.spot.collectAsState()
-      SkinText("Each world at ${spot.caption}", spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = 1)
+      SkinText("Each world at ${spot.caption}", spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = roomyLines())
     }
   }
 }
@@ -312,7 +314,7 @@ fun MapCredit(spec: SkinSpec, modifier: Modifier = Modifier) {
   val light = theme.isDark(variant)
   Text(
       if (theme.seaDepth) "© OpenStreetMap · Open Waters" else "© OpenStreetMap",
-      color = if (light) Color.White.copy(alpha = 0.55f) else Rdr.OffBlack.copy(alpha = 0.55f),
+      color = if (light) Color.White.copy(alpha = 0.6f) else Rdr.OffBlack.copy(alpha = 0.8f),
       fontSize = 10.sp,
       modifier = modifier.padding(horizontal = 4.dp),
   )
@@ -339,6 +341,6 @@ private fun DetailTile(spec: SkinSpec, d: Detail, modifier: Modifier, onClick: (
   ) {
     val ink = when { lit -> spec.onAccent; d.enabled -> spec.fg; else -> spec.sub }
     SkinFitText(spec.title(d.label), spec.title, spec.titleSize(if (spec.vi) 16.sp else 15.sp, 17.sp), ink, spacing = spec.titleSpacing)
-    SkinText(if (!d.enabled) "Needs a key" else if (d.on) "On" else "Off", spec.body, 12.sp, if (lit) spec.onAccent.copy(alpha = 0.8f) else spec.sub, maxLines = 1)
+    SkinText(if (!d.enabled) "Needs a key" else if (d.on) "On" else "Off", spec.body, 12.sp, if (lit) spec.onAccent else spec.sub, maxLines = 1)
   }
 }

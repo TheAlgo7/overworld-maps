@@ -58,6 +58,8 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /** Timeline's views, like Google's tabs (Day, Insights, Places, Cities, Trips). */
 private enum class TimelineView(val label: String) {
@@ -258,7 +260,9 @@ private fun MonthGrid(spec: SkinSpec, start: YearMonth, chosen: LocalDate, chang
                 val lit = date == chosen
                 val future = date > LocalDate.now()
                 Box(
-                    Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape).background(choiceColor(lit, spec.accent, spec.fg.copy(alpha = 0f))).then(if (!future) Modifier.clickable { onPick(date) } else Modifier),
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape).background(choiceColor(lit, spec.accent, spec.fg.copy(alpha = 0f)))
+                        .then(if (!future) Modifier.picked(lit).clickable { onPick(date) } else Modifier)
+                        .semantics { contentDescription = "$day ${monthTitle(month)}" + if (day in days) ", something kept" else "" },
                     contentAlignment = Alignment.Center,
                 ) {
                   SkinText(day.toString(), spec.body, 15.sp, if (lit) spec.onAccent else if (future) spec.sub.copy(alpha = 0.4f) else spec.fg)
@@ -288,7 +292,7 @@ private fun MonthView(spec: SkinSpec, changed: Long, onChoose: (Place) -> Unit) 
       SkinRow(
           spec,
           when (t.mode) { TravelMode.CAR -> "Driving"; TravelMode.BIKE -> "Riding"; TravelMode.WALK -> "Walking" },
-          {},
+          null,
           subtitle = "${count(t.count, "trip")}  ·  ${span(t.millis)}",
           icon = t.mode.icon,
           trailing = formatDistance(t.metres),
@@ -324,7 +328,7 @@ private fun CitiesView(spec: SkinSpec, changed: Long) {
     if (cities.isEmpty()) SkinText("Cities you've been to show up here.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp))
     cities.forEachIndexed { i, c ->
       if (i > 0) SkinDivider(spec)
-      SkinRow(spec, c.city, {}, subtitle = "${count(c.days, "day")}  ·  last ${agoText(c.last)}", icon = GameIcon.PIN)
+      SkinRow(spec, c.city, null, subtitle = "${count(c.days, "day")}  ·  last ${agoText(c.last)}", icon = GameIcon.PIN)
     }
   }
 }
@@ -340,7 +344,7 @@ private fun TripsView(spec: SkinSpec, changed: Long) {
     trips.forEachIndexed { i, t ->
       if (i > 0) SkinDivider(spec)
       val dates = if (t.from == t.to) t.from.format(fmt) else "${t.from.format(fmt)} – ${t.to.format(fmt)}"
-      SkinRow(spec, t.title, {}, subtitle = dates + (if (t.metres > 0) "  ·  ${formatDistance(t.metres)}" else ""), icon = GameIcon.SUITCASE)
+      SkinRow(spec, t.title, null, subtitle = dates + (if (t.metres > 0) "  ·  ${formatDistance(t.metres)}" else ""), icon = GameIcon.SUITCASE)
     }
   }
 }

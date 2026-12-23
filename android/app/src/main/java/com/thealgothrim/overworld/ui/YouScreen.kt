@@ -42,6 +42,9 @@ import com.thealgothrim.overworld.ui.skin.icon
 import com.thealgothrim.overworld.ui.skin.spec
 import java.time.LocalDate
 import uniffi.ferrostar.GeographicCoordinate
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 
 /** The You page's tabs. */
 enum class YouTab(val label: String) {
@@ -116,7 +119,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
           val car = Place(PARKED_NAME, parking.near ?: "", parking.at)
           SkinRow(spec, PARKED_NAME, { onChoose(car) }, subtitle = "Saved ${agoText(parking.savedAt)}${parking.near?.let { " · near $it" } ?: ""}", icon = GameIcon.PARKING, trailing = away(car))
         } else {
-          SkinRow(spec, "Save parking here", { here?.let { AppModule.viewModel.saveParking(it) } }, subtitle = if (here != null) "Your car's spot, with a time limit and a note" else "Waiting for your location", icon = GameIcon.PARKING)
+          SkinRow(spec, "Save parking here", here?.let { at -> { AppModule.viewModel.saveParking(at) } }, subtitle = if (here != null) "Your car's spot, with a time limit and a note" else "Waiting for your location", icon = GameIcon.PARKING)
         }
       }
       SkinSectionTitle(spec, "Your lists")
@@ -204,9 +207,9 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
               )
             }
             Box(
-                Modifier.size(44.dp).clickable {
+                Modifier.size(48.dp).clickable(role = Role.Button) {
                   if (removing == trip.id) AppModule.saved.removeTrip(trip.id) else removing = trip.id
-                },
+                }.semantics { contentDescription = if (removing == trip.id) "Tap again to delete ${trip.title}" else "Delete ${trip.title}" },
                 contentAlignment = Alignment.Center,
             ) {
               GameIconView(GameIcon.DELETE, if (removing == trip.id) spec.accent else spec.sub, Modifier.size(20.dp))
@@ -242,7 +245,7 @@ private fun PageHeader(spec: SkinSpec, title: String, onBack: () -> Unit) {
   Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     WorldAction(spec, GameIcon.BACK, "Back to lists", onBack)
     Spacer(Modifier.width(8.dp))
-    SkinText(spec.title(title), spec.title, spec.titleSize(if (spec.vi) 24.sp else 21.sp, 23.sp), spec.fg, spacing = spec.titleSpacing)
+    SkinText(spec.title(title), spec.title, spec.titleSize(if (spec.vi) 24.sp else 21.sp, 23.sp), spec.fg, Modifier.sectionHeading(), spacing = spec.titleSpacing)
   }
 }
 

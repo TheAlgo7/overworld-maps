@@ -156,7 +156,7 @@ fun BoxScope.PreviewLayer(
                 extras.lightsOnRoute.takeIf { it > 0 && !walking }?.let { "$it traffic light${if (it == 1) "" else "s"}" },
                 extras.markedIncidents.size.takeIf { it > 0 && !walking }?.let { "$it incident${if (it == 1) "" else "s"} on route" },
             )
-        if (facts.isNotEmpty()) SkinText(facts.joinToString("  ·  "), spec.body, 16.sp, spec.fg, Modifier.padding(top = 4.dp), maxLines = 2)
+        if (facts.isNotEmpty()) SkinText(facts.joinToString("  ·  "), spec.body, 16.sp, spec.fg, Modifier.padding(top = 4.dp), maxLines = roomyLines(2))
         SkinText(
             when {
               testDrive -> "Test drive is on: the trip will be simulated. Turn it off in Settings."
@@ -441,7 +441,8 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
 
   // One card, like Google's: the turn, then "Then", then any alert, split by hairlines.
   Column(Modifier.fillMaxWidth().animateContentSize(androidx.compose.animation.core.tween(Motion.MEDIUM, easing = Motion.Emphasized)).instrument(spec)) {
-    if (spec.rounded) Box(swap) {
+    // Rerouting is read out; the distance isn't (it changes every second, and the voice says turns).
+    if (spec.rounded) Box(swap.then(if (uiState.isCalculatingNewRoute == true) Modifier.announces() else Modifier)) {
       // GTA VI: the game's own card, the move in words over the distance and the pink arrow square on
       // the right. Algothrim: the same card in Unbounded with a crimson square.
       val rerouting = uiState.isCalculatingNewRoute == true
@@ -468,7 +469,7 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
       Spacer(Modifier.width(14.dp))
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         if (uiState.isCalculatingNewRoute == true) {
-          SkinText(spec.title("Rerouting"), spec.title, 20.sp, spec.fg)
+          SkinText(spec.title("Rerouting"), spec.title, 20.sp, spec.fg, Modifier.announces())
         } else {
           if (spec.gta) GtaText(distance, 24.sp) else RdrText(distance.uppercase(), 24.sp, spacing = 1.sp)
           if (road.isNotEmpty()) SkinText(road, spec.body, 15.sp, spec.fg, maxLines = 2)

@@ -77,7 +77,7 @@ fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, se
     ) {
       when (theme.skin) {
         Skin.GTA -> GtaMenuHeader(title.uppercase())
-        Skin.GTA6 -> ViMenuHeader(title, "Overworld", "")
+        Skin.GTA6 -> ViMenuHeader(title, "Overworld", "", if (settings) com.thealgothrim.overworld.ui.vi.Vi.SubOnViolet else com.thealgothrim.overworld.ui.vi.Vi.Sub)
         Skin.RDR -> RdrMenuTitle(title.uppercase(), "Overworld", "")
         Skin.ALGO -> com.thealgothrim.overworld.ui.algo.AlgoMenuHeader(title, "Overworld")
       }

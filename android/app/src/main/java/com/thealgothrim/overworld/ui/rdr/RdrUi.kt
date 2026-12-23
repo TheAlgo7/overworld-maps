@@ -55,6 +55,10 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import com.thealgothrim.overworld.ui.roomyLines
+import com.thealgothrim.overworld.ui.sectionHeading
 
 /** RDR2 UI colours from the game's colors.xml. */
 object Rdr {
@@ -65,6 +69,10 @@ object Rdr {
   val OffBlack = Color(0xFF1B1A1A)
   val Red = Color(0xFFCC0000)
   val RedDark = Color(0xFF7A0E1D)
+  /** Lamplight amber, for small text and marks on ink where the red is too dark to read. */
+  val Amber = Color(0xFFFFD49A)
+  /** The cream of the limit signs' numbers. */
+  val SignCream = Color(0xFFE9DDC6)
   val Objective = Color(0xFFFEF390)
   val Stamina = Color(0xFF56A8D3)
   val DeadEye = Color(0xFFFF9F74)
@@ -149,7 +157,7 @@ fun RdrHelpLine(text: String) {
 
 @Composable
 fun RdrMenuTitle(title: String, subtitle: String, count: String = "") {
-  RdrText(title, 34.sp, spacing = 2.sp)
+  RdrText(title, 34.sp, Modifier.sectionHeading(), spacing = 2.sp)
   RdrDivider(Modifier.padding(vertical = 4.dp))
   Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
     Text(subtitle.uppercase(), color = Rdr.Grey, fontFamily = GameFonts.hapna, fontSize = 13.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
@@ -164,24 +172,24 @@ fun RdrMenuRow(
     selected: Boolean,
     onClick: () -> Unit,
     value: String? = null,
-    checked: Boolean? = null,
     labelColor: Color? = null,
     hint: String? = null,
 ) {
+  // Enlarged, a long value wraps too instead of squeezing the label to "CAR SCRE…".
+  val roomy = roomyLines()
   Row(
       Modifier.fillMaxWidth()
-          .height(44.dp)
+          .heightIn(min = 48.dp)
           .then(if (selected) Modifier.roughBox() else Modifier)
           .clickable(onClick = onClick)
-          .padding(horizontal = 12.dp),
+          .padding(horizontal = 12.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    RdrText(label.uppercase(), 19.sp, Modifier.weight(1f), color = labelColor ?: if (selected) Color.White else Rdr.GreyLight)
+    RdrText(label.uppercase(), 19.sp, Modifier.weight(1f), color = labelColor ?: if (selected) Color.White else Rdr.GreyLight, maxLines = roomy)
     hint?.let {
       Text(it, color = Rdr.Grey, fontFamily = GameFonts.hapna, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
     }
-    value?.let { RdrText(if (selected) "<  ${it.uppercase()}  >" else it.uppercase(), 17.sp, color = Rdr.White) }
-    checked?.let { RdrTickBox(it) }
+    value?.let { RdrText(if (selected) "<  ${it.uppercase()}  >" else it.uppercase(), 17.sp, Modifier.padding(start = 10.dp).then(if (roomy > 1) Modifier.widthIn(max = 170.dp) else Modifier), color = Rdr.White, align = TextAlign.End, maxLines = roomy) }
   }
 }
 
@@ -200,18 +208,6 @@ fun Modifier.roughBox(): Modifier =
         )
       }
     }
-
-@Composable
-private fun RdrTickBox(checked: Boolean) {
-  Canvas(Modifier.size(20.dp)) {
-    val s = size.width
-    drawRect(Rdr.White, style = Stroke(width = s * 0.09f))
-    if (checked) {
-      val tick = Path().apply { moveTo(s * 0.2f, s * 0.55f); lineTo(s * 0.42f, s * 0.76f); lineTo(s * 0.84f, s * 0.24f) }
-      drawPath(tick, Rdr.Red, style = Stroke(width = s * 0.15f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-  }
-}
 
 @Composable
 fun RdrDescription(text: String, color: Color = Rdr.GreyLight) {

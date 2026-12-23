@@ -304,7 +304,7 @@ fun OverworldCarMap(
     val creditVariant by AppModule.viewModel.carMapVariant.collectAsState()
     Text(
         text = if (theme.seaDepth) "© OpenStreetMap contributors · Open Waters" else "© OpenStreetMap contributors",
-        color = if (theme.isDark(creditVariant)) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.6f),
+        color = if (theme.isDark(creditVariant)) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.75f),
         fontSize = 10.sp,
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 6.dp),
     )

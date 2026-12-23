@@ -130,7 +130,7 @@ fun SettingsScreen(
 ) {
   val store = AppModule.themeStore
   val prefs = AppModule.prefs
-  val spec = theme.spec
+  val spec = theme.spec.onSettings
   val context = LocalContext.current
   var tab by rememberSaveable { mutableStateOf(SettingsTab.DISPLAY) }
   var selected by remember { mutableStateOf<String?>(null) }

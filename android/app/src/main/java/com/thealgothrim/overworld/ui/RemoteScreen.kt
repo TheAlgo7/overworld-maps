@@ -182,7 +182,7 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
             }
           }
           (added?.takeIf { navigating } ?: planner.error)?.let { note ->
-            WorldPanel(spec, Modifier.fillMaxWidth()) { SkinText(note, spec.body, 15.sp, spec.accent, Modifier.padding(14.dp), maxLines = 3) }
+            WorldPanel(spec, Modifier.fillMaxWidth()) { SkinText(note, spec.body, 15.sp, spec.accentText, Modifier.padding(14.dp), maxLines = 3) }
           }
           // The remote plans the car's trips: always a car's route.
           planner.destination?.takeIf { !navigating }?.let { PlaceSheet(spec, it, planner, saved, here, { viewModel.directions(com.thealgothrim.overworld.routing.TravelMode.CAR) }, embedded = true) }

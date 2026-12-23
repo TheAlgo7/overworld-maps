@@ -95,15 +95,10 @@ internal fun WorldAction(
 @Composable
 internal fun SectionLabel(spec: SkinSpec, label: String, modifier: Modifier = Modifier) {
   Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-    val tint = when {
-      spec.rdr -> Color(0xFFFFD49A)
-      spec.gta -> Color(0xFFC89AFF)
-      spec.algo -> Color(0xFFFF6681)
-      else -> spec.accent
-    }
+    val tint = spec.accentText
     Box(Modifier.width(if (spec.algo) 20.dp else 12.dp).height(3.dp).background(tint))
     Spacer(Modifier.width(8.dp))
-    SkinText(spec.title(label), spec.title, spec.titleSize(15.sp, 16.sp), spec.fg, spacing = spec.titleSpacing)
+    SkinText(spec.title(label), spec.title, spec.titleSize(15.sp, 16.sp), spec.fg, Modifier.sectionHeading(), spacing = spec.titleSpacing)
   }
 }
 

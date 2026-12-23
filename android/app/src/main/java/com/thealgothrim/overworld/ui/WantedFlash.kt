@@ -37,7 +37,7 @@ fun WantedFlash(theme: OverworldTheme, car: Boolean, modifier: Modifier = Modifi
     t.animateTo(1f, tween(FLASH_MS.toInt(), easing = LinearEasing))
   }
   if (!on || t.value >= 1f) return
-  val red = if (theme.skin == Skin.GTA6) Color(0xFFF92F45) else Color(0xFFE8262B)
+  val red = if (theme.skin == Skin.GTA6) com.thealgothrim.overworld.ui.vi.Vi.Alert else com.thealgothrim.overworld.ui.gta.Gta.Alert
   val blue = Color(0xFF2F63E8)
   Canvas(modifier.fillMaxSize()) {
     val ms = t.value * FLASH_MS

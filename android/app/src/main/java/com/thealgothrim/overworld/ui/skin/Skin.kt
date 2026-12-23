@@ -62,6 +62,11 @@ import com.thealgothrim.overworld.ui.rdr.Rdr
 import com.thealgothrim.overworld.ui.vi.Vi
 import com.thealgothrim.overworld.ui.vi.outerShadow
 import com.thealgothrim.overworld.ui.vi.viGlass
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import com.thealgothrim.overworld.ui.fitFloor
+import com.thealgothrim.overworld.ui.roomyLines
 
 /** Colours and type for the app chrome, taken from the game the theme is based on. */
 data class SkinSpec(
@@ -110,6 +115,23 @@ data class SkinSpec(
   /** The rounded worlds' shared HUD pieces in this world's colours and type (GTA VI's otherwise). */
   val look: com.thealgothrim.overworld.ui.vi.RoundLook
     get() = if (algo) Algo.look else Vi.look
+
+  /**
+   * The accent for small text on a dark panel (an error, "Time's up"). Red Dead's red and
+   * Algothrim's crimson only pass as large text there (3.3 and 3.5 to 1; small text needs 4.5).
+   */
+  val accentText: Color
+    get() =
+        when (skin) {
+          Skin.GTA -> Gta.PurpleText
+          Skin.RDR -> Rdr.Amber
+          Skin.GTA6 -> accent
+          Skin.ALGO -> Algo.CrimsonText
+        }
+
+  /** Settings' copy: GTA VI's grey is too faint on Settings' violet, so it goes lighter there. */
+  val onSettings: SkinSpec
+    get() = if (vi) copy(sub = Vi.SubOnViolet) else this
 
   /** Text on the accent colour: GTA VI's dark ink on its pink, white on the others' purple and red. */
   val onAccent: Color
@@ -203,13 +225,13 @@ fun SkinPanel(spec: SkinSpec, modifier: Modifier = Modifier, content: @Composabl
   Column(modifier.skinPanel(spec), content = content)
 }
 
-/** Round map button (locate, compass, sound, overview, settings). */
+/** Round map button (locate, compass, sound, overview, settings). [name] is what TalkBack calls it. */
 @Composable
-fun SkinRoundButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = spec.fg, size: Dp = 48.dp) {
+fun SkinRoundButton(spec: SkinSpec, icon: GameIcon, name: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = spec.fg, size: Dp = 48.dp) {
   val press = rememberPress(0.9f)
   Box(
       // 48 dp, Android's touch size: at 42 they read as a smaller set beside the 52 dp bar (Gaurav, 5 Dec).
-      modifier.pressScale(press).size(size).mapButtonFace(spec, CircleShape).clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
+      modifier.pressScale(press).size(size).mapButtonFace(spec, CircleShape).clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick).semantics { contentDescription = name },
       contentAlignment = Alignment.Center,
   ) {
     GameIconView(icon, tint, Modifier.size(size / 2))
@@ -386,7 +408,7 @@ fun SkinFitText(
       softWrap = false,
       maxLines = 1,
       style = TextStyle(fontFamily = font, color = color, letterSpacing = spacing),
-      autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = minSize, maxFontSize = size, stepSize = 0.5.sp),
+      autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = fitFloor(minSize), maxFontSize = size, stepSize = 0.5.sp),
   )
 }
 
@@ -399,17 +421,18 @@ fun SkinFitText(
 fun SkinRow(
     spec: SkinSpec,
     title: String,
-    onClick: () -> Unit,
+    /** Null: a row that only tells you something, so it doesn't look or read as a button. */
+    onClick: (() -> Unit)?,
     subtitle: String? = null,
     icon: GameIcon? = null,
     highlighted: Boolean = false,
     trailing: String? = null,
 ) {
   val fg = when { highlighted && spec.gta -> Color.Black; highlighted && spec.vi -> Vi.OnSilver; else -> spec.fg }
-  val sub = when { highlighted && spec.gta -> Color(0xFF555555); highlighted && spec.vi -> Vi.OnSilver.copy(alpha = 0.7f); else -> spec.sub }
+  val sub = when { highlighted && spec.gta -> Gta.OnRowSub; highlighted && spec.vi -> Vi.OnSilver.copy(alpha = 0.7f); else -> spec.sub }
   val press = rememberPress(0.985f)
   Row(
-      Modifier.pressScale(press).fillMaxWidth()
+      Modifier.then(if (onClick != null) Modifier.pressScale(press) else Modifier).fillMaxWidth()
           .heightIn(min = 56.dp)
           .then(
               when {
@@ -422,7 +445,7 @@ fun SkinRow(
                 else -> Modifier
               }
           )
-          .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+          .then(if (onClick != null) Modifier.clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick) else Modifier.semantics(mergeDescendants = true) {})
           .padding(horizontal = 14.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -431,8 +454,8 @@ fun SkinRow(
       Spacer(Modifier.width(14.dp))
     }
     Column(Modifier.weight(1f)) {
-      SkinText(title, spec.body, 17.sp, fg)
-      if (!subtitle.isNullOrBlank()) SkinText(subtitle, spec.body, 14.sp, sub)
+      SkinText(title, spec.body, 17.sp, fg, maxLines = roomyLines())
+      if (!subtitle.isNullOrBlank()) SkinText(subtitle, spec.body, 14.sp, sub, maxLines = roomyLines())
     }
     trailing?.let { SkinText(it, spec.body, 14.sp, sub, Modifier.padding(start = 8.dp)) }
   }

@@ -72,6 +72,9 @@ import com.thealgothrim.overworld.R
 import com.thealgothrim.overworld.ui.TurnArrow
 import uniffi.ferrostar.DrivingSide
 import uniffi.ferrostar.VisualInstructionContent
+import androidx.compose.foundation.layout.heightIn
+import com.thealgothrim.overworld.ui.roomyLines
+import com.thealgothrim.overworld.ui.sectionHeading
 
 /**
  * GTA VI's interface, from Rockstar's official "An Extended Look" (2026-08-27): the mission HUD's
@@ -82,10 +85,18 @@ import uniffi.ferrostar.VisualInstructionContent
 object Vi {
   val White = Color(0xFFF1F3F7)
   val Sub = Color(0xFFA1A6B4)
+  /** [Sub] on Settings' violet, where the slate's grey was too faint to read (3.1 to 1). */
+  val SubOnViolet = Color(0xFFDCD8E4)
   val Pink = Color(0xFFFB74A5)
   val PinkDeep = Color(0xFF9E3D66)
   val Mint = Color(0xFF4BE3C4)
   val Red = Color(0xFFFF4D6D)
+  /** Over the speed limit, and the wanted flash. */
+  val Alert = Color(0xFFF92F45)
+  /** An open tab, solid white as in the game's Settings. */
+  val TabOpen = Color(0xFFF4F3F6)
+  /** The Layers sheet's solid ground. */
+  val SheetGround = Color(0xFF1C1B26)
   /**
    * Panels: the slate of the game's map cards and menus (measured from the PS5 captures, 22 Nov:
    * the place card #262634, the pause and Game menus #20212C), nearly solid.
@@ -220,21 +231,20 @@ fun ViText(
 
 /** The menu's title as the game sets it ("SETTINGS", "GAME"): big white condensed capitals. */
 @Composable
-fun ViMenuHeader(title: String, subtitle: String, count: String) {
+fun ViMenuHeader(title: String, subtitle: String, count: String, sub: Color = Vi.Sub) {
   Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-    ViText(title.uppercase(), 42.sp, font = Vi.condensedBold, outline = 0.dp, spacing = 0.5.sp)
+    ViText(title.uppercase(), 42.sp, Modifier.sectionHeading(), font = Vi.condensedBold, outline = 0.dp, spacing = 0.5.sp)
     Spacer(Modifier.height(6.dp))
     Row(Modifier.fillMaxWidth()) {
-      Text(subtitle.uppercase(), color = Vi.Sub, fontFamily = Vi.condensed, fontSize = 15.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-      Text(count, color = Vi.Sub, fontFamily = Vi.condensed, fontSize = 15.sp, letterSpacing = 1.sp)
+      Text(subtitle.uppercase(), color = sub, fontFamily = Vi.condensed, fontSize = 15.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+      Text(count, color = sub, fontFamily = Vi.condensed, fontSize = 15.sp, letterSpacing = 1.sp)
     }
   }
 }
 
 /**
  * A menu row as the game draws them: flat on the menu's background with a hairline under it; the
- * selected one is the silver bar with dark text. Values sit on the right ("‹ HIGH ›" when picked);
- * on/off settings use the pink switch with its word beside it.
+ * selected one is the silver bar with dark text. Values sit on the right ("‹ HIGH ›" when picked).
  */
 @Composable
 fun ViMenuRow(
@@ -242,17 +252,16 @@ fun ViMenuRow(
     selected: Boolean,
     onClick: () -> Unit,
     value: String? = null,
-    checked: Boolean? = null,
     labelColor: Color? = null,
 ) {
   val ink = if (selected) Vi.OnSilver else Vi.White
   Column(Modifier.fillMaxWidth()) {
     Row(
         Modifier.fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .then(if (selected) Modifier.background(Vi.Silver) else Modifier)
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 14.dp),
+            .padding(start = 16.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -260,45 +269,23 @@ fun ViMenuRow(
           color = labelColor ?: ink,
           fontFamily = Vi.sans,
           fontSize = 17.sp,
-          maxLines = 1,
+          maxLines = roomyLines(),
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.weight(1f),
       )
       value?.let {
         Text(
             if (selected) "‹  $it  ›" else it,
-            color = if (selected) Vi.OnSilver else Vi.Sub,
+            color = if (selected) Vi.OnSilver else Vi.SubOnViolet,
             fontFamily = Vi.sans,
             fontSize = 16.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 190.dp),
+            modifier = Modifier.padding(start = 10.dp).widthIn(max = 190.dp),
         )
-      }
-      checked?.let {
-        Text(if (it) "On" else "Off", color = if (selected) Vi.OnSilver else Vi.Sub, fontFamily = Vi.sans, fontSize = 16.sp)
-        Spacer(Modifier.width(10.dp))
-        ViSwitch(it)
       }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Vi.Hairline))
-  }
-}
-
-/** The game's switch: a pink pill with a white knob when on, an outlined grey one when off. */
-@Composable
-fun ViSwitch(on: Boolean, modifier: Modifier = Modifier) {
-  Canvas(modifier.size(width = 40.dp, height = 24.dp)) {
-    val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
-    val knob = size.height * 0.36f
-    if (on) {
-      drawRoundRect(Vi.Pink, cornerRadius = r)
-      drawCircle(Color.White, knob, Offset(size.width - size.height / 2f, size.height / 2f))
-    } else {
-      drawRoundRect(Color(0x33FFFFFF), cornerRadius = r)
-      drawRoundRect(Vi.Sub, cornerRadius = r, style = Stroke(width = 1.5.dp.toPx()))
-      drawCircle(Vi.Sub, knob, Offset(size.height / 2f, size.height / 2f))
-    }
   }
 }
 
