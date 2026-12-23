@@ -21,8 +21,8 @@ android {
         // The Car App Library needs 29 (Android 10).
         minSdk 29
         targetSdk 36
-        versionCode 36
-        versionName "0.7.2"
+        versionCode 37
+        versionName "0.7.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         // TomTom is off in every build since 0.7.2: its free tier on one shared key ran dry for all
