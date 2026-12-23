@@ -149,6 +149,8 @@ data class MapDetails(
     val placeIcons: Boolean = true,
     /** The minimap's north marker on the map's edge (Red Dead: the rim's four letters). */
     val north: Boolean = true,
+    /** Towns, cities and areas by name. Off, as the games draw their maps; Red Dead's big map always has them. */
+    val placeNames: Boolean = false,
 ) {
   /** These details with whatever changed from [was] to [now] changed the same way, and nothing else. */
   fun changedLike(was: MapDetails, now: MapDetails): MapDetails =
@@ -159,6 +161,7 @@ data class MapDetails(
           buildings3d = if (was.buildings3d != now.buildings3d) now.buildings3d else buildings3d,
           placeIcons = if (was.placeIcons != now.placeIcons) now.placeIcons else placeIcons,
           north = if (was.north != now.north) now.north else north,
+          placeNames = if (was.placeNames != now.placeNames) now.placeNames else placeNames,
       )
 }
 
@@ -364,6 +367,7 @@ class ThemeStore(context: Context) {
           buildings3d = prefs.getBoolean("detail_buildings3d", true),
           placeIcons = prefs.getBoolean("detail_place_icons", true),
           north = prefs.getBoolean("detail_north", true),
+          placeNames = prefs.getBoolean("detail_place_names", false),
       )
   )
   /** Map details, like Google Maps' layers: live traffic, traffic lights and incidents. */
@@ -380,6 +384,7 @@ class ThemeStore(context: Context) {
       putBoolean("detail_buildings3d", d.buildings3d)
       putBoolean("detail_place_icons", d.placeIcons)
       putBoolean("detail_north", d.north)
+      putBoolean("detail_place_names", d.placeNames)
     }
   }
 
@@ -395,6 +400,7 @@ class ThemeStore(context: Context) {
             // ("detail_car_place_icons") was saved as on whenever any other car detail changed.
             placeIcons = prefs.getBoolean("car_detail_place_icons", false),
             north = prefs.getBoolean("car_detail_north", true),
+            placeNames = prefs.getBoolean("car_detail_place_names", false),
         )
       }
   )
@@ -416,6 +422,7 @@ class ThemeStore(context: Context) {
       putBoolean("car_detail_buildings3d", d.buildings3d)
       putBoolean("car_detail_place_icons", d.placeIcons)
       putBoolean("car_detail_north", d.north)
+      putBoolean("car_detail_place_names", d.placeNames)
     }
   }
 
@@ -516,6 +523,7 @@ object StyleCache {
    * they are jammed, in tones that suit the theme. [variant]: the time-of-day palette (see MapTime), if the theme has it.
    * [flat]: draw the theme's raised buildings flat (the Layers sheet's 3D buildings switch).
    * [places]: false hides the game's place icons (the Place icons switch).
+   * [names]: true shows towns and areas by name (the Place names switch).
    */
   fun json(
       context: Context,
@@ -525,6 +533,7 @@ object StyleCache {
       variant: String? = null,
       flat: Boolean = false,
       places: Boolean = true,
+      names: Boolean = false,
   ): String {
     val asset = theme.styleAsset(car, variant)
     val base =
@@ -553,6 +562,11 @@ object StyleCache {
       key += "+noplaces"
       laid = cache.getOrPut(key) { withoutLayer(from, "poi-blips") }
     }
+    if (names) {
+      val from = laid
+      key += "+names"
+      laid = cache.getOrPut(key) { withNames(from) }
+    }
     if (trafficTiles == null) return laid
     return cache.getOrPut("$key+traffic") { withTraffic(laid, theme, car, trafficTiles) }
   }
@@ -566,6 +580,50 @@ object StyleCache {
     root.put("layers", out)
     return root.toString()
   }
+
+  /**
+   * The style with its towns and areas named, in the world's own lettering: the layers are in every
+   * style, hidden where the game's map has no names. They are drawn close in too (the styles stop at
+   * zoom 14, and a drive is closer than that), a little smaller there than from afar. Where the world
+   * already names its big cities from afar (GTA VI, Algothrim), a city waits until that name goes,
+   * so no city is named twice.
+   */
+  internal fun withNames(style: String): String {
+    val root = JSONObject(style)
+    val layers = root.getJSONArray("layers")
+    var bigUntil: Double? = null
+    for (i in 0 until layers.length()) layers.getJSONObject(i).let { if (it.optString("id") in BIG_CITY_LAYERS) bigUntil = it.optDouble("maxzoom", 13.0) }
+    val out = JSONArray()
+    for (i in 0 until layers.length()) {
+      val layer = layers.getJSONObject(i)
+      val id = layer.optString("id")
+      out.put(layer)
+      if (id != "label-place-city" && id != "label-place-local") continue
+      val layout = layer.getJSONObject("layout")
+      layout.remove("visibility")
+      if (id == "label-place-local") continue
+      layer.remove("maxzoom")
+      layout.optJSONArray("text-size")?.takeIf { it.optString(0) == "interpolate" }?.let { size ->
+        val far = size.getDouble(size.length() - 1)
+        size.put(15).put(far * CLOSE_CITY_SCALE)
+      }
+      // Letters set far apart read as a map's title from afar, not at a glance from the wheel.
+      if (layout.optDouble("text-letter-spacing", 0.0) > CLOSE_LETTER_SPACING) layout.put("text-letter-spacing", CLOSE_LETTER_SPACING)
+      layer.put("filter", JSONArray("[\"match\", [\"get\", \"class\"], [\"city\", \"town\", \"village\", \"hamlet\"], true, false]"))
+      bigUntil?.let { until ->
+        val close = JSONObject(layer.toString()).put("id", "label-place-city-close").put("minzoom", until)
+        close.put("filter", JSONArray("[\"==\", [\"get\", \"class\"], \"city\"]"))
+        layer.put("filter", JSONArray("[\"match\", [\"get\", \"class\"], [\"town\", \"village\", \"hamlet\"], true, false]"))
+        out.put(close)
+      }
+    }
+    root.put("layers", out)
+    return root.toString()
+  }
+
+  private val BIG_CITY_LAYERS = setOf("label-vi-city", "label-big-city")
+  private const val CLOSE_CITY_SCALE = 0.9
+  private const val CLOSE_LETTER_SPACING = 0.12
 
   private fun hidden(style: String, ids: Set<String>): String {
     val root = JSONObject(style)

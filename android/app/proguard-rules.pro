@@ -13,3 +13,7 @@
 -keepclassmembers class org.maplibre.compose.sources.VectorSource {
     *** impl;
 }
+# The native building query called by name (map/BuildingQuery.kt).
+-keepclassmembers class org.maplibre.android.style.sources.VectorSource {
+    native <methods>;
+}

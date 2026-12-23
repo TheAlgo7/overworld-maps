@@ -114,8 +114,8 @@ fun OverworldPhoneMap(
   // No shop and temple icons on a trip (his 23 Nov "too much going on"): like the game's minimap,
   // the drive shows the route and the road; the icons come back when the trip ends.
   val places = details.placeIcons && uiState.progress == null
-  val (builtFor, baseStyle) = rememberBuiltStyle(StyleKey(theme, car = false, trafficTiles, variant, flat, places)) { k ->
-    BaseStyle.Json(StyleCache.json(context, k.theme, k.car, k.trafficTiles, k.variant, k.flat, k.places))
+  val (builtFor, baseStyle) = rememberBuiltStyle(StyleKey(theme, car = false, trafficTiles, variant, flat, places, details.placeNames)) { k ->
+    BaseStyle.Json(StyleCache.json(context, k.theme, k.car, k.trafficTiles, k.variant, k.flat, k.places, k.names))
   }
   val smoothed = rememberSmoothedUiState(uiState)
   // One glide for the arrow, the route and the camera (see rememberCameraUiState).
@@ -142,7 +142,7 @@ fun OverworldPhoneMap(
           }
         },
         onMapClick = { _, at ->
-          val place = if (uiState.isNavigating()) null else mapState.cameraState.projection?.let { placeAt(it, at) }
+          val place = if (uiState.isNavigating() || !MapAnswers.check(mapState.cameraState)) null else mapState.cameraState.projection?.let { placeAt(it, at) }
           if (place == null) NavigationMapClickResult.Pass
           else {
             onPlaceTap(place)
@@ -347,7 +347,7 @@ fun OverworldClusterMap(
     // screen, often unseen (the car shows it only in its map view), and two full 3D maps at once
     // were more than the phone needed to spend in a hot car.
     CarMapView(
-        theme, uiState, mapState, cameraOptions, trafficTiles, extras, details.copy(placeIcons = false, buildings3d = false), planner.preview?.route?.geometry,
+        theme, uiState, mapState, cameraOptions, trafficTiles, extras, details.copy(placeIcons = false, buildings3d = false, placeNames = false), planner.preview?.route?.geometry,
         maximumFps = CLUSTER_MAX_FPS,
     )
     if (theme.paperOverlay) PaperOverlay(strength = 0.75f)
@@ -432,8 +432,8 @@ private fun CarMapView(
   val variant by AppModule.viewModel.carMapVariant.collectAsState()
   val flat = !details.buildings3d
   val places = details.placeIcons
-  val (builtFor, baseStyle) = rememberBuiltStyle(StyleKey(theme, car = true, trafficTiles, variant, flat, places)) { k ->
-    BaseStyle.Json(StyleCache.json(context, k.theme, k.car, k.trafficTiles, k.variant, k.flat, k.places))
+  val (builtFor, baseStyle) = rememberBuiltStyle(StyleKey(theme, car = true, trafficTiles, variant, flat, places, details.placeNames)) { k ->
+    BaseStyle.Json(StyleCache.json(context, k.theme, k.car, k.trafficTiles, k.variant, k.flat, k.places, k.names))
   }
   val mapOptions = remember(maximumFps) { MapOptions(renderOptions = RenderOptions(maximumFps = maximumFps), ornamentOptions = OrnamentOptions.AllDisabled) }
   val smoothed = rememberSmoothedUiState(uiState)
@@ -521,6 +521,11 @@ private fun OverworldLayers(
     camera: org.maplibre.compose.camera.CameraState,
 ) {
   SideEffect { glide.shown = shown }
+  val tiles = org.maplibre.compose.sources.getBaseSource("omt") as? org.maplibre.compose.sources.VectorSource
+  DisposableEffect(camera, tiles) {
+    MapAnswers.watch(camera, tiles?.let(::nativeSource))
+    onDispose { MapAnswers.watch(camera, null) }
+  }
   // Red Dead's contour lines, from real ground heights (Contours.kt), fainter on the radar.
   if (theme.skin == Skin.RDR) {
     val variant by (if (car) AppModule.viewModel.carMapVariant else AppModule.viewModel.mapVariant).collectAsState()
@@ -650,6 +655,7 @@ data class StyleKey(
     val variant: String?,
     val flat: Boolean,
     val places: Boolean,
+    val names: Boolean,
 )
 
 /**

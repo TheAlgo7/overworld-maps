@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -142,7 +143,7 @@ internal object BuildingShades {
     }
     val raised = shapes.filter { it.f.raised }
     for (members in joinOverlapping(raised.map { Box(it.id, it.w, it.s, it.e, it.n, it.f) })) {
-      val lead = members.maxWith(compareBy<Box>({ areaM2(it.f) }, { -it.id }))
+      val lead = members.maxWith(compareBy<Box>({ it.area }, { -it.id }))
       val dark = out[lead.id]?.dark ?: darkFor(lead.f)
       // Bigger than any shade a member had, so the group's shade wins in GroupedBuildingLayers' merge, and the same every query.
       val area = members.maxOf { out[it.id]?.area ?: ((it.e - it.w) * (it.n - it.s)) } * GROUP_AREA_LEAD
@@ -151,8 +152,19 @@ internal object BuildingShades {
     return out
   }
 
-  /** A raised piece's bounding box, for [joinOverlapping]. */
-  private class Box(val id: Long, val w: Double, val s: Double, val e: Double, val n: Double, val f: Footprint)
+  /** A raised piece's bounding box and size, for [joinOverlapping]. */
+  private class Box(val id: Long, val w: Double, val s: Double, val e: Double, val n: Double, val f: Footprint) {
+    val area = areaM2(f)
+    /** Each ring's own box (west, south, east, north): one feature can be hundreds of far apart houses. */
+    val boxes = f.rings.map(::bounds)
+  }
+
+  private fun bounds(r: DoubleArray): DoubleArray {
+    var w = Double.MAX_VALUE; var s = Double.MAX_VALUE; var e = -Double.MAX_VALUE; var n = -Double.MAX_VALUE
+    var i = 0
+    while (i < r.size) { w = minOf(w, r[i]); e = maxOf(e, r[i]); s = minOf(s, r[i + 1]); n = maxOf(n, r[i + 1]); i += 2 }
+    return doubleArrayOf(w, s, e, n)
+  }
 
   /**
    * The groups (two or more ids) of raised pieces joined where two overlap by [MIN_OVERLAP_M2] or
@@ -179,10 +191,9 @@ internal object BuildingShades {
         if (b.w > a.e) break
         if (a.id == b.id || b.s > a.n || b.n < a.s) continue
         if (minOf(a.f.height, b.f.height) - maxOf(a.f.base, b.f.base) < MIN_SHARED_HEIGHT_M) continue
-        val (small, big) = if (areaM2(a.f) <= areaM2(b.f)) a to b else b to a
-        if (overlapM2(small.f, big.f) < MIN_OVERLAP_M2) continue
         val ra = find(a.id); val rb = find(b.id)
-        if (ra != rb) parent[ra] = rb
+        if (ra == rb) continue
+        if (if (a.area <= b.area) overlaps(a, b) else overlaps(b, a)) parent[ra] = rb
       }
     }
     return boxes.groupBy { find(it.id) }.values.filter { g -> g.distinctBy { it.id }.size > 1 }
@@ -211,21 +222,32 @@ internal object BuildingShades {
     return total
   }
 
-  /** About how many square metres of [small] lie inside [big]: an 8 x 8 grid over each of [small]'s rings. */
-  private fun overlapM2(small: Footprint, big: Footprint): Double {
+  /**
+   * Whether [MIN_OVERLAP_M2] or more of [small] lies inside [big], by an 8 x 8 grid over each of
+   * [small]'s rings. Plain loops, and only over rings whose boxes meet: tried on every ring of every
+   * neighbour with an iterator a grid point, a dense city filled the app's memory (Play, 0.7.0).
+   */
+  private fun overlaps(small: Box, big: Box): Boolean {
     var total = 0.0
-    for (r in small.rings) {
-      var w = Double.MAX_VALUE; var s = Double.MAX_VALUE; var e = -Double.MAX_VALUE; var n = -Double.MAX_VALUE
-      for (i in r.indices step 2) { w = minOf(w, r[i]); e = maxOf(e, r[i]); s = minOf(s, r[i + 1]); n = maxOf(n, r[i + 1]) }
+    val near = ArrayList<DoubleArray>()
+    for (k in small.f.rings.indices) {
+      val r = small.f.rings[k]
+      val b = small.boxes[k]
+      val w = b[0]; val s = b[1]; val e = b[2]; val n = b[3]
+      near.clear()
+      for (m in big.boxes.indices) { val o = big.boxes[m]; if (o[0] <= e && o[2] >= w && o[1] <= n && o[3] >= s) near += big.f.rings[m] }
+      if (near.isEmpty()) continue
       val (mx, my) = metresPerDegree((s + n) / 2)
       val cell = (e - w) * mx * (n - s) * my / (GRID * GRID)
       for (gx in 0 until GRID) for (gy in 0 until GRID) {
         val x = w + (e - w) * (gx + 0.5) / GRID
         val y = s + (n - s) * (gy + 0.5) / GRID
-        if (inside(x, y, r) && big.rings.any { inside(x, y, it) }) total += cell
+        if (!inside(x, y, r)) continue
+        for (m in near.indices) if (inside(x, y, near[m])) { total += cell; break }
       }
+      if (total >= MIN_OVERLAP_M2) return true
     }
-    return total
+    return false
   }
 
   private const val GRID = 8
@@ -284,16 +306,16 @@ fun GroupedBuildingLayers(styleJson: String?, camera: CameraState) {
   if (!BuildingShades.enabled) return
   val shades = remember(styleJson) { styleJson?.let(BuildingShades::colours) } ?: return
   val source = getBaseSource("omt") as? VectorSource ?: return
-  // The MapLibre source under maplibre-compose's wrapper (its field is internal;
-  // proguard-rules.pro keeps the name through R8).
-  val native = remember(source) { runCatching { VectorSource::class.java.getDeclaredField("impl").apply { isAccessible = true }.get(source) as org.maplibre.android.style.sources.VectorSource }.getOrNull() } ?: return
+  val native = remember(source) { nativeSource(source) } ?: return
   // Part id to dark, kept across pans (most recent last) so a building never flips back.
   val known = remember(source) { object : LinkedHashMap<Long, BuildingShades.Shade>(1024, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, BuildingShades.Shade>?) = size > MAX_PARTS } }
+  val query = remember(source) { BuildingQuery(native, "building") }
   var groups by remember(source) { mutableStateOf<Map<Long, Boolean>>(emptyMap()) }
-  LaunchedEffect(source, camera) {
+  val window = LocalView.current
+  LaunchedEffect(source, camera, window) {
     // Asked again only when a new building tile (zoom 14, about 2 km across) comes into view. Keyed
     // on every 100 m the camera moved, a drive asked every second or two, and each query holds the
-    // main thread 70 to 160 ms while the map draws: 19 of 41 car stutters in a 40 s drive (3 Dec).
+    // map's render thread 70 to 160 ms: 19 of 41 car stutters in a 40 s drive (3 Dec).
     snapshotFlow { if (camera.position.zoom < 13.5) null else camera.projection?.queryVisibleBoundingBox()?.let(BuildingShades::tiles) }
         .distinctUntilChanged()
         .collectLatest { at ->
@@ -301,11 +323,14 @@ fun GroupedBuildingLayers(styleJson: String?, camera: CameraState) {
           // Once the camera rests, and again once its tiles are in.
           for (wait in longArrayOf(300, 1_500)) {
             delay(wait)
-            // MapLibre's own query: plain Java features, read off the main thread. The compose
-            // wrapper turned every building into JSON and back on the main thread, 0.7 to 2.9 s a
-            // time in a debug build, freezing touch while the map was swiped and zoomed (Gaurav, 3 Dec).
-            val features = runCatching { native.querySourceFeatures(arrayOf("building"), null) }.onFailure { android.util.Log.w("OwBuildings", "query failed", it) }.getOrNull() ?: continue
-            val found = withContext(Dispatchers.Default) { BuildingShades.group(BuildingShades.footprints(features)) }
+            // Out of its window (a car screen closing, say) the map has no render thread to answer.
+            if (!window.isAttachedToWindow) continue
+            // MapLibre's own query: plain Java features, waited for off the main thread (BuildingQuery).
+            // The compose wrapper turned every building into JSON and back on the main thread, 0.7 to
+            // 2.9 s a time in a debug build, freezing touch while the map was swiped and zoomed (Gaurav, 3 Dec).
+            val features = query.features() ?: continue
+            // Running out of memory here leaves the buildings in their own shades, not the app closed.
+            val found = withContext(Dispatchers.Default) { try { BuildingShades.group(BuildingShades.footprints(features)) } catch (e: OutOfMemoryError) { null } } ?: continue
             // Only a bigger container changes a building's shade, so one seen whole never flips back
             // when part of it scrolls out of the loaded tiles.
             var changed = false
@@ -357,6 +382,13 @@ fun GroupedBuildingLayers(styleJson: String?, camera: CameraState) {
     )
   }
 }
+
+/**
+ * The MapLibre source under maplibre-compose's wrapper (its field is internal; proguard-rules.pro
+ * keeps the name through R8).
+ */
+internal fun nativeSource(source: VectorSource): org.maplibre.android.style.sources.VectorSource? =
+    runCatching { VectorSource::class.java.getDeclaredField("impl").apply { isAccessible = true }.get(source) as org.maplibre.android.style.sources.VectorSource }.getOrNull()
 
 /** [BuildingShades.darkFor] as an expression: 0 to 999 999, dark under 400 000. */
 private fun heightPick() =

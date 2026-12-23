@@ -68,6 +68,7 @@ data class IndexEntry(val place: Place, val kind: IndexKind)
  */
 fun indexEntries(camera: CameraState, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, here: GeographicCoordinate?): List<IndexEntry> {
   val projection = camera.projection ?: return emptyList()
+  if (!com.thealgothrim.overworld.map.MapAnswers.check(camera)) return emptyList()
   val hits =
       runCatching { projection.queryRenderedFeatures(DpRect(0.dp, 0.dp, width, height), setOf("poi-blips", "poi-blips-near", "poi-blips-close")) }
           .getOrNull()

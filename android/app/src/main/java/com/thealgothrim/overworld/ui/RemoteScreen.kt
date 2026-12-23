@@ -406,6 +406,10 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
         store.setCarDetails(details.copy(placeIcons = !details.placeIcons))
       }
       SkinDivider(spec)
+      ToggleRow(spec, "Place names", "Towns, cities and areas by name.", checked = details.placeNames) {
+        store.setCarDetails(details.copy(placeNames = !details.placeNames))
+      }
+      SkinDivider(spec)
       ToggleRow(
           spec, "Traffic on every road",
           if (live) "Your route always shows its own." else "Needs Google routes and search on.",

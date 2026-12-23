@@ -41,7 +41,9 @@ fun displaySpeed(kmh: Int): Int = if (milesNow) (kmh / 1.609344).roundToInt() el
 /** The speed unit in the chosen units, in the game's case. */
 fun speedUnit(upper: Boolean): String = if (milesNow) (if (upper) "MPH" else "mph") else if (upper) "KM/H" else "km/h"
 
+/** A drive's length in words; "None" for a time that isn't one (no route), which rounding would crash on. */
 fun formatDuration(seconds: Double): String {
+  if (!seconds.isFinite()) return "None"
   val min = (seconds / 60).roundToInt().coerceAtLeast(1)
   return if (min < 60) "$min min" else if (min % 60 == 0) "${min / 60} h" else "${min / 60} h ${min % 60} min"
 }

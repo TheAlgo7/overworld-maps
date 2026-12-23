@@ -133,6 +133,7 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
                 store.setDetails(details.copy(incidents = !details.incidents))
               } else null,
               Detail("Place icons", "The game's shop, food and petrol icons. Tap one to go there.", details.placeIcons) { store.setDetails(details.copy(placeIcons = !details.placeIcons)) },
+              Detail("Place names", "Towns, cities and areas by name. Red Dead's map always has them.", details.placeNames) { store.setDetails(details.copy(placeNames = !details.placeNames)) },
               Detail("North", "The N on the map's edge while driving (Red Dead: N, E, S and W).", details.north) { store.setDetails(details.copy(north = !details.north)) },
               if (theme.buildings3d) Detail("3D buildings", "Buildings stand up like on the GTA VI minimap. Off lays them flat, lighter work for the phone.", details.buildings3d) {
                 store.setDetails(details.copy(buildings3d = !details.buildings3d))

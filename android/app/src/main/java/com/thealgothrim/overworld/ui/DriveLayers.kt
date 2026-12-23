@@ -121,11 +121,12 @@ fun BoxScope.PreviewLayer(
             val t = modeTimes[m]
             val time =
                 when {
+                  // No route this way: even on the lit tab, whose sheet still shows the last route found.
+                  t?.isNaN() == true -> "None"
                   // The lit tab says what the sheet below says: live traffic when there is some.
                   m == mode && !routing && preview.mode == m -> formatDuration(extras.eta?.travelSeconds?.takeIf { m.vehicle } ?: preview.durationSeconds)
                   m == mode && !routing -> formatDuration(t ?: preview.durationSeconds)
                   t == null -> if (m == mode) "…" else "·"
-                  t.isNaN() -> "None"
                   else -> formatDuration(t)
                 }
             ChoiceChip(spec, time, m == mode, { onMode(m) }, Modifier.weight(1f).semantics { contentDescription = m.label }, when (m) { com.thealgothrim.overworld.routing.TravelMode.CAR -> GameIcon.CAR; com.thealgothrim.overworld.routing.TravelMode.BIKE -> GameIcon.BIKE; com.thealgothrim.overworld.routing.TravelMode.WALK -> GameIcon.WALK })

@@ -266,6 +266,7 @@ private fun SettingsBody(spec: SkinSpec, theme: OverworldTheme) {
   val toggles =
       buildList<Triple<String, Boolean, () -> Unit>> {
         add(Triple("Place icons", details.placeIcons) { store.setCarDetails(details.copy(placeIcons = !details.placeIcons)) })
+        add(Triple("Place names", details.placeNames) { store.setCarDetails(details.copy(placeNames = !details.placeNames)) })
         if (theme.buildings3d) add(Triple("3D buildings", details.buildings3d) { store.setCarDetails(details.copy(buildings3d = !details.buildings3d)) })
         if (live) add(Triple("Traffic everywhere", details.traffic) { store.setCarDetails(details.copy(traffic = !details.traffic)) })
         add(Triple("Traffic lights", details.signals) { store.setCarDetails(details.copy(signals = !details.signals)) })
