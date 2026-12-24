@@ -70,4 +70,38 @@ class CameraBookTest {
     assertTrue(cameras.size > 6_000)
     assertTrue(CameraBook.dateOf(text) != null)
   }
+
+  @Test
+  fun theShippedItalyFileReadsInFull() {
+    val text = java.io.File("src/main/assets/cameras/it.csv").readText()
+    val cameras = CameraBook.parse(text, CameraRegion.ITALY)
+    val promised = Regex("""(\d+) cameras""").find(text)!!.groupValues[1].toInt()
+    assertEquals(promised, cameras.size)
+    assertTrue(cameras.size > 4_500)
+    assertTrue("only cameras worth an alert", cameras.all { it.alerts })
+    // Two on the Milan streets where the app stayed quiet on 24 Dec.
+    for (at in listOf(place(45.519244, 9.140291), place(45.522086, 9.156376))) {
+      val camera = cameras.single { metres(it.at, at) < 5.0 }
+      assertEquals(CameraLimit(50, false), CameraBook.limitOf(camera, null))
+    }
+  }
+
+  @Test
+  fun indiasGuessedLimitsStayInIndia() {
+    val line = "45.0,9.0,S,0,0,p,"
+    assertEquals(CameraLimit(60, true), CameraBook.limitOf(CameraBook.parse(line, CameraRegion.INDIA).single(), null))
+    assertEquals(CameraLimit.UNKNOWN, CameraBook.limitOf(CameraBook.parse(line, CameraRegion.ITALY).single(), null))
+  }
+
+  @Test
+  fun eachListAnswersOnlyForItsOwnCountry() {
+    val italy = listOf(45.46 to 9.19, 41.9 to 12.5, 43.79 to 7.60, 45.65 to 13.78, 46.5 to 11.35, 43.94 to 12.45, 35.5 to 12.6, 39.22 to 9.12, 38.12 to 13.36, 40.35 to 18.17)
+    val abroad = listOf(46.01 to 8.96, 45.83 to 9.03, 43.70 to 7.27, 45.955 to 13.65, 47.27 to 11.39, 42.7 to 9.45, 35.9 to 14.5, 48.14 to 11.58)
+    for ((lat, lng) in italy) assertTrue("$lat,$lng", CameraRegion.ITALY.contains(place(lat, lng)))
+    for ((lat, lng) in abroad) assertFalse("$lat,$lng", CameraRegion.ITALY.contains(place(lat, lng)))
+    assertTrue(CameraRegion.INDIA.contains(place(28.6, 77.2)))
+    assertFalse(CameraRegion.INDIA.contains(place(45.46, 9.19)))
+  }
+
+  private fun place(lat: Double, lng: Double) = uniffi.ferrostar.GeographicCoordinate(lat, lng)
 }

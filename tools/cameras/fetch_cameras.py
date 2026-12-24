@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-India's road cameras from OpenStreetMap, as one small file the app carries and refreshes weekly.
+A country's road cameras from OpenStreetMap, as one small file the app carries and refreshes weekly:
+India's, and Italy's with --speed-only.
 
 Why a file, not Overpass on each drive (as the app did up to 0.7.1): on 16 Dec 2026 every public
 Overpass server was at capacity or broken, and overpass-api.de asks automated users to stop. So
@@ -14,6 +15,8 @@ surveillance:type=ALPR), not highway=speed_camera, which alone finds about a ten
   T  surveillance tagged for traffic (zone=traffic, type=ALPR, or a traffic/ANPR camera:type)
   C  surveillance with no traffic tag, kept only beside a main road (tertiary and up), since
      colonies' own CCTV on residential lanes would otherwise chime all day
+With --speed-only just S, from relations that check speed or red lights: in Europe number-plate
+cameras mostly guard city centres' no-entry zones (690 around Milan against 25 speed cameras).
 Every camera must be within 25 m of a road; its nearest roads give the limit (the camera's own
 maxspeed, else the road's), the road class (for a likely limit) and the road's axis (so a camera
 on the other carriageway, or the cross street, isn't announced).
@@ -25,7 +28,7 @@ Output (CSV, one camera per line, '#' lines are comments):
   class: m motorway, t trunk, p primary, s secondary, r tertiary, u other
   axes: the nearest roads' bearings in degrees, ';'-separated (a one-way road gives one)
 
-Usage: fetch_cameras.py IN.osm.pbf OUT.csv        needs: pip install osmium
+Usage: fetch_cameras.py IN.osm.pbf OUT.csv [--speed-only]        needs: pip install osmium
 """
 import math
 import sys
@@ -86,10 +89,12 @@ def kind_of(tags):
     return "C"
 
 
-def enforcement_devices(path):
+def enforcement_devices(path, speed_only):
     """Node ids of enforcement devices, with the relation's maxspeed."""
     devices = {}
     for r in osmium.FileProcessor(path, osmium.osm.RELATION).with_filter(osmium.filter.TagFilter(("type", "enforcement"))):
+        if speed_only and r.tags.get("enforcement") not in ("maxspeed", "average_speed", "traffic_signals"):
+            continue
         limit = speed(r.tags.get("maxspeed"))
         for m in r.members:
             if m.type == "n" and m.role in ("device", ""):
@@ -102,8 +107,8 @@ def cells_around(at, per_degree, reach=1):
     return [(cy + dy, cx + dx) for dy in range(-reach, reach + 1) for dx in range(-reach, reach + 1)]
 
 
-def build(path):
-    devices = enforcement_devices(path)
+def build(path, speed_only):
+    devices = enforcement_devices(path, speed_only)
     print(f"{len(devices)} enforcement devices", file=sys.stderr)
     cams = []
     fine = set()
@@ -123,6 +128,8 @@ def build(path):
                 kind, own = "S", speed(tags.get("maxspeed")) or devices[o.id]
             elif tags.get("highway") == "speed_camera" or tags.get("man_made") == "surveillance":
                 kind, own = kind_of(tags), speed(tags.get("maxspeed"))
+                if speed_only and kind != "S":
+                    continue
                 if kind == "C" and tags.get("surveillance") in ("indoor", "private"):
                     continue
             else:
@@ -187,8 +194,9 @@ def build(path):
 
 
 def main():
+    speed_only = "--speed-only" in sys.argv[3:]
     src, path = sys.argv[1], sys.argv[2]
-    rows = sorted({(r[0], r[1]): r for r in build(src)}.values())
+    rows = sorted({(r[0], r[1]): r for r in build(src, speed_only)}.values())
     kinds = {k: sum(1 for r in rows if r[2] == k) for k in "STC"}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(f"# Overworld Maps cameras, {time.strftime('%Y-%m-%d')}, {len(rows)} cameras (S {kinds['S']}, T {kinds['T']}, C {kinds['C']})\n")

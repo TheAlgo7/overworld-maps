@@ -232,7 +232,7 @@ fun SettingsScreen(
                 Setting(tr("Open-source licences"), tr("The open map data, fonts and libraries Overworld is built on, and their licences. Tap again to open them."), confirm = true) { open(NOTICES_URL) },
                 Setting(
                     tr("Map data and credits"),
-                    tr("Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap, routing by Valhalla (FOSSGIS), search by Google Maps and Photon (komoot), traffic lights from Valhalla, speed cameras from OpenStreetMap (a weekly file for India from Geofabrik's extract, Overpass elsewhere), Red Dead's contour lines and GTA VI's hill shading from Terrain Tiles (Mapzen, on AWS; SRTM, USGS), sea depth from Open Waters: Seascape (CC BY 4.0, not for navigation), navigation by Ferrostar (Stadia Maps).") +
+                    tr("Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap, routing by Valhalla (FOSSGIS), search by Google Maps and Photon (komoot), traffic lights from Valhalla, speed cameras from OpenStreetMap (weekly files for India and Italy from Geofabrik's extracts, Overpass elsewhere), Red Dead's contour lines and GTA VI's hill shading from Terrain Tiles (Mapzen, on AWS; SRTM, USGS), sea depth from Open Waters: Seascape (CC BY 4.0, not for navigation), navigation by Ferrostar (Stadia Maps).") +
                         if (live) tr(" Live traffic and travel times by Google Maps.") else tr(" Live traffic is off: it comes from Google, with Google routes and search on."),
                 ) {},
                 Setting(tr("Website"), tr("overworld.thealgothrim.com: guides, the worlds, what's new. Tap again to open it."), confirm = true) { open(SITE_URL) },
@@ -520,6 +520,7 @@ private fun NavigationTab(theme: OverworldTheme, spec: SkinSpec, uiState: Naviga
   val cameraBeep by vm.cameraBeep.collectAsState()
   val muted = uiState.isMuted ?: AppModule.ttsObserver.isMuted
   val volume by prefs.volume.collectAsState()
+  val overLimitSound by prefs.overLimitSound.collectAsState()
   val avoidTolls by prefs.avoidTolls.collectAsState()
   val avoidHighways by prefs.avoidHighways.collectAsState()
   val avoidFerries by prefs.avoidFerries.collectAsState()
@@ -537,10 +538,18 @@ private fun NavigationTab(theme: OverworldTheme, spec: SkinSpec, uiState: Naviga
   LabeledChoices(spec, tr("Spoken directions"), VoiceLevel.entries, level, { it.label }) { l ->
     val wantVoice = l == VoiceLevel.ON
     if (wantVoice == muted) onMute()
-    vm.setCameraBeep(l != VoiceLevel.MUTED)
+    vm.setAlertSounds(l != VoiceLevel.MUTED)
   }
   LabeledChoices(spec, tr("Guidance volume"), GuidanceVolume.entries, volume, { it.label }) { prefs.setVolume(it) }
-  Rows(theme.skin, listOf(Setting(tr("Play test sound"), tr("The camera beep, then a turn in the voice, at the volume above.")) { AppModule.testSound() }), selected, tap)
+  Rows(
+      theme.skin,
+      listOf(
+          Setting(tr("Over-limit sound"), tr("Three low notes when you go over the road's limit on a trip, as your speed turns red."), onOff(overLimitSound)) { vm.setOverLimitSound(!overLimitSound) },
+          Setting(tr("Play test sound"), tr("The camera beep, then a turn in the voice, at the volume above.")) { AppModule.testSound() },
+      ),
+      selected,
+      tap,
+  )
   SkinSectionTitle(spec, tr("Route"))
   Column(Modifier.fillMaxWidth()) {
     SkinHelp(spec, tr("Kept off unless there's no other way."))
@@ -601,7 +610,7 @@ private fun CameraSection(theme: OverworldTheme, spec: SkinSpec, selected: Strin
   val asOf = info.date?.let { runCatching { java.time.LocalDate.parse(it).let(Lang::day) }.getOrNull() }
   SkinHelp(
       spec,
-      if (info.count > 0) tr("{0} cameras across India from OpenStreetMap{1}. A new list comes every week, so new cameras show up as mappers add them.", grouped(info.count), asOf?.let { tr(", as of {0}", it) }.orEmpty())
+      if (info.count > 0) tr("{0} cameras across India and Italy from OpenStreetMap{1}. A new list comes every week, so new cameras show up as mappers add them. Elsewhere they're looked up as you drive.", grouped(info.count), asOf?.let { tr(", as of {0}", it) }.orEmpty())
       else tr("Cameras come from OpenStreetMap as you drive."),
   )
   Rows(theme.skin, listOf(Setting(tr("Check for new cameras"), tr("Gets this week's list now, if there's a newer one.")) { scope.launch { book.refresh(force = true) } }), selected, tap)

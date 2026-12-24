@@ -346,7 +346,7 @@ class DebugDriveReceiver : BroadcastReceiver() {
             "navigating=${ui.isNavigating()} to=${ui.destination} route=${ui.routeGeometry?.size ?: 0}pts " +
                 "core=${AppModule.ferrostarCore.state.value.tripState::class.simpleName} " +
                 "simulating=${AppModule.locationProvider.isSimulating.value} testDrive=${vm.testDrive.value} " +
-                "extras: ${extras.signals.size} signals, ${extras.incidents.size} incidents, " +
+                "extras: ${extras.signals.size} signals (${extras.signals.count { it.kind == com.thealgothrim.overworld.traffic.RoadFeatureKind.SPEED_CAMERA }} cameras), ${extras.incidents.size} incidents, " +
                 "${extras.trafficSpans.size} traffic spans, eta=${extras.eta?.travelSeconds} " +
                 "voice=${AppModule.ttsObserver.tts != null} muted=${AppModule.ttsObserver.isMuted} " +
                 "theme=${AppModule.themeStore.theme.value.id} fade=${AppModule.themeStore.theme.value.routeFade} " +

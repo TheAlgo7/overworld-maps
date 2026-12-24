@@ -314,7 +314,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
             }
             .launchIn(scope)
     // The Settings list shows changes from the phone's remote, and its own toggles, at once.
-    merge(themeStore.carDetails, themeStore.carMapTime, themeStore.carCamButton, viewModel.cameraBeep)
+    merge(themeStore.carDetails, themeStore.carMapTime, themeStore.carCamButton, viewModel.cameraBeep, AppModule.prefs.overLimitSound)
         .onEach { if (panel == CarPanel.Settings && !themedLists) invalidate() }
         .launchIn(scope)
     themeStore.carTheme.onEach { invalidate() }.launchIn(scope)

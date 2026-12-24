@@ -115,9 +115,17 @@ class TrafficService(private val http: OkHttpClient) {
   val flowTilesUrl: String?
     get() = if (hasLiveTraffic) "google-traffic" else null
 
-  /** Overpass can take its full 25 s server timeout on a long route; the shared client stops at 20 s. */
+  /**
+   * For Overpass, which can take its full 25 s server timeout on a long route; the shared client
+   * stops at 20 s. Overpass asks every app for its name, version and a contact page, and they go on
+   * here, last: the shared client writes its own old name over any set on the request.
+   */
   private val slowHttp: OkHttpClient by lazy {
-    http.newBuilder().callTimeout(45, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).build()
+    http.newBuilder()
+        .callTimeout(45, TimeUnit.SECONDS)
+        .readTimeout(40, TimeUnit.SECONDS)
+        .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", "OverworldMaps/${BuildConfig.VERSION_NAME} (Android; +https://github.com/TheAlgo7/overworld-maps)").build()) }
+        .build()
   }
 
   // ------------------------------------------------------------------ OpenStreetMap
@@ -198,59 +206,76 @@ class TrafficService(private val http: OkHttpClient) {
   }
 
   /**
-   * Cameras along the route, from OpenStreetMap through Overpass: speed cameras, number-plate (ANPR)
-   * cameras, which Delhi's traffic police use for speeding and red lights, and mapped enforcement
-   * points. In the Delhi NCR core OpenStreetMap has only about 9 speed cameras but some 40 more of
-   * the others, so all of them count. Overpass is quick at "cameras in this box" and slow at
-   * "cameras near a long line", so this asks for small boxes along the route and measures here.
+   * What a camera search found. Not [complete]: Overpass didn't answer for part of the area, so
+   * cameras may be missing and it's worth asking again. Up to 0.7.5 no answer looked just like no
+   * cameras, and a trip outside India kept that for its whole length.
    */
-  suspend fun speedCameras(route: List<GeographicCoordinate>): List<RoadFeature> =
+  data class CameraSearch<T>(val found: List<T>, val complete: Boolean)
+
+  /**
+   * Cameras along the route: from the lists on the phone in India and Italy ([CameraBook]), from
+   * OpenStreetMap through Overpass elsewhere. Overpass is quick at "cameras in this box" and slow
+   * at "cameras near a long line", so this asks for small boxes along the route and measures here.
+   */
+  suspend fun speedCameras(route: List<GeographicCoordinate>): CameraSearch<RoadFeature> =
       withContext(Dispatchers.IO) {
-        if (route.size < 2) return@withContext emptyList()
+        if (route.size < 2) return@withContext CameraSearch(emptyList(), true)
         val line = RouteLine(route)
         val boxes = line.chunkBoxes(chunkMetres = 4000.0, padMetres = 60.0)
         val book = book
-        if (book != null && book.covers(route.first())) {
-          val seen = HashSet<Camera>()
-          return@withContext boxes
-              .flatMap { (s, w, n, e) -> book.inBox(s, w, n, e) }
-              .filter { seen.add(it) }
-              .mapNotNull { c ->
-                val (along, off) = line.project(c.at)
-                // On the route, and facing the way it goes: not the other carriageway or the cross street.
-                if (off > 30.0 || !c.watches(line.bearingAt(along))) null
-                else RoadFeature(RoadFeatureKind.SPEED_CAMERA, c.at, along = along, limit = book.limit(c), quiet = !c.alerts)
-              }
-              .sortedBy { it.along }
-        }
-        cameras(boxes)
-            .mapNotNull { at ->
+        val listed =
+            if (book == null) emptyList()
+            else
+                boxes
+                    .flatMap { (s, w, n, e) -> book.inBox(s, w, n, e) }
+                    .distinct()
+                    .mapNotNull { c ->
+                      val (along, off) = line.project(c.at)
+                      // On the route, and facing the way it goes: not the other carriageway or the cross street.
+                      if (off > 30.0 || !c.watches(line.bearingAt(along))) null
+                      else RoadFeature(RoadFeatureKind.SPEED_CAMERA, c.at, along = along, limit = book.limit(c), quiet = !c.alerts)
+                    }
+        // A trip can cross a border: only the stretches no list answers for are asked about.
+        val asked = cameras(boxes.filterNot { (s, w, n, e) -> book?.covers(s, w, n, e) == true })
+        val others =
+            asked.orEmpty().mapNotNull { at ->
               val (along, off) = line.project(at)
-              if (off <= 30.0) RoadFeature(RoadFeatureKind.SPEED_CAMERA, at, along = along) else null
+              if (off <= 30.0 && listed.none { metres(it.at, at) < SAME_CAMERA_M }) RoadFeature(RoadFeatureKind.SPEED_CAMERA, at, along = along) else null
             }
-            .sortedBy { it.along }
+        CameraSearch((listed + others).sortedBy { it.along }, complete = asked != null)
       }
 
   /** Cameras within about [radiusMetres] of [center], for alerts while driving without a trip. */
-  suspend fun camerasAround(center: GeographicCoordinate, radiusMetres: Double): List<Camera> =
+  suspend fun camerasAround(center: GeographicCoordinate, radiusMetres: Double): CameraSearch<Camera> =
       withContext(Dispatchers.IO) {
-        val book = book
-        if (book != null && book.covers(center)) return@withContext book.around(center, radiusMetres)
         val dLat = radiusMetres / 111_320.0
         val dLng = radiusMetres / (111_320.0 * cos(Math.toRadians(center.lat)))
-        cameras(listOf(listOf(center.lat - dLat, center.lng - dLng, center.lat + dLat, center.lng + dLng))).map { Camera(it, 'S', 0, 0, 'u', emptyList()) }
+        val box = listOf(center.lat - dLat, center.lng - dLng, center.lat + dLat, center.lng + dLng)
+        val listed = book?.around(center, radiusMetres).orEmpty()
+        val (s, w, n, e) = box
+        if (book?.covers(s, w, n, e) == true) return@withContext CameraSearch(listed, true)
+        val asked = cameras(listOf(box))
+        val others = asked.orEmpty().filter { at -> listed.none { metres(it.at, at) < SAME_CAMERA_M } }.map { Camera(it, 'S', 0, 0, 'u', emptyList()) }
+        CameraSearch(listed + others, complete = asked != null)
       }
 
-  /** Every camera OpenStreetMap has in the [south, west, north, east] boxes. */
-  private suspend fun cameras(boxes: List<List<Double>>): List<GeographicCoordinate> {
+  /**
+   * Every speed and red-light camera OpenStreetMap has in the [south, west, north, east] boxes, null
+   * when no server answered. Not number-plate cameras: in Europe those mostly guard city centres'
+   * no-entry zones (690 around Milan against 25 speed cameras), and an alert for each is noise.
+   */
+  private suspend fun cameras(boxes: List<List<Double>>): List<GeographicCoordinate>? {
     if (boxes.isEmpty()) return emptyList()
     val parts =
         boxes.joinToString("") { (s, w, n, e) ->
           val b = String.format(Locale.US, "%.5f,%.5f,%.5f,%.5f", s, w, n, e)
-          "node[highway=speed_camera]($b);node[man_made=surveillance][\"surveillance:type\"=\"ALPR\"]($b);node[man_made=surveillance][\"surveillance:zone\"=\"traffic\"]($b);rel[type=enforcement]($b);"
+          "node[highway=speed_camera]($b);rel[type=enforcement][enforcement~\"^(maxspeed|average_speed|traffic_signals)$\"]($b);"
         }
-    val body = overpass("[out:json][timeout:25];($parts);out center;") ?: return emptyList()
-    val elements = JSONObject(body).optJSONArray("elements") ?: return emptyList()
+    val body = overpass("[out:json][timeout:25];($parts);out center;") ?: return null
+    val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
+    // A search that ran out of time still answers 200, with what it had so far and a remark.
+    if (root.optString("remark").contains("error")) return null.also { Log.w(TAG, "overpass: ${root.optString("remark")}") }
+    val elements = root.optJSONArray("elements") ?: return null
     return (0 until elements.length()).mapNotNull { i ->
       val e = elements.getJSONObject(i)
       // Nodes carry their own point; an enforcement relation is placed at the centre of its members.
@@ -261,12 +286,12 @@ class TrafficService(private val http: OkHttpClient) {
   }
 
   private suspend fun overpass(query: String): String? {
-    // overpass-api.de times out on Delhi queries more often than not (504s); kumi.systems answers.
+    // Volunteers run both and either can be at capacity for minutes (502, 504, 429 on 24 Dec), so the
+    // caller has to ask again later; India and Italy come from the phone's own lists instead.
     val servers = listOf("https://overpass.kumi.systems/api/interpreter", "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
     for ((i, url) in servers.withIndex()) {
       try {
-        // Overpass asks every client to say who it is; nameless requests are the first it turns away.
-        val request = Request.Builder().url(url).header("User-Agent", "OverworldMaps/${BuildConfig.VERSION_NAME} (Android)").post(FormBody.Builder().add("data", query).build()).build()
+        val request = Request.Builder().url(url).post(FormBody.Builder().add("data", query).build()).build()
         slowHttp.newCall(request).execute().use { r ->
           if (r.isSuccessful) return r.body.string()
           Log.w(TAG, "overpass $url -> ${r.code}")
@@ -447,6 +472,8 @@ class TrafficService(private val http: OkHttpClient) {
 
   private companion object {
     const val TAG = "TrafficService"
+    /** Two cameras closer than this, one from a list and one from Overpass, are the same one. */
+    const val SAME_CAMERA_M = 15.0
     val TRACE_URL = AppModule.VALHALLA_URL.replace("/route", "/trace_attributes")
     val JSON = "application/json".toMediaType()
   }

@@ -227,6 +227,16 @@ class NavPrefs(context: Context) {
   val wantedFlash: StateFlow<Boolean> = _wantedFlash.asStateFlow()
   fun setWantedFlash(on: Boolean) = save("wanted_flash", on, _wantedFlash)
 
+  private val _overLimitSound = flag("over_limit_sound", true)
+  /** Three low notes when the car goes over the road's limit on a trip (traffic/OverLimit). On by default, like the camera beep. */
+  val overLimitSound: StateFlow<Boolean> = _overLimitSound.asStateFlow()
+  fun setOverLimitSound(on: Boolean) = save("over_limit_sound", on, _overLimitSound)
+
+  private val _overLimitMuted = flag("over_limit_muted", false)
+  /** The over-limit sound went off with the Muted choice, not by its own switch, so unmuting brings it back. */
+  val overLimitMuted: StateFlow<Boolean> = _overLimitMuted.asStateFlow()
+  fun setOverLimitMuted(on: Boolean) = save("over_limit_muted", on, _overLimitMuted)
+
   private val _northUp = flag("north_up", false)
   /** The phone's map stays north up while driving instead of turning with the road. */
   val northUp: StateFlow<Boolean> = _northUp.asStateFlow()

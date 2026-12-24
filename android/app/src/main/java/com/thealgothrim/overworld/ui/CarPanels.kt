@@ -238,6 +238,7 @@ private fun SettingsBody(spec: SkinSpec, theme: OverworldTheme) {
   val gameHud by store.carGameHud.collectAsState()
   val camButton by store.carCamButton.collectAsState()
   val beep by AppModule.viewModel.cameraBeep.collectAsState()
+  val overLimitSound by AppModule.prefs.overLimitSound.collectAsState()
   val live = AppModule.traffic.hasLiveTraffic
 
   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -275,6 +276,7 @@ private fun SettingsBody(spec: SkinSpec, theme: OverworldTheme) {
         if (AppModule.traffic.hasIncidents) add(Triple(tr("Incidents"), details.incidents) { store.setCarDetails(details.copy(incidents = !details.incidents)) })
         add(Triple(tr("Game HUD"), gameHud) { store.setCarGameHud(!gameHud) })
         add(Triple(tr("Camera beep"), beep) { AppModule.viewModel.setCameraBeep(!beep) })
+        add(Triple(tr("Over-limit sound"), overLimitSound) { AppModule.viewModel.setOverLimitSound(!overLimitSound) })
         add(Triple(tr("+ Cam button"), camButton) { store.setCarCamButton(!camButton) })
       }
   toggles.chunked(2).forEach { pair ->

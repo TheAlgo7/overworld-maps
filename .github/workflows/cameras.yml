@@ -1,5 +1,5 @@
-# India's road cameras from OpenStreetMap, rebuilt every week for the app (see
-# android/.../traffic/CameraBook.kt). The file goes to the camera-data branch, which holds only it,
+# India's and Italy's road cameras from OpenStreetMap, rebuilt every week for the app (see
+# android/.../traffic/CameraBook.kt). The files go to the camera-data branch, which holds only them,
 # so main's history stays clean. Phones fetch it from raw.githubusercontent.com at most once a week.
 name: Camera data
 
@@ -19,6 +19,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      # Nothing is published unless every country built: publishing replaces the whole branch.
+      fail-fast: true
+      matrix:
+        include:
+          - { code: in, map: asia/india-latest.osm.pbf, least: 6000, options: "" }
+          - { code: it, map: europe/italy-latest.osm.pbf, least: 4500, options: "--speed-only" }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,27 +33,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Download India's map
-        # Geofabrik rebuilds it daily (about 1.7 GB); Overpass can't take a country-wide query.
-        run: curl -sSfL --retry 5 -o india.osm.pbf https://download.geofabrik.de/asia/india-latest.osm.pbf
+      - name: Download the country's map
+        # Geofabrik rebuilds it daily (about 2 GB); Overpass can't take a country-wide query.
+        run: curl -sSfL --retry 5 -o country.osm.pbf https://download.geofabrik.de/${{ matrix.map }}
       - name: Find cameras
         run: |
           pip install --quiet osmium
-          python tools/cameras/fetch_cameras.py india.osm.pbf cameras-in.csv
+          python tools/cameras/fetch_cameras.py country.osm.pbf cameras-${{ matrix.code }}.csv ${{ matrix.options }}
       - name: Check the file
         # A broken or partial download would give far fewer; never publish a file that lost cameras.
         run: |
-          n=$(grep -vc '^#' cameras-in.csv)
+          n=$(grep -vc '^#' cameras-${{ matrix.code }}.csv)
           echo "cameras: $n"
-          test "$n" -ge 6000
+          test "$n" -ge ${{ matrix.least }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cameras-${{ matrix.code }}
+          path: cameras-${{ matrix.code }}.csv
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: publish
+          merge-multiple: true
       - name: Publish to camera-data
         run: |
-          gzip -9 -k cameras-in.csv
-          mkdir publish && mv cameras-in.csv cameras-in.csv.gz publish/
           cd publish
+          gzip -9 -k cameras-*.csv
           git init -q -b camera-data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add cameras-in.csv cameras-in.csv.gz
-          git commit -q -m "Cameras $(date -u +%F): $(grep -vc '^#' cameras-in.csv)"
+          git add cameras-*.csv cameras-*.csv.gz
+          git commit -q -m "Cameras $(date -u +%F): $(for f in cameras-*.csv; do echo -n "$f $(grep -vc '^#' "$f") "; done)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" camera-data

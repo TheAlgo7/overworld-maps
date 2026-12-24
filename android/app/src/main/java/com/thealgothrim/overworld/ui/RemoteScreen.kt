@@ -242,7 +242,7 @@ private fun DrivingSettings(spec: SkinSpec, uiState: NavigationUiState, onAll: (
           ChoiceChip(spec, l.label, l == level, {
             val wantVoice = l == VoiceLevel.ON
             if (wantVoice == muted) vm.toggleMute()
-            vm.setCameraBeep(l != VoiceLevel.MUTED)
+            vm.setAlertSounds(l != VoiceLevel.MUTED)
           }, Modifier.weight(1f))
         }
       }
@@ -366,6 +366,7 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
   val gameHud by store.carGameHud.collectAsState()
   val camButton by store.carCamButton.collectAsState()
   val beep by AppModule.viewModel.cameraBeep.collectAsState()
+  val overLimitSound by AppModule.prefs.overLimitSound.collectAsState()
   val themedLists by store.carThemedLists.collectAsState()
   val linked by store.linked.collectAsState()
   val wantedFlash by AppModule.prefs.wantedFlash.collectAsState()
@@ -438,6 +439,8 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
       }
       SkinDivider(spec)
       ToggleRow(spec, tr("Camera beep"), tr("Two notes as a speed camera comes within 500 m."), checked = beep) { AppModule.viewModel.setCameraBeep(!beep) }
+      SkinDivider(spec)
+      ToggleRow(spec, tr("Over-limit sound"), tr("Three low notes when you go over the road's limit on a trip, as your speed turns red."), checked = overLimitSound) { AppModule.viewModel.setOverLimitSound(!overLimitSound) }
       SkinDivider(spec)
       ToggleRow(spec, tr("+ Cam button"), tr("On a trip, a button up top marks a speed camera as you pass it."), checked = camButton) { store.setCarCamButton(!camButton) }
       SkinDivider(spec)

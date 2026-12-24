@@ -30,7 +30,7 @@ class CarSettingsScreen(carContext: CarContext) : Screen(carContext) {
 
   init {
     // A change from the phone (or from this list) shows here at once.
-    merge(store.carTheme, store.carDetails, store.carMapTime, store.carGameHud, store.carCamButton, viewModel.cameraBeep)
+    merge(store.carTheme, store.carDetails, store.carMapTime, store.carGameHud, store.carCamButton, viewModel.cameraBeep, AppModule.prefs.overLimitSound)
         .onEach { invalidate() }
         .launchIn(lifecycleScope)
   }
@@ -85,6 +85,7 @@ internal fun carSettingsTemplate(withBack: Boolean): ListTemplate {
             }
           }
           .addItem(toggle(tr("Camera beep"), tr("Two notes as a speed camera comes within 500 m."), viewModel.cameraBeep.value) { viewModel.setCameraBeep(it) })
+          .addItem(toggle(tr("Over-limit sound"), tr("Three low notes when you go over the road's limit on a trip, as your speed turns red."), AppModule.prefs.overLimitSound.value) { viewModel.setOverLimitSound(it) })
           .addItem(toggle(tr("+ Cam button"), tr("On a trip, a button up top marks a speed camera as you pass it."), store.carCamButton.value) { store.setCarCamButton(it) })
           .build()
 

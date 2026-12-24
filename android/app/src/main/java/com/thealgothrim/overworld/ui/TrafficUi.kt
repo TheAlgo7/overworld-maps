@@ -132,10 +132,22 @@ private const val STALE_SPEED_MS = 3_000L
  * drive is worked out from the simulated movement; the limit from the route's annotations.
  */
 data class SpeedNow(val kmh: Int?, val limit: Int?) {
+  companion object {
+    /** From km/h, in the chosen units: mph with [miles], the limit to the nearest 5 like a real sign. */
+    fun of(kmh: Int?, limit: Int?, miles: Boolean): SpeedNow =
+        if (miles) SpeedNow(kmh?.let(::displaySpeed), limit?.let { (displaySpeed(it) / 5.0).roundToInt() * 5 }) else SpeedNow(kmh, limit)
+  }
+
   /** Past the limit by [OVER_BY] or more: the speed and the sign's ring turn red. */
   val over: Boolean
     get() = kmh != null && limit != null && kmh >= limit + OVER_BY
 }
+
+/** The road's limit in km/h from the route, null when unknown (or [DebugUi.limit]). */
+fun roadLimitKmh(uiState: NavigationUiState): Int? =
+    DebugUi.limit.value ?: (uiState.currentAnnotation?.speed as? Speed.Value)?.let {
+      if (it.unit.name.contains("MILE", ignoreCase = true)) (it.value * 1.609).roundToInt() else it.value.roundToInt()
+    }
 
 @Composable
 fun rememberSpeedNow(uiState: NavigationUiState): SpeedNow {
@@ -149,14 +161,10 @@ fun rememberSpeedNow(uiState: NavigationUiState): SpeedNow {
   }
   val forcedSpeed by DebugUi.speed.collectAsState()
   val kmh = forcedSpeed ?: if (!fresh) null else uiState.location?.speed?.value?.let { (it * 3.6).roundToInt().coerceAtLeast(0) } ?: estimate
-  val forced by DebugUi.limit.collectAsState()
-  val limit = forced ?: (uiState.currentAnnotation?.speed as? Speed.Value)?.let {
-    if (it.unit.name.contains("MILE", ignoreCase = true)) (it.value * 1.609).roundToInt() else it.value.roundToInt()
-  }
-  // Both in the chosen units (mph with miles), the limit to the nearest 5 like a real sign.
+  // Read here so a forced limit redraws at once.
+  DebugUi.limit.collectAsState().value
   val units by AppModule.prefs.units.collectAsState()
-  if (units.miles) return SpeedNow(kmh?.let(::displaySpeed), limit?.let { (displaySpeed(it) / 5.0).roundToInt() * 5 })
-  return SpeedNow(kmh, limit)
+  return SpeedNow.of(kmh, roadLimitKmh(uiState), units.miles)
 }
 
 /** The red of each game's over-limit sign ring, for the speed too. */

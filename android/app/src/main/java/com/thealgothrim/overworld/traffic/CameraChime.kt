@@ -17,18 +17,31 @@ import kotlin.math.sin
  * The camera warning: two quick rising notes, like Radarbot's. Played on the navigation-guidance
  * channel, so Android Auto treats it like a turn prompt (car speakers, music ducked for a moment)
  * and the phone's ringer mode doesn't silence it, which a notification beep would.
+ *
+ * Also the over-limit warning: three short, low, level notes, so the two can't be mistaken for each
+ * other without looking.
  */
 object CameraChime {
   private const val RATE = 44_100
-  private val tune = listOf(1046.5 to 110, 0.0 to 45, 1318.5 to 150)
-  private val pcm: ShortArray by lazy { notes(tune, 0.55) }
-  /** Settings > Navigation > Guidance volume, Louder: the same notes near full scale. */
-  private val loud: ShortArray by lazy { notes(tune, 0.95) }
 
-  fun play(context: Context) {
-    Log.i("CameraChime", "camera chime")
+  private class Sound(val name: String, tune: List<Pair<Double, Int>>) {
+    val pcm: ShortArray by lazy { notes(tune, 0.55) }
+    /** Settings > Navigation > Guidance volume, Louder: the same notes near full scale. */
+    val loud: ShortArray by lazy { notes(tune, 0.95) }
+  }
+
+  private val camera = Sound("camera chime", listOf(1046.5 to 110, 0.0 to 45, 1318.5 to 150))
+  private val overLimit = Sound("over-limit sound", listOf(659.3 to 90, 0.0 to 60, 659.3 to 90, 0.0 to 60, 659.3 to 130))
+
+  fun play(context: Context) = play(context, camera)
+
+  /** The over-limit warning (see [OverLimit]). */
+  fun playOverLimit(context: Context) = play(context, overLimit)
+
+  private fun play(context: Context, sound: Sound) {
+    Log.i("CameraChime", sound.name)
     val volume = runCatching { com.thealgothrim.overworld.AppModule.prefs.volume.value }.getOrDefault(com.thealgothrim.overworld.prefs.GuidanceVolume.NORMAL)
-    val pcm = if (volume == com.thealgothrim.overworld.prefs.GuidanceVolume.LOUDER) loud else pcm
+    val pcm = if (volume == com.thealgothrim.overworld.prefs.GuidanceVolume.LOUDER) sound.loud else sound.pcm
     val attributes =
         AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -62,7 +75,7 @@ object CameraChime {
           pcm.size * 1000L / RATE + 250,
       )
     } catch (e: Exception) {
-      Log.w("CameraChime", "could not play the camera chime", e)
+      Log.w("CameraChime", "could not play the ${sound.name}", e)
       audio.abandonAudioFocusRequest(focus)
     }
   }

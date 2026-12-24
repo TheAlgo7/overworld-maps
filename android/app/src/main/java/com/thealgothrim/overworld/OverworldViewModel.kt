@@ -32,6 +32,10 @@ import com.thealgothrim.overworld.theme.MapTime
 import com.thealgothrim.overworld.theme.OverworldTheme
 import com.thealgothrim.overworld.theme.RADAR
 import com.thealgothrim.overworld.traffic.CameraChime
+import com.thealgothrim.overworld.traffic.OverLimit
+import com.thealgothrim.overworld.ui.DebugUi
+import com.thealgothrim.overworld.ui.SpeedNow
+import com.thealgothrim.overworld.ui.roadLimitKmh
 import com.thealgothrim.overworld.traffic.angleBetween
 import com.thealgothrim.overworld.traffic.bearing
 import com.thealgothrim.overworld.traffic.metres
@@ -1058,12 +1062,32 @@ class OverworldViewModel :
           val lightsAndBridges: suspend (List<GeographicCoordinate>) -> List<RoadFeature> = { r ->
             traffic.routeAttributes(r).also { a -> _extras.update { e -> e.copy(bridges = a.bridges) } }.lights
           }
-          for ((kind, fetch) in listOf(RoadFeatureKind.TRAFFIC_LIGHT to lightsAndBridges, RoadFeatureKind.SPEED_CAMERA to traffic::speedCameras)) {
-            if (kind in extrasLoaded) continue
-            launch {
-              val found = runCatching { fetch(route) }.getOrNull() ?: return@launch
-              extrasLoaded += kind
+          fun show(kind: RoadFeatureKind, found: List<RoadFeature>) =
               _extras.update { e -> e.copy(signals = (e.signals.filter { it.kind != kind } + found).sortedBy { it.along ?: Double.MAX_VALUE }) }
+          if (RoadFeatureKind.TRAFFIC_LIGHT !in extrasLoaded) launch {
+            val found = runCatching { lightsAndBridges(route) }.getOrNull() ?: return@launch
+            extrasLoaded += RoadFeatureKind.TRAFFIC_LIGHT
+            show(RoadFeatureKind.TRAFFIC_LIGHT, found)
+          }
+          if (RoadFeatureKind.SPEED_CAMERA !in extrasLoaded) launch {
+            // Asked again until every stretch is answered for: one busy moment at the public camera
+            // servers used to leave a whole trip without cameras (Italy, 24 Dec).
+            var wait = 20_000L
+            var tries = 0
+            while (true) {
+              val search = runCatching { traffic.speedCameras(route) }.getOrNull()
+              ensureActive()
+              search?.let { show(RoadFeatureKind.SPEED_CAMERA, it.found) }
+              if (search?.complete == true) {
+                extrasLoaded += RoadFeatureKind.SPEED_CAMERA
+                if (tries > 0) DriveLog.note("cameras: ${search.found.size} on the route after ${tries + 1} tries")
+                break
+              }
+              if (tries++ == 0) DriveLog.note("cameras: no answer for part of the route, asking again")
+              // A preview left open isn't worth more requests; the trip asks again when it starts.
+              if (!live && tries >= 3) break
+              delay(wait)
+              wait = (wait * 2).coerceAtMost(300_000L)
             }
           }
           // Flyovers and underpasses from the map's own tiles (see RoadLevels). The preview already
@@ -1265,6 +1289,7 @@ class OverworldViewModel :
   private val _camerasAround = MutableStateFlow<List<com.thealgothrim.overworld.traffic.Camera>>(emptyList())
   private var camerasAroundFrom: GeographicCoordinate? = null
   private var camerasJob: Job? = null
+  private var camerasRetryAt = 0L
 
   /**
    * Cameras near the car with no trip running, reloaded after every 3 km or so: each load covers
@@ -1273,10 +1298,18 @@ class OverworldViewModel :
    */
   private fun refreshCamerasAround(at: GeographicCoordinate) {
     val last = camerasAroundFrom
-    if ((last != null && metres(last, at) < 3_000.0) || camerasJob?.isActive == true) return
-    camerasAroundFrom = at
+    if ((last != null && metres(last, at) < 3_000.0) || camerasJob?.isActive == true || System.currentTimeMillis() < camerasRetryAt) return
     camerasJob = viewModelScope.launch {
-      runCatching { traffic.camerasAround(at, 4_000.0) }.getOrNull()?.let { _camerasAround.value = it }
+      val search = runCatching { traffic.camerasAround(at, 4_000.0) }.getOrNull()
+      ensureActive()
+      if (search?.complete == true) {
+        camerasAroundFrom = at
+        _camerasAround.value = search.found
+      } else {
+        // No answer: keep what's known (it may still be ahead) and ask again in a minute.
+        _camerasAround.update { known -> (search?.found.orEmpty() + known).distinctBy { com.thealgothrim.overworld.traffic.CameraBook.key(it.at) } }
+        camerasRetryAt = System.currentTimeMillis() + 60_000L
+      }
     }
   }
 
@@ -1333,6 +1366,29 @@ class OverworldViewModel :
 
   private fun beep() = CameraChime.play(AppModule.context)
 
+  /** The over-limit sound's own switch; switching it on plays it once, like the camera beep's. */
+  fun setOverLimitSound(on: Boolean) {
+    AppModule.prefs.setOverLimitSound(on)
+    AppModule.prefs.setOverLimitMuted(false)
+    if (on) CameraChime.playOverLimit(AppModule.context)
+  }
+
+  /**
+   * The warning sounds as part of the three voice levels: Muted turns off the camera beep and the
+   * over-limit sound, the others bring back the beep, and the over-limit sound if Muted took it.
+   */
+  fun setAlertSounds(on: Boolean) {
+    setCameraBeep(on)
+    val prefs = AppModule.prefs
+    if (!on && prefs.overLimitSound.value) {
+      prefs.setOverLimitSound(false)
+      prefs.setOverLimitMuted(true)
+    } else if (on && prefs.overLimitMuted.value) {
+      prefs.setOverLimitSound(true)
+      prefs.setOverLimitMuted(false)
+    }
+  }
+
   private val _wantedAt = MutableStateFlow(0L)
   /** When the car last passed a speed camera over the limit: GTA's wanted flash (ui/WantedFlash). */
   val wantedAt: StateFlow<Long> = _wantedAt.asStateFlow()
@@ -1380,7 +1436,22 @@ class OverworldViewModel :
       val caught = ArrayDeque<GeographicCoordinate>()
       // Cameras passed, for Settings' list where a wrong limit is put right once parked.
       val passedBy = ArrayDeque<GeographicCoordinate>()
+      val overLimit = OverLimit()
+      // The two warnings take turns: one waits while the other's notes play.
+      var soundAt = 0L
       navigationUiState.collect { state ->
+        val now = System.currentTimeMillis()
+        if (AppModule.prefs.overLimitSound.value && state.isNavigating() && AppModule.routes.tripMode.vehicle) {
+          // The rule and the numbers of the speed on screen, so it sounds as the speed turns red.
+          val kmhNow = DebugUi.speed.value ?: state.location?.speed?.value?.let { (it * 3.6).roundToInt() } ?: _estimatedKmh.value
+          val speed = SpeedNow.of(kmhNow, roadLimitKmh(state), AppModule.prefs.units.value.miles)
+          val under = speed.kmh != null && speed.limit != null && speed.kmh <= speed.limit
+          if (overLimit.update(speed.over, under, speed.limit, now, hold = now - soundAt < 1_000L)) {
+            soundAt = now
+            CameraChime.playOverLimit(AppModule.context)
+            DriveLog.note("over the limit: ${speed.kmh} on a ${speed.limit}")
+          }
+        }
         val here = state.location?.coordinates
         if (here != null) {
           chimed.removeAll { metres(it, here) > 1_000.0 }
@@ -1405,7 +1476,8 @@ class OverworldViewModel :
         if (!_cameraBeep.value) return@collect
         val camera = near ?: return@collect
         // One chime per junction: Delhi's crossings carry three or four cameras within 150 m.
-        if (camera.distance > 500.0 || chimed.any { metres(it, camera.feature.at) < 150.0 }) return@collect
+        if (camera.distance > 500.0 || now - soundAt < 1_000L || chimed.any { metres(it, camera.feature.at) < 150.0 }) return@collect
+        soundAt = now
         chimed.addLast(camera.feature.at)
         beep()
       }
