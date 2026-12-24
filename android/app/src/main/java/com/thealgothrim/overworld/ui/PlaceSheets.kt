@@ -1,5 +1,8 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.Lang
+import com.thealgothrim.overworld.lang.shownName
+import com.thealgothrim.overworld.lang.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,19 +89,19 @@ internal fun PlaceSheet(
       val mine = saved.savedFor(place)
       val shown = mine?.asPlace() ?: place
       val locationTag = when {
-        saved.home?.samePlace(place) == true -> "Home"
-        saved.work?.samePlace(place) == true -> "Work"
+        saved.home?.samePlace(place) == true -> tr("Home")
+        saved.work?.samePlace(place) == true -> tr("Work")
         else -> null
       }
       if (locationTag != null) SectionLabel(spec, locationTag, Modifier.padding(bottom = 6.dp))
-      SkinText(spec.title(shown.name), spec.title, spec.titleSize(if (spec.vi) 27.sp else 24.sp, 28.sp), spec.fg, maxLines = 2, spacing = spec.titleSpacing)
+      SkinText(spec.title(shownName(shown.name)), spec.title, spec.titleSize(if (spec.vi) 27.sp else 24.sp, 28.sp), spec.fg, maxLines = 2, spacing = spec.titleSpacing)
       if (shown.detail.isNotBlank()) SkinText(shown.detail, spec.body, 15.sp, spec.sub, Modifier.padding(top = 2.dp), maxLines = 2)
       val lists = saved.listsOf(place)
       val tags =
           listOfNotNull(
-              here?.let { "${formatDistance(distanceMeters(it, place.coordinate))} away" },
-              lists.takeIf { it.isNotEmpty() }?.let { l -> "Saved in " + l.joinToString(" & ") { listTitle(it.name, it.emoji) } },
-              "Labelled".takeIf { mine?.label != null && lists.isEmpty() },
+              here?.let { tr("{0} away", formatDistance(distanceMeters(it, place.coordinate))) },
+              lists.takeIf { it.isNotEmpty() }?.let { l -> tr("Saved in {0}", l.joinToString(" & ") { listTitle(it.name, it.emoji) }) },
+              tr("Labelled").takeIf { mine?.label != null && lists.isEmpty() },
           )
       // Algothrim keeps its green for good news (a clear-road ETA); a distance isn't news, so it's
       // in the brand's white (his call, settled with Codex, 5 Dec). The games keep their own colour.
@@ -113,8 +116,8 @@ internal fun PlaceSheet(
       planner.error?.let { SkinText(it, spec.body, 14.sp, spec.accentText, Modifier.padding(top = 8.dp), maxLines = 2) }
       Spacer(Modifier.height(14.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SkinPrimaryButton(spec, if (planner.routing) "Finding route" else "Directions", onDirections, Modifier.weight(1f), GameIcon.ROUTE)
-        SkinSecondaryButton(spec, if (mine != null) "Saved" else "Save", { saving = true }, icon = if (mine != null) GameIcon.STAR_FILLED else GameIcon.STAR)
+        SkinPrimaryButton(spec, if (planner.routing) tr("Finding route") else tr("Directions"), onDirections, Modifier.weight(1f), GameIcon.ROUTE)
+        SkinSecondaryButton(spec, if (mine != null) tr("Saved") else tr("Save"), { saving = true }, icon = if (mine != null) GameIcon.STAR_FILLED else GameIcon.STAR)
       }
     }
   }
@@ -122,7 +125,7 @@ internal fun PlaceSheet(
 
 /** A list's name. Emoji no longer go in front: lists show the world's icons. */
 @Suppress("UNUSED_PARAMETER")
-fun listTitle(name: String, emoji: String? = null) = name
+fun listTitle(name: String, emoji: String? = null) = shownName(name)
 
 /**
  * Save to: your own name for the place, Home or Work, each list lit in the accent when the place
@@ -154,17 +157,17 @@ private fun SavePanel(spec: SkinSpec, place: Place, saved: SavedState, onDone: (
 
   Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      SkinText(spec.title("Save to"), spec.title, spec.titleSize(if (spec.vi) 24.sp else 22.sp, 24.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
-      WorldAction(spec, GameIcon.CLOSE, "Close save options", onDone)
+      SkinText(spec.title(tr("Save to")), spec.title, spec.titleSize(if (spec.vi) 24.sp else 22.sp, 24.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
+      WorldAction(spec, GameIcon.CLOSE, tr("Close save options"), onDone)
     }
     Gap(10)
-    SkinField(spec, label, { label = it }, if (unnamed) "Name this place, e.g. Bua's home" else "Your name for it (${found.name})", Modifier.focusRequester(labelFocus))
+    SkinField(spec, label, { label = it }, if (unnamed) tr("Name this place, e.g. Bua's home") else tr("Your name for it ({0})", found.name), Modifier.focusRequester(labelFocus))
     Gap(10)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       val isHome = saved.home?.samePlace(place) == true
       val isWork = saved.work?.samePlace(place) == true
-      ChoiceChip(spec, "Home", isHome, { store.setHome(if (isHome) null else found) }, Modifier.weight(1f), GameIcon.HOME)
-      ChoiceChip(spec, "Work", isWork, { store.setWork(if (isWork) null else found) }, Modifier.weight(1f), GameIcon.WORK)
+      ChoiceChip(spec, tr("Home"), isHome, { store.setHome(if (isHome) null else found) }, Modifier.weight(1f), GameIcon.HOME)
+      ChoiceChip(spec, tr("Work"), isWork, { store.setWork(if (isWork) null else found) }, Modifier.weight(1f), GameIcon.WORK)
     }
     Gap(10)
     val inLists = mine?.lists.orEmpty()
@@ -174,13 +177,13 @@ private fun SavePanel(spec: SkinSpec, place: Place, saved: SavedState, onDone: (
       Gap(6)
     }
     if (newList) {
-      SkinField(spec, listName, { listName = it }, "List name, e.g. Food")
+      SkinField(spec, listName, { listName = it }, tr("List name, e.g. Food"))
       Gap(8)
       IconPicker(spec, LIST_ICONS, listIcon) { listIcon = it }
       Gap(8)
       SkinSecondaryButton(
           spec,
-          "Create and add",
+          tr("Create and add"),
           {
             if (listName.isNotBlank()) {
               val id = store.createList(listName, listIcon.name)
@@ -194,16 +197,16 @@ private fun SavePanel(spec: SkinSpec, place: Place, saved: SavedState, onDone: (
           GameIcon.LIST,
       )
     } else {
-      SkinSecondaryButton(spec, "New list", { newList = true }, Modifier.fillMaxWidth(), GameIcon.LIST)
+      SkinSecondaryButton(spec, tr("New list"), { newList = true }, Modifier.fillMaxWidth(), GameIcon.LIST)
     }
     Gap(10)
-    SkinField(spec, note, { note = it }, "Add a note: gate code, which floor, what to order", singleLine = false)
+    SkinField(spec, note, { note = it }, tr("Add a note: gate code, which floor, what to order"), singleLine = false)
     Gap(14)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       if (mine != null) {
         SkinSecondaryButton(
             spec,
-            if (removing) "Tap again" else "Unsave",
+            if (removing) tr("Tap again") else tr("Unsave"),
             {
               if (removing) {
                 store.remove(found)
@@ -213,7 +216,7 @@ private fun SavePanel(spec: SkinSpec, place: Place, saved: SavedState, onDone: (
             icon = GameIcon.DELETE,
         )
       }
-      SkinPrimaryButton(spec, "Done", ::finish, Modifier.weight(1f))
+      SkinPrimaryButton(spec, tr("Done"), ::finish, Modifier.weight(1f))
     }
   }
 }
@@ -230,7 +233,7 @@ private fun ListToggleRow(spec: SkinSpec, name: String, icon: GameIcon, places: 
     GameIconView(icon, ink, Modifier.size(20.dp))
     Spacer(Modifier.width(12.dp))
     SkinText(name, spec.body, 17.sp, ink, Modifier.weight(1f))
-    SkinText(if (on) "In list" else count(places, "place"), spec.body, 14.sp, if (on) ink else spec.sub)
+    SkinText(if (on) tr("In list") else count(places, "place"), spec.body, 14.sp, if (on) ink else spec.sub)
   }
 }
 
@@ -251,28 +254,28 @@ internal fun ParkingSheet(spec: SkinSpec, spot: ParkingSpot, here: GeographicCoo
         GameIconView(GameIcon.PARKING, spec.accent, Modifier.size(28.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-          SkinText(spec.title(PARKED_NAME), spec.title, spec.titleSize(if (spec.vi) 24.sp else 22.sp, 24.sp), spec.fg, spacing = spec.titleSpacing)
+          SkinText(spec.title(shownName(PARKED_NAME)), spec.title, spec.titleSize(if (spec.vi) 24.sp else 22.sp, 24.sp), spec.fg, spacing = spec.titleSpacing)
           SkinText(
-              listOfNotNull("Saved ${agoText(spot.savedAt)}", spot.near?.let { "near $it" }, here?.let { "${formatDistance(distanceMeters(it, spot.at))} away" }).joinToString("  ·  "),
+              listOfNotNull(tr("Saved {0}", agoText(spot.savedAt)), spot.near?.let { tr("near {0}", it) }, here?.let { tr("{0} away", formatDistance(distanceMeters(it, spot.at))) }).joinToString("  ·  "),
               spec.body, 14.sp, spec.sub, maxLines = 2,
           )
         }
       }
       Gap(12)
-      SkinText(spot.until?.let { u -> if (u > System.currentTimeMillis()) "Time left: ${formatDuration((u - System.currentTimeMillis()) / 1000.0)}" else "Time's up" } ?: "Time limit", spec.body, 15.sp, if (spot.until != null && spot.until < System.currentTimeMillis()) spec.accentText else spec.fg)
+      SkinText(spot.until?.let { u -> if (u > System.currentTimeMillis()) tr("Time left: {0}", formatDuration((u - System.currentTimeMillis()) / 1000.0)) else tr("Time's up") } ?: tr("Time limit"), spec.body, 15.sp, if (spot.until != null && spot.until < System.currentTimeMillis()) spec.accentText else spec.fg)
       Gap(6)
       val options = listOf<Int?>(null, 30, 60, 120, 240)
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { m ->
-          ChoiceChip(spec, m?.let { if (it < 60) "$it min" else "${it / 60} h" } ?: "Off", m == null && spot.until == null, { vm.setParkingTime(m) }, Modifier.weight(1f))
+          ChoiceChip(spec, m?.let { if (it < 60) tr("{0} min", it) else "${it / 60} h" } ?: tr("Off"), m == null && spot.until == null, { vm.setParkingTime(m) }, Modifier.weight(1f))
         }
       }
       Gap(10)
-      SkinField(spec, note, { note = it; AppModule.saved.updateParking { p -> p.copy(note = it.ifBlank { null }) } }, "Note: level, bay number, landmark")
+      SkinField(spec, note, { note = it; AppModule.saved.updateParking { p -> p.copy(note = it.ifBlank { null }) } }, tr("Note: level, bay number, landmark"))
       Gap(14)
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SkinPrimaryButton(spec, "Walk there", { vm.choose(Place(PARKED_NAME, spot.near ?: "", spot.at)); vm.directions(TravelMode.WALK) }, Modifier.weight(1f), GameIcon.WALK)
-        SkinSecondaryButton(spec, if (clearing) "Tap again" else "Clear", { if (clearing) { vm.clearParking(); vm.clearDestination() } else clearing = true }, icon = GameIcon.DELETE)
+        SkinPrimaryButton(spec, tr("Walk there"), { vm.choose(Place(PARKED_NAME, spot.near ?: "", spot.at)); vm.directions(TravelMode.WALK) }, Modifier.weight(1f), GameIcon.WALK)
+        SkinSecondaryButton(spec, if (clearing) tr("Tap again") else tr("Clear"), { if (clearing) { vm.clearParking(); vm.clearDestination() } else clearing = true }, icon = GameIcon.DELETE)
       }
     }
   }
@@ -282,10 +285,10 @@ internal fun ParkingSheet(spec: SkinSpec, spot: ParkingSpot, here: GeographicCoo
 fun agoText(at: Long): String {
   val minutes = ((System.currentTimeMillis() - at) / 60_000).coerceAtLeast(0)
   return when {
-    minutes < 1 -> "just now"
-    minutes < 60 -> "$minutes min ago"
-    minutes < 24 * 60 -> "${minutes / 60} h ago"
-    minutes < 48 * 60 -> "yesterday"
-    else -> java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH))
+    minutes < 1 -> tr("just now")
+    minutes < 60 -> tr("{0} min ago", minutes)
+    minutes < 24 * 60 -> tr("{0} h ago", minutes / 60)
+    minutes < 48 * 60 -> tr("yesterday")
+    else -> java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate().let(Lang::day)
   }
 }

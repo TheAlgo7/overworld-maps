@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.offline
 
+import com.thealgothrim.overworld.lang.tr
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -50,9 +51,9 @@ data class OfflineArea(
 /** The first button under a downloaded area: Pause while it downloads, Resume if it stopped short, Update once whole. */
 fun offlineAction(downloading: Boolean, complete: Boolean): String =
     when {
-      downloading -> "Pause"
-      complete -> "Update"
-      else -> "Resume"
+      downloading -> tr("Pause")
+      complete -> tr("Update")
+      else -> tr("Resume")
     }
 
 /**
@@ -117,7 +118,7 @@ class OfflineMaps(private val context: Context) {
   /** Download the box north/east/south/west as [name]. [onDone] says whether it started. */
   fun download(name: String, north: Double, east: Double, south: Double, west: Double, onDone: (String?) -> Unit = {}) {
     val tiles = tileCount(north, east, south, west)
-    if (tiles > MAX_TILES) return onDone("That area is too big to download at once. Zoom in a little.")
+    if (tiles > MAX_TILES) return onDone(tr("That area is too big to download at once. Zoom in a little."))
     putStyle()
     val definition = OfflineTilePyramidRegionDefinition(styleUrl, LatLngBounds.from(north, east, south, west), MIN_ZOOM, MAX_ZOOM, context.resources.displayMetrics.density)
     val metadata = JSONObject().put("name", name).put("at", System.currentTimeMillis()).toString().toByteArray()
@@ -136,12 +137,12 @@ class OfflineMaps(private val context: Context) {
 
                 override fun onError(error: String) {
                   Log.w(TAG, "offline create: $error")
-                  onDone("Couldn't start the download: $error")
+                  onDone(tr("Couldn't start the download: {0}", error))
                 }
               },
           )
         }
-        .onFailure { onDone("Couldn't start the download.") }
+        .onFailure { onDone(tr("Couldn't start the download.")) }
   }
 
   fun pause(id: Long) {
@@ -248,7 +249,7 @@ class OfflineMaps(private val context: Context) {
 
           override fun onError(error: OfflineRegionError) {
             Log.w(TAG, "offline ${r.id}: ${error.reason} ${error.message}")
-            _areas.value.firstOrNull { it.id == r.id }?.let { publish(it.copy(error = if (error.reason == OfflineRegionError.REASON_CONNECTION) "Waiting for internet" else "Some of it didn't download")) }
+            _areas.value.firstOrNull { it.id == r.id }?.let { publish(it.copy(error = if (error.reason == OfflineRegionError.REASON_CONNECTION) tr("Waiting for internet") else tr("Some of it didn't download"))) }
           }
 
           override fun mapboxTileCountLimitExceeded(limit: Long) {}
@@ -268,7 +269,7 @@ class OfflineMaps(private val context: Context) {
     val b = (r.definition as? OfflineTilePyramidRegionDefinition)?.bounds
     return OfflineArea(
         id = r.id,
-        name = meta.optString("name").ifBlank { "Map ${r.id}" },
+        name = meta.optString("name").ifBlank { tr("Map {0}", r.id) },
         north = b?.latitudeNorth ?: 0.0,
         east = b?.longitudeEast ?: 0.0,
         south = b?.latitudeSouth ?: 0.0,

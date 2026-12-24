@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,12 +87,12 @@ fun PauseMenuFrame(theme: OverworldTheme, title: String, onClose: () -> Unit, se
       Spacer(Modifier.height(16.dp))
     }
     when (theme.skin) {
-      Skin.GTA -> GtaInstructionalButtons(listOf(GtaPrompt("B", "Back", onClose)), Modifier.align(Alignment.BottomEnd).padding(16.dp))
-      Skin.GTA6 -> ViPrompts(listOf(ViPrompt("B", "Back", onClose)), Modifier.align(Alignment.BottomEnd).padding(16.dp))
-      Skin.RDR -> RdrPrompts(listOf(RdrPrompt("B", "Back", onClose)), Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp))
+      Skin.GTA -> GtaInstructionalButtons(listOf(GtaPrompt("B", tr("Back"), onClose)), Modifier.align(Alignment.BottomEnd).padding(16.dp))
+      Skin.GTA6 -> ViPrompts(listOf(ViPrompt("B", tr("Back"), onClose)), Modifier.align(Alignment.BottomEnd).padding(16.dp))
+      Skin.RDR -> RdrPrompts(listOf(RdrPrompt("B", tr("Back"), onClose)), Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp))
       Skin.ALGO ->
           com.thealgothrim.overworld.ui.algo.AlgoPrompts(
-              listOf(com.thealgothrim.overworld.ui.algo.AlgoPrompt("B", "Back", onClose)),
+              listOf(com.thealgothrim.overworld.ui.algo.AlgoPrompt("B", tr("Back"), onClose)),
               Modifier.align(Alignment.BottomEnd).padding(16.dp),
           )
     }

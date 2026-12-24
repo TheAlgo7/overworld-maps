@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld
 
+import com.thealgothrim.overworld.lang.shownName
+import com.thealgothrim.overworld.lang.tr
 import android.content.Context
 import android.Manifest
 import android.content.pm.PackageManager
@@ -377,7 +379,7 @@ class OverworldViewModel :
             state.routeDeviation !is uniffi.ferrostar.RouteDeviation.NoDeviation,
             state.progress?.distanceToNextManeuver,
             state.visualInstruction?.primaryContent?.text,
-            cue?.let { "${it.cue.kind.text} in ${it.distance.toInt()} m" },
+            cue?.let { "${it.cue.kind.en} in ${it.distance.toInt()} m" },
         )
       }
     }
@@ -507,7 +509,7 @@ class OverworldViewModel :
   private fun arrive(how: String) {
     if (arrivalAnnounced) return
     arrivalAnnounced = true
-    val name = destinationName ?: "your destination"
+    val name = destinationName?.let(::shownName) ?: tr("your destination")
     _arrived.tryEmit(name)
     if (!_testDrive.value) AppModule.prefs.tripFinished()
     // The Timeline's stop begins here, under the trip's own name for the place.
@@ -703,7 +705,7 @@ class OverworldViewModel :
               .onFailure { Log.w(TAG, "shared place failed", it) }
               .getOrNull()
       if (place != null) choose(place)
-      else _planner.value = PlannerState(error = "Couldn't read a place from that. Try sharing it again, or search for it.")
+      else _planner.value = PlannerState(error = tr("Couldn't read a place from that. Try sharing it again, or search for it."))
     }
   }
 
@@ -934,7 +936,7 @@ class OverworldViewModel :
   /** The route to [place] in [mode], as a preview. */
   private suspend fun previewFor(place: Place, from: UserLocation, mode: TravelMode): RoutePreview {
     val route = AppModule.routes.routesFor(mode, from, listOf(Waypoint(coordinate = place.coordinate, kind = WaypointKind.BREAK))).first()
-    noteStart("${mode.label.lowercase()} preview of ${place.name}", from, route)
+    noteStart("${mode.name.lowercase()} preview of ${place.name}", from, route)
     val via =
         route.steps
             .filter { !it.roadName.isNullOrBlank() }
@@ -1125,7 +1127,7 @@ class OverworldViewModel :
     DriveLog.note(
         "levels: ${found.cues.size} flyover or underpass choices in ${"%.1f".format((found.to - found.from) / 1000)} km " +
             "(${found.structures.size} on the route, ${found.parallels.size} beside it, ${System.currentTimeMillis() - started} ms)" +
-            found.cues.take(8).joinToString("") { c -> "; ${c.kind.text} at ${"%.2f".format(c.at / 1000)} km" }
+            found.cues.take(8).joinToString("") { c -> "; ${c.kind.en} at ${"%.2f".format(c.at / 1000)} km" }
     )
   }
 
@@ -1446,7 +1448,7 @@ class OverworldViewModel :
     // Reroutes come back in the same mode; a walk turns and strays at walking distances.
     AppModule.routes.tripMode = mode
     _tripMode.value = mode
-    DriveLog.note("started ${if (_testDrive.value) "a test drive" else "a trip"} to ${place.name}${if (mode != TravelMode.CAR) " (${mode.label.lowercase()})" else ""}${pressedStart?.let { ", Start pressed $it" }.orEmpty()}")
+    DriveLog.note("started ${if (_testDrive.value) "a test drive" else "a trip"} to ${place.name}${if (mode != TravelMode.CAR) " (${mode.name.lowercase()})" else ""}${pressedStart?.let { ", Start pressed $it" }.orEmpty()}")
     pressedStart = null
     // The core's own state, not the UI's copy, which reaches the main thread a moment later.
     val navigating = core.state.value.isNavigating()
@@ -1552,7 +1554,7 @@ class OverworldViewModel :
               .onFailure { Log.w(TAG, "search for \"$query\" failed", it) }
               .getOrNull()
       if (place == null) {
-        _planner.value = _planner.value.copy(error = "Couldn't find \"$query\".")
+        _planner.value = _planner.value.copy(error = tr("Couldn't find \"{0}\".", query))
         return@launch
       }
       startNavigation(place.coordinate, place.name)
@@ -1568,9 +1570,9 @@ class OverworldViewModel :
   /** What went wrong with a route request, in words: the routing server refusing isn't the connection. */
   private fun routeError(e: Exception): String =
       when ((e as? InvalidStatusCodeException)?.statusCode) {
-        400 -> "No drivable route to there."
-        429 -> "The route server is busy. Try again in a minute."
-        else -> "Couldn't find a route. Check the connection and try again."
+        400 -> tr("No drivable route to there.")
+        429 -> tr("The route server is busy. Try again in a minute.")
+        else -> tr("Couldn't find a route. Check the connection and try again.")
       }
 
   /**

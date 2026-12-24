@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.routing
 
+import com.thealgothrim.overworld.lang.Lang
 import android.util.Log
 import com.stadiamaps.ferrostar.core.CustomRouteProvider
 import com.stadiamaps.ferrostar.core.InvalidStatusCodeException
@@ -142,7 +143,7 @@ class OverworldRoutes(
     }
     lastSource = "Valhalla"
     DriveLog.note(
-        "route: Valhalla ${mode.costing} (${when { !googleOn() -> "Google off"; mode.google == null -> "Google has no ${mode.label.lowercase()} routes"; waypoints.size > 1 -> "stops on the way"; else -> miss }})"
+        "route: Valhalla ${mode.costing} (${when { !googleOn() -> "Google off"; mode.google == null -> "Google has no ${mode.name.lowercase()} routes"; waypoints.size > 1 -> "stops on the way"; else -> miss }})"
     )
     return own.await()
   }
@@ -184,6 +185,8 @@ class OverworldRoutes(
   /** [body] (a Valhalla request) set to travel [mode] with the route options. */
   private fun applyMode(body: JSONObject, mode: TravelMode, opts: RouteOptions) {
     body.put("costing", mode.costing)
+    // The turns' words, on the card and in the voice. English is Valhalla's own default.
+    if (Lang.tag != "en") body.put("language", Lang.region)
     val all = body.optJSONObject("costing_options") ?: JSONObject()
     val own = all.optJSONObject(mode.costing) ?: JSONObject()
     if (mode == TravelMode.WALK) {

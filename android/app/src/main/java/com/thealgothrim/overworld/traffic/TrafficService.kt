@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.traffic
 
+import com.thealgothrim.overworld.lang.Lang
+import com.thealgothrim.overworld.lang.tr
 import android.util.Log
 import com.thealgothrim.overworld.BuildConfig
 import com.thealgothrim.overworld.AppModule
@@ -23,7 +25,7 @@ import org.json.JSONObject
 import uniffi.ferrostar.GeographicCoordinate
 
 /** Things on or near the road worth showing: signals, cameras and live incidents. */
-enum class RoadFeatureKind(val incident: Boolean, val label: String) {
+enum class RoadFeatureKind(val incident: Boolean, private val en: String) {
   TRAFFIC_LIGHT(false, "Traffic light"),
   SPEED_CAMERA(false, "Speed camera"),
   ACCIDENT(true, "Accident"),
@@ -33,7 +35,10 @@ enum class RoadFeatureKind(val incident: Boolean, val label: String) {
   JAM(true, "Traffic jam"),
   BROKEN_DOWN(true, "Broken-down vehicle"),
   FLOODING(true, "Flooding"),
-  HAZARD(true, "Hazard"),
+  HAZARD(true, "Hazard");
+
+  val label: String
+    get() = tr(en)
 }
 
 data class RoadFeature(
@@ -289,7 +294,7 @@ class TrafficService(private val http: OkHttpClient) {
         val url =
             "https://api.tomtom.com/traffic/services/5/incidentDetails?key=$tomtomKey" +
                 "&bbox=${box.joinToString(",") { String.format(Locale.US, "%.5f", it) }}" +
-                "&fields=${URLEncoder.encode(fields, "UTF-8")}&language=en-GB&timeValidityFilter=present"
+                "&fields=${URLEncoder.encode(fields, "UTF-8")}&language=${if (Lang.tag == "en") "en-GB" else Lang.region}&timeValidityFilter=present"
         val body = get(url) ?: return@withContext emptyList()
         val list = JSONObject(body).optJSONArray("incidents") ?: return@withContext emptyList()
         (0 until list.length()).mapNotNull { i ->

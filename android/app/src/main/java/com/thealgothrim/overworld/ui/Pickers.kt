@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.trn
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -317,7 +319,8 @@ fun <T> LabeledChoices(spec: SkinSpec, title: String, options: List<T>, selected
 }
 
 /** Small "N places" style counts. */
-fun count(n: Int, one: String, many: String = one + "s"): String = "$n ${if (n == 1) one else many}"
+/** "1 trip", "3 trips" in the app's language; the words are keys "{0} trip" and "{0} trips". */
+fun count(n: Int, one: String, many: String = one + "s"): String = trn(n, "{0} $one", "{0} $many")
 
 /** A gap, for spacing groups in a page. */
 @Composable
@@ -372,8 +375,8 @@ fun SupportLine(spec: SkinSpec) {
     com.thealgothrim.overworld.ui.skin.GameIconView(com.thealgothrim.overworld.ui.skin.GameIcon.HEART, spec.accent, Modifier.size(22.dp))
     Spacer(Modifier.width(12.dp))
     androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-      com.thealgothrim.overworld.ui.skin.SkinText("Overworld is free, with no ads.", spec.body, 15.sp, spec.fg)
-      com.thealgothrim.overworld.ui.skin.SkinText("Support it and help keep it that way", spec.body, 13.sp, spec.fg)
+      com.thealgothrim.overworld.ui.skin.SkinText(tr("Overworld is free, with no ads."), spec.body, 15.sp, spec.fg)
+      com.thealgothrim.overworld.ui.skin.SkinText(tr("Support it and help keep it that way"), spec.body, 13.sp, spec.fg)
     }
     com.thealgothrim.overworld.ui.skin.GameIconView(com.thealgothrim.overworld.ui.skin.GameIcon.NAVIGATE, spec.sub, Modifier.size(16.dp))
   }

@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.routing
 
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.traffic.encodePolyline6
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -49,7 +50,7 @@ internal object LineRoute {
       val before = if (i == 0) null else bearing(back(points, cuts[i]), points[cuts[i]])
       val after = bearing(points[cuts[i]], ahead(points, cuts[i]))
       val maneuver =
-          if (i == 0) JSONObject().put("type", "depart").put("instruction", "Head ${compass(after)}.")
+          if (i == 0) JSONObject().put("type", "depart").put("instruction", tr("Head ${compass(after)}."))
           else {
             val m = turns[i - 1].modifier
             JSONObject().put("type", "turn").put("modifier", m).put("instruction", sentence("turn", m))
@@ -146,10 +147,10 @@ internal object LineRoute {
   private fun sentence(type: String, modifier: String?): String =
       when {
         type == "arrive" -> ARRIVE
-        modifier == "uturn" -> "Make a U-turn."
-        modifier?.startsWith("slight") == true -> "Bear ${modifier.removePrefix("slight ")}."
-        modifier?.startsWith("sharp") == true -> "Turn sharp ${modifier.removePrefix("sharp ")}."
-        else -> "Turn ${modifier ?: "ahead"}."
+        modifier == "uturn" -> tr("Make a U-turn.")
+        modifier?.startsWith("slight") == true -> tr("Bear ${modifier.removePrefix("slight ")}.")
+        modifier?.startsWith("sharp") == true -> tr("Turn sharp ${modifier.removePrefix("sharp ")}.")
+        else -> tr("Turn ${modifier ?: "ahead"}.")
       }
 
   /** OSRM's word for a turn of [degrees] (positive = right). */
@@ -206,7 +207,7 @@ internal object LineRoute {
     return (Math.toDegrees(atan2((b.lng - a.lng) * kx, b.lat - a.lat)) + 360) % 360
   }
 
-  private const val ARRIVE = "You have arrived at your destination."
+  private val ARRIVE get() = tr("You have arrived at your destination.")
   /** 5.1 km/h, the walk setting's default, when Google gives no time. */
   private const val WALK_MS = 1.42
 }

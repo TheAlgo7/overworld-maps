@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.car
 
+import com.thealgothrim.overworld.lang.tr
 import android.Manifest
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
@@ -35,16 +36,16 @@ class CarLocationScreen(carContext: CarContext) : Screen(carContext) {
 
   override fun onGetTemplate(): Template =
       MessageTemplate.Builder(CAR_LOCATION_MESSAGE)
-          .setTitle("Allow location")
+          .setTitle(tr("Allow location"))
           .setHeaderAction(Action.BACK)
           .addAction(
               Action.Builder()
-                  .setTitle("Allow")
+                  .setTitle(tr("Allow"))
                   .setFlags(Action.FLAG_PRIMARY)
                   .setOnClickListener(
                       ParkedOnlyOnClickListener.create {
                         carContext.requestPermissions(LOCATION_PERMISSIONS) { _, _ -> AppModule.viewModel.refreshLocationPermission() }
-                        CarToast.makeText(carContext, "Allow location on your phone. Only look at it when it's safe.", CarToast.LENGTH_LONG).show()
+                        CarToast.makeText(carContext, tr("Allow location on your phone. Only look at it when it's safe."), CarToast.LENGTH_LONG).show()
                       }
                   )
                   .build()
@@ -52,8 +53,8 @@ class CarLocationScreen(carContext: CarContext) : Screen(carContext) {
           .build()
 }
 
-internal const val CAR_LOCATION_MESSAGE =
-    "Overworld needs your location to show where you are and guide you. Tap Allow while parked, then allow it on your phone. " +
-        "Only look at your phone when it's safe to do so."
+internal val CAR_LOCATION_MESSAGE get() =
+    tr("Overworld needs your location to show where you are and guide you. Tap Allow while parked, then allow it on your phone. ") +
+        tr("Only look at your phone when it's safe to do so.")
 
 private val LOCATION_PERMISSIONS = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

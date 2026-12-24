@@ -132,7 +132,7 @@ object ProblemReport {
         state.location?.let { appendLine("At ${"%.5f,%.5f".format(Locale.US, it.coordinates.lat, it.coordinates.lng)} ±${it.horizontalAccuracy.toInt()} m") }
         extras.levels?.let { lv ->
           appendLine("Flyovers on this route: ${lv.cues.size} choices, ${lv.structures.size} on it, ${lv.parallels.size} roads beside it")
-          lv.cues.forEach { c -> appendLine("  ${c.kind.text} at ${"%.2f".format(Locale.US, c.at / 1000)} km (structure at ${"%.2f".format(Locale.US, c.structureAt / 1000)} km)") }
+          lv.cues.forEach { c -> appendLine("  ${c.kind.en} at ${"%.2f".format(Locale.US, c.at / 1000)} km (structure at ${"%.2f".format(Locale.US, c.structureAt / 1000)} km)") }
         }
       } else appendLine("No trip running.")
       appendLine()

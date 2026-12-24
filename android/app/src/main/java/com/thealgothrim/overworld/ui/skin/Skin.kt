@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.ui.skin
 
+import com.thealgothrim.overworld.lang.shownName
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.search.Nearby
 import com.thealgothrim.overworld.ui.pressScale
 import com.thealgothrim.overworld.ui.rememberPress
@@ -292,7 +294,7 @@ fun SkinRecenterButton(spec: SkinSpec, onClick: () -> Unit, modifier: Modifier =
   ) {
     Image(
         ImageBitmap.imageResource(spec.puck),
-        contentDescription = label ?: "Re-centre",
+        contentDescription = label ?: tr("Re-centre"),
         modifier = Modifier.size(size * 0.56f),
         filterQuality = FilterQuality.High,
     )
@@ -430,6 +432,7 @@ fun SkinRow(
     highlighted: Boolean = false,
     trailing: String? = null,
 ) {
+  @Suppress("NAME_SHADOWING") val title = shownName(title)
   val fg = when { highlighted && spec.gta -> Color.Black; highlighted && spec.vi -> Vi.OnSilver; else -> spec.fg }
   val sub = when { highlighted && spec.gta -> Gta.OnRowSub; highlighted && spec.vi -> Vi.OnSilver; else -> spec.sub }
   val press = rememberPress(0.985f)

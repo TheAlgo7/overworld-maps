@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.car
 
+import com.thealgothrim.overworld.lang.tr
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
@@ -49,8 +50,8 @@ internal fun carSettingsTemplate(withBack: Boolean): ListTemplate {
       ItemList.Builder()
           .addItem(
               Row.Builder()
-                  .setTitle("Theme")
-                  .addText("${theme.name}${fixedLook(theme)}. Tap for the next game's map.")
+                  .setTitle(tr("Theme"))
+                  .addText(tr("{0}{1}. Tap for the next game's map.", theme.name, fixedLook(theme)))
                   .setOnClickListener { store.cycleCar() }
                   .build()
           )
@@ -59,19 +60,19 @@ internal fun carSettingsTemplate(withBack: Boolean): ListTemplate {
               val time = store.carMapTime.value
               addItem(
                   Row.Builder()
-                      .setTitle("Time of day")
-                      .addText("${if (time == MapTime.AUTO) "Auto, with the car's day and night" else time.label}. Tap to step through Auto, Day and Night.")
+                      .setTitle(tr("Time of day"))
+                      .addText(tr("{0}. Tap to step through Auto, Day and Night.", if (time == MapTime.AUTO) tr("Auto, with the car's day and night") else time.label))
                       .setOnClickListener { store.setCarMapTime(time.next()) }
                       .build()
               )
             }
           }
-          .addItem(toggle("Place icons", "Shops, food, petrol and more on the map.", details.placeIcons) { store.setCarDetails(details.copy(placeIcons = it)) })
-          .addItem(toggle("Place names", "Towns, cities and areas by name.", details.placeNames) { store.setCarDetails(details.copy(placeNames = it)) })
-          .addItem(toggle("North marker", "The N at the map's edge. Off if it distracts you.", details.north) { store.setCarDetails(details.copy(north = it)) })
+          .addItem(toggle(tr("Place icons"), tr("Shops, food, petrol and more on the map."), details.placeIcons) { store.setCarDetails(details.copy(placeIcons = it)) })
+          .addItem(toggle(tr("Place names"), tr("Towns, cities and areas by name."), details.placeNames) { store.setCarDetails(details.copy(placeNames = it)) })
+          .addItem(toggle(tr("North marker"), tr("The N at the map's edge. Off if it distracts you."), details.north) { store.setCarDetails(details.copy(north = it)) })
           .apply {
-            if (live) addItem(toggle("Traffic on every road", "Your route always shows its own.", details.traffic) { store.setCarDetails(details.copy(traffic = it)) })
-            if (theme.buildings3d) addItem(toggle("3D buildings", null, details.buildings3d) { store.setCarDetails(details.copy(buildings3d = it)) })
+            if (live) addItem(toggle(tr("Traffic on every road"), tr("Your route always shows its own."), details.traffic) { store.setCarDetails(details.copy(traffic = it)) })
+            if (theme.buildings3d) addItem(toggle(tr("3D buildings"), null, details.buildings3d) { store.setCarDetails(details.copy(buildings3d = it)) })
           }
           .build()
 
@@ -80,18 +81,18 @@ internal fun carSettingsTemplate(withBack: Boolean): ListTemplate {
           .apply {
             // The old game HUD exists only in test builds (Play builds keep Android Auto's cards).
             if (store.carGameHudAllowed) {
-              addItem(toggle("Game HUD", "Turn, time and street in the game's style. Off uses Android Auto's cards.", store.carGameHud.value) { store.setCarGameHud(it) })
+              addItem(toggle(tr("Game HUD"), tr("Turn, time and street in the game's style. Off uses Android Auto's cards."), store.carGameHud.value) { store.setCarGameHud(it) })
             }
           }
-          .addItem(toggle("Camera beep", "Two notes as a speed camera comes within 500 m.", viewModel.cameraBeep.value) { viewModel.setCameraBeep(it) })
-          .addItem(toggle("+ Cam button", "On a trip, a button up top marks a speed camera as you pass it.", store.carCamButton.value) { store.setCarCamButton(it) })
+          .addItem(toggle(tr("Camera beep"), tr("Two notes as a speed camera comes within 500 m."), viewModel.cameraBeep.value) { viewModel.setCameraBeep(it) })
+          .addItem(toggle(tr("+ Cam button"), tr("On a trip, a button up top marks a speed camera as you pass it."), store.carCamButton.value) { store.setCarCamButton(it) })
           .build()
 
   return ListTemplate.Builder()
-      .setTitle("Settings")
+      .setTitle(tr("Settings"))
       .apply { if (withBack) setHeaderAction(Action.BACK) }
-      .addSectionedList(SectionedItemList.create(map, "Map"))
-      .addSectionedList(SectionedItemList.create(driving, "Driving"))
+      .addSectionedList(SectionedItemList.create(map, tr("Map")))
+      .addSectionedList(SectionedItemList.create(driving, tr("Driving")))
       .build()
 }
 
@@ -99,8 +100,8 @@ internal fun carSettingsTemplate(withBack: Boolean): ListTemplate {
 private fun fixedLook(theme: OverworldTheme): String =
     when {
       theme.timeOfDay -> ""
-      theme.dark -> ", always dark"
-      else -> ", always light"
+      theme.dark -> tr(", always dark")
+      else -> tr(", always light")
     }
 
 private fun toggle(title: String, text: String?, on: Boolean, set: (Boolean) -> Unit): Row =

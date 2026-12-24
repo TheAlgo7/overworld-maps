@@ -2,6 +2,7 @@
 // GPL-3.0): core/data/google/DirectionsPb.kt and parse/DirectionsParser.kt.
 package com.thealgothrim.overworld.routing
 
+import com.thealgothrim.overworld.lang.Lang
 import android.util.Log
 import java.net.URLEncoder
 import java.util.Locale
@@ -90,7 +91,7 @@ class GoogleMaps(http: OkHttpClient) {
     val now = System.currentTimeMillis()
     if (now - warmedAt < 3_600_000) return true
     warmedAt = now
-    if (get("https://www.google.com/maps?hl=en") != null) return true
+    if (get("https://www.google.com/maps?hl=${Lang.tag}") != null) return true
     // Google can't be reached: say so now, so the caller goes to its fallback after one 5 s wait
     // instead of two (this one and the request's own), and try the cookie again next time.
     warmedAt = 0L
@@ -99,7 +100,7 @@ class GoogleMaps(http: OkHttpClient) {
 
   private fun get(url: String, via: OkHttpClient = client): String? =
       try {
-        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).header("Accept-Language", "en-IN,en;q=0.9").build()
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).header("Accept-Language", if (Lang.tag == "en") "en-IN,en;q=0.9" else "${Lang.region},${Lang.tag};q=0.9,en;q=0.5").build()
         via.newCall(request).execute().use { r -> if (r.isSuccessful) r.body.string() else null.also { Log.w(TAG, "Google -> ${r.code}") } }
       } catch (e: Exception) {
         Log.w(TAG, "Google unreachable", e)
@@ -123,8 +124,8 @@ class GoogleMaps(http: OkHttpClient) {
     /** Ends further apart than this (straight line) make a long trip, with [LONG_TIMEOUT_S] for Google. */
     private const val LONG_TRIP_METRES = 80_000.0
     private const val LONG_TIMEOUT_S = 25L
-    private const val ENDPOINT = "https://www.google.com/maps/preview/directions?authuser=0&hl=en&gl=in&pb="
-    private const val SEARCH_ENDPOINT = "https://www.google.com/search?tbm=map&authuser=0&hl=en&gl=in"
+    private val ENDPOINT get() = "https://www.google.com/maps/preview/directions?authuser=0&hl=${Lang.tag}&gl=in&pb="
+    private val SEARCH_ENDPOINT get() = "https://www.google.com/search?tbm=map&authuser=0&hl=${Lang.tag}&gl=in"
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
 

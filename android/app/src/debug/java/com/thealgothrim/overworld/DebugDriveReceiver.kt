@@ -100,6 +100,8 @@ class DebugDriveReceiver : BroadcastReceiver() {
         if (intent.getBooleanExtra("rate", false)) com.thealgothrim.overworld.ui.DebugUi.rateCard.value = true
         if (intent.getBooleanExtra("prices", false)) AppModule.iconShop.showSamplePrices()
         intent.getStringExtra("mode")?.let { m -> runCatching { com.thealgothrim.overworld.routing.TravelMode.valueOf(m.uppercase()) }.getOrNull()?.let { AppModule.prefs.setMode(it) } }
+        // --es lang AUTO|ENGLISH|GERMAN|ITALIAN
+        intent.getStringExtra("lang")?.let { l -> runCatching { com.thealgothrim.overworld.lang.AppLanguage.valueOf(l.uppercase()) }.getOrNull()?.let { AppModule.setLanguage(it) } }
         intent.getStringExtra("units")?.let { u -> runCatching { com.thealgothrim.overworld.prefs.Units.valueOf(u.uppercase()) }.getOrNull()?.let { AppModule.prefs.setUnits(it) } }
         intent.getStringExtra("engine")?.let { e -> runCatching { com.thealgothrim.overworld.prefs.EngineType.valueOf(e.uppercase()) }.getOrNull()?.let { AppModule.prefs.setEngine(it) } }
         // --ez hud true|false: the old game HUD on the car screen (and --ez lists for its own lists),

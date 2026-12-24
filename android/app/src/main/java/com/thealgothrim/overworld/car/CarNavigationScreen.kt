@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.car
 
+import com.thealgothrim.overworld.lang.trn
+import com.thealgothrim.overworld.lang.tr
 import androidx.activity.OnBackPressedCallback
 import androidx.car.app.CarContext
 import androidx.car.app.versioning.CarAppApiLevels
@@ -264,7 +266,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
                       viewModel.stop.value?.takeIf { uiState?.isNavigating() == true }?.let {
                         {
                           open(null)
-                          viewModel.skipStop { ok -> androidx.car.app.CarToast.makeText(carContext, if (ok) "Stop skipped" else "Couldn't skip the stop", androidx.car.app.CarToast.LENGTH_SHORT).show() }
+                          viewModel.skipStop { ok -> androidx.car.app.CarToast.makeText(carContext, if (ok) tr("Stop skipped") else tr("Couldn't skip the stop"), androidx.car.app.CarToast.LENGTH_SHORT).show() }
                         }
                       },
                   onKind = ::loadNearby,
@@ -317,6 +319,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
         .launchIn(scope)
     themeStore.carTheme.onEach { invalidate() }.launchIn(scope)
     themeStore.carGameHud.onEach { invalidate() }.launchIn(scope)
+    com.thealgothrim.overworld.lang.Lang.tags.onEach { invalidate() }.launchIn(scope)
     // The phone's route preview shows on the car too, with Start and Cancel.
     viewModel.planner.onEach { invalidate() }.launchIn(scope)
     // The live-traffic time and the road's details fill in the preview card a moment after the route.
@@ -582,16 +585,16 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
           }
           .setActionStrip(if (themeStore.carGameHud.value) searchStrip() else
               ActionStrip.Builder()
-                  .addAction(worldAction(GameIcon.CLOSE, R.string.end_trip) { viewModel.endTrip("ended on the car screen") })
+                  .addAction(worldAction(GameIcon.CLOSE, tr("End")) { viewModel.endTrip("ended on the car screen") })
                   // Any place by name, or petrol, food, toilets along the rest of the route: a pick
                   // becomes a stop. Named for what it does on a trip (26 Nov: dropping a friend
                   // without a stop rerouted 15 times in 7 minutes).
-                  .addAction(worldAction(GameIcon.ADD_STOP, "Add stop", titled = !narrowStrip) { showNearby() })
-                  .addAction(worldAction(GameIcon.SETTINGS, R.string.settings, titled = !narrowStrip) { showSettings() })
+                  .addAction(worldAction(GameIcon.ADD_STOP, tr("Add stop"), titled = !narrowStrip) { showNearby() })
+                  .addAction(worldAction(GameIcon.SETTINGS, tr("Settings"), titled = !narrowStrip) { showSettings() })
                   .apply {
                     // + Cam, when it's switched on: Android Auto's own button, where the old HUD
                     // drew one on the map.
-                    if (themeStore.carCamButton.value) addAction(worldAction(GameIcon.CAMERA, "+ Cam", titled = !narrowStrip) { markCamera() })
+                    if (themeStore.carCamButton.value) addAction(worldAction(GameIcon.CAMERA, tr("+ Cam"), titled = !narrowStrip) { markCamera() })
                   }
                   .build())
           .apply {
@@ -620,10 +623,10 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
     val idleActions =
         ActionStrip.Builder()
             // Find a place on the car screen itself; the phone can stay in its mount.
-            .addAction(worldAction(GameIcon.SEARCH, R.string.search) { screenManager.push(CarSearchScreen(carContext)) })
-            .addAction(worldAction(GameIcon.NEARBY, R.string.nearby, titled = !narrowStrip) { showNearby() })
-            .addAction(worldAction(GameIcon.STAR, R.string.saved, titled = !narrowStrip) { showSaved() })
-            .addAction(worldAction(GameIcon.SETTINGS, R.string.settings, titled = !narrowStrip) { showSettings() })
+            .addAction(worldAction(GameIcon.SEARCH, tr("Search")) { screenManager.push(CarSearchScreen(carContext)) })
+            .addAction(worldAction(GameIcon.NEARBY, tr("Nearby"), titled = !narrowStrip) { showNearby() })
+            .addAction(worldAction(GameIcon.STAR, tr("Saved"), titled = !narrowStrip) { showSaved() })
+            .addAction(worldAction(GameIcon.SETTINGS, tr("Settings"), titled = !narrowStrip) { showSettings() })
             .build()
     return NavigationTemplate.Builder()
         .apply {
@@ -633,9 +636,9 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
             // Just arrived: the place, like the phone's ARRIVED card. Otherwise "Set a waypoint".
             val arrived = arrivedAt?.takeIf { System.currentTimeMillis() - it.second < ARRIVED_SHOWN_MS }?.first
             setNavigationInfo(
-                if (arrived != null) MessageInfo.Builder("Arrived").setText(arrived).build()
+                if (arrived != null) MessageInfo.Builder(tr("Arrived")).setText(arrived).build()
                 // The games' own words for picking a destination. The world's name is already on the map.
-                else MessageInfo.Builder(carContext.getString(R.string.car_idle_title)).setText(carContext.getString(R.string.car_idle_hint)).build()
+                else MessageInfo.Builder(tr("Set a waypoint")).setText(tr("Search, or pick from Saved or Nearby")).build()
             )
           }
         }
@@ -656,10 +659,6 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
         .build()
   }
 
-  /** One of Android Auto's top buttons with the world's own icon beside its name. */
-  private fun worldAction(icon: GameIcon, title: Int, titled: Boolean = true, onClick: () -> Unit): Action =
-      worldAction(icon, carContext.getString(title), titled, onClick)
-
   /** A button in Android Auto's strip; [titled] false: the icon alone (a narrow map, see [narrowStrip]). */
   private fun worldAction(icon: GameIcon, title: String, titled: Boolean = true, onClick: () -> Unit): Action =
       Action.Builder().setIcon(carIcon(icon)).apply { if (titled) setTitle(title) }.setOnClickListener { onClick() }.build()
@@ -678,7 +677,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
   /** + Cam: marks a speed camera here, and says so for a moment. */
   private fun markCamera() {
     viewModel.markCamera()
-    androidx.car.app.CarToast.makeText(carContext, "Speed camera marked", androidx.car.app.CarToast.LENGTH_SHORT).show()
+    androidx.car.app.CarToast.makeText(carContext, tr("Speed camera marked"), androidx.car.app.CarToast.LENGTH_SHORT).show()
   }
 
   /**
@@ -697,12 +696,12 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
               ActionStrip.Builder()
                   .addAction(
                       Action.Builder()
-                          .setTitle(carContext.getString(R.string.start))
+                          .setTitle(tr("Start"))
                           .setFlags(Action.FLAG_PRIMARY)
                           .setOnClickListener { viewModel.startPreview("on the car's strip") }
                           .build()
                   )
-                  .addAction(Action.Builder().setTitle(carContext.getString(R.string.cancel)).setOnClickListener { viewModel.cancelPreview() }.build())
+                  .addAction(Action.Builder().setTitle(tr("Cancel")).setOnClickListener { viewModel.cancelPreview() }.build())
                   .build()
           )
           .build()
@@ -759,9 +758,9 @@ internal fun previewCardTemplate(
   val seconds = extras.eta?.travelSeconds ?: preview.durationSeconds
   val facts =
       listOfNotNull(
-          preview.via?.let { "via $it" },
-          extras.lightsOnRoute.takeIf { it > 0 }?.let { "$it traffic lights" },
-          extras.markedIncidents.size.takeIf { it > 0 }?.let { "$it incident${if (it == 1) "" else "s"}" },
+          preview.via?.let { tr("via {0}", it) },
+          extras.lightsOnRoute.takeIf { it > 0 }?.let { tr("{0} traffic lights", it) },
+          extras.markedIncidents.size.takeIf { it > 0 }?.let { trn(it, "{0} incident", "{0} incidents") },
           com.thealgothrim.overworld.ui.trafficNote(extras.eta),
       )
   val accent = theme.hudAccent.toArgb()
@@ -770,19 +769,19 @@ internal fun previewCardTemplate(
           .addRow(
               Row.Builder()
                   .setTitle("${formatDuration(seconds)}  ·  ${formatDistance(preview.distanceMeters)}")
-                  .addText("Arrive at ${arrivalClock(seconds)}")
+                  .addText(tr("Arrive at {0}", arrivalClock(seconds)))
                   .build()
           )
           .apply { if (facts.isNotEmpty()) addRow(Row.Builder().setTitle(facts.joinToString("  ·  ")).build()) }
           .addAction(
               Action.Builder()
-                  .setTitle(carContext.getString(R.string.start))
+                  .setTitle(tr("Start"))
                   .setFlags(Action.FLAG_PRIMARY)
                   .setBackgroundColor(CarColor.createCustom(accent, accent))
                   .setOnClickListener { onStart() }
                   .build()
           )
-          .addAction(Action.Builder().setTitle(carContext.getString(R.string.cancel)).setOnClickListener { onCancel() }.build())
+          .addAction(Action.Builder().setTitle(tr("Cancel")).setOnClickListener { onCancel() }.build())
           .build()
   return MapWithContentTemplate.Builder()
       .setContentTemplate(PaneTemplate.Builder(pane).setTitle(preview.place.name).setHeaderAction(Action.BACK).build())

@@ -1,5 +1,8 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.Lang
+import com.thealgothrim.overworld.lang.trn
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.rememberScrollState
@@ -107,10 +110,10 @@ fun BoxScope.PreviewLayer(
         .entrance(rise = -16).padding(12.dp).instrument(spec)
         .padding(horizontal = 12.dp, vertical = 10.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        WorldAction(spec, GameIcon.BACK, "Back to place", onBack)
+        WorldAction(spec, GameIcon.BACK, tr("Back to place"), onBack)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-          SkinText("Your location", spec.body, 14.sp, spec.sub)
+          SkinText(tr("Your location"), spec.body, 14.sp, spec.sub)
           SkinText(preview.place.name, spec.body, 18.sp, spec.fg)
         }
       }
@@ -122,7 +125,7 @@ fun BoxScope.PreviewLayer(
             val time =
                 when {
                   // No route this way: even on the lit tab, whose sheet still shows the last route found.
-                  t?.isNaN() == true -> "None"
+                  t?.isNaN() == true -> tr("None")
                   // The lit tab says what the sheet below says: live traffic when there is some.
                   m == mode && !routing && preview.mode == m -> formatDuration(extras.eta?.travelSeconds?.takeIf { m.vehicle } ?: preview.durationSeconds)
                   m == mode && !routing -> formatDuration(t ?: preview.durationSeconds)
@@ -147,23 +150,23 @@ fun BoxScope.PreviewLayer(
         TripMetrics(spec, seconds, preview.distanceMeters, eta)
         val prefs = com.thealgothrim.overworld.AppModule.prefs
         val avoiding =
-            listOfNotNull("tolls".takeIf { prefs.avoidTolls.value && !walking }, "highways".takeIf { prefs.avoidHighways.value && !walking }, "ferries".takeIf { prefs.avoidFerries.value })
+            listOfNotNull(tr("tolls").takeIf { prefs.avoidTolls.value && !walking }, tr("highways").takeIf { prefs.avoidHighways.value && !walking }, tr("ferries").takeIf { prefs.avoidFerries.value })
                 .takeIf { it.isNotEmpty() }
-                ?.let { "Avoiding ${it.joinToString(" and ")}" }
+                ?.let { tr("Avoiding {0}", it.joinToString(tr(" and "))) }
         val facts =
             listOfNotNull(
-                preview.via?.let { "via $it" },
+                preview.via?.let { tr("via {0}", it) },
                 avoiding,
                 trafficNote(eta),
-                extras.lightsOnRoute.takeIf { it > 0 && !walking }?.let { "$it traffic light${if (it == 1) "" else "s"}" },
-                extras.markedIncidents.size.takeIf { it > 0 && !walking }?.let { "$it incident${if (it == 1) "" else "s"} on route" },
+                extras.lightsOnRoute.takeIf { it > 0 && !walking }?.let { trn(it, "{0} traffic light", "{0} traffic lights") },
+                extras.markedIncidents.size.takeIf { it > 0 && !walking }?.let { trn(it, "{0} incident on route", "{0} incidents on route") },
             )
         if (facts.isNotEmpty()) SkinText(facts.joinToString("  ·  "), spec.body, 16.sp, spec.fg, Modifier.padding(top = 4.dp), maxLines = roomyLines(2))
         SkinText(
             when {
-              testDrive -> "Test drive is on: the trip will be simulated. Turn it off in Settings."
-              walking -> "Arrive at ${arrivalClock(seconds)}  ·  walking at ${prefs.walkPace.value.kmh} km/h"
-              else -> "Arrive at ${arrivalClock(seconds)}${if (eta == null) "  ·  typical traffic" else "  ·  live traffic"}"
+              testDrive -> tr("Test drive is on: the trip will be simulated. Turn it off in Settings.")
+              walking -> tr("Arrive at {0}  ·  walking at {1} km/h", arrivalClock(seconds), "%.1f".format(Lang.locale, prefs.walkPace.value.kmh))
+              else -> tr("Arrive at {0}{1}", arrivalClock(seconds), if (eta == null) tr("  ·  typical traffic") else tr("  ·  live traffic"))
             },
             // In the body colour: Red Dead's and Algothrim's red on their dark panels was hard to read
             // (Codex review, 5 Dec). The Start button below already says "test drive".
@@ -171,17 +174,17 @@ fun BoxScope.PreviewLayer(
         )
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          SkinPrimaryButton(spec, if (testDrive) "Start test drive" else "Start", onStart, Modifier.weight(1f), GameIcon.NAVIGATE)
+          SkinPrimaryButton(spec, if (testDrive) tr("Start test drive") else tr("Start"), onStart, Modifier.weight(1f), GameIcon.NAVIGATE)
           onSaveTrip?.let { save ->
             // Save this trip (You > Saved > Saved trips), like Google's pinned trips.
             if (saved) {
-              Box(Modifier.size(50.dp).semantics { contentDescription = "Trip saved" },
+              Box(Modifier.size(50.dp).semantics { contentDescription = tr("Trip saved") },
                   contentAlignment = Alignment.Center) {
                 GameIconView(GameIcon.STAR_FILLED, spec.fg, Modifier.size(24.dp))
               }
             } else {
               com.thealgothrim.overworld.ui.skin.SkinSecondaryButton(spec, "", save,
-                  Modifier.semantics { contentDescription = "Save trip" }, icon = GameIcon.STAR)
+                  Modifier.semantics { contentDescription = tr("Save trip") }, icon = GameIcon.STAR)
             }
           }
         }
@@ -268,9 +271,9 @@ fun BoxScope.NavigationLayer(
     MapTools(spec) {
       val muted = uiState.isMuted == true
       MapTool(spec, if (muted) GameIcon.SOUND_OFF else GameIcon.SOUND_ON,
-          if (muted) "Unmute voice" else "Mute voice", onMute, first = true)
+          if (muted) tr("Unmute voice") else tr("Mute voice"), onMute, first = true)
       MapTool(spec, if (following) GameIcon.OVERVIEW else GameIcon.NAVIGATE,
-          if (following) "Route overview" else "Re-centre", if (following) onOverview else onRecenter)
+          if (following) tr("Route overview") else tr("Re-centre"), if (following) onOverview else onRecenter)
       // Layers stays on the browsing map: two buttons on a trip, not three (23 Nov, "overwhelming").
     }
   }
@@ -321,7 +324,7 @@ fun BoxScope.NavigationLayer(
   ) {
     if (!joined && !actionsOpen) Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = if (wide) 0.dp else 8.dp)) {
       if (!following) {
-        SkinRecenterButton(spec, onRecenter, Modifier.align(Alignment.CenterStart), label = "Re-centre", size = 48.dp)
+        SkinRecenterButton(spec, onRecenter, Modifier.align(Alignment.CenterStart), label = tr("Re-centre"), size = 48.dp)
       }
       if (following) RoadLine(spec, uiState, area, onSpeedBox, onStreetBox, joined = false)
     }
@@ -357,13 +360,13 @@ fun BoxScope.NavigationLayer(
         if (expanded) {
           Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             SkinDivider(spec)
-            SkinRow(spec, "Add a stop", { expanded = false; onAddStop() }, icon = GameIcon.ADD_STOP)
-            stop?.let { SkinRow(spec, "Skip stop: $it", { expanded = false; onSkipStop() }, icon = GameIcon.CLOSE) }
-            SkinRow(spec, if (uiState.isMuted == true) "Unmute voice" else "Mute voice", onMute, icon = if (uiState.isMuted == true) GameIcon.SOUND_ON else GameIcon.SOUND_OFF)
-            SkinRow(spec, "Route overview", { expanded = false; onOverview() }, icon = GameIcon.OVERVIEW)
-            SkinRow(spec, "Mark a camera here", { expanded = false; com.thealgothrim.overworld.AppModule.viewModel.markCamera() }, icon = GameIcon.CAMERA)
-            SkinRow(spec, "Settings", onSettings, icon = GameIcon.SETTINGS)
-            SkinRow(spec, "End trip", onEnd, icon = GameIcon.CLOSE)
+            SkinRow(spec, tr("Add a stop"), { expanded = false; onAddStop() }, icon = GameIcon.ADD_STOP)
+            stop?.let { SkinRow(spec, tr("Skip stop: {0}", it), { expanded = false; onSkipStop() }, icon = GameIcon.CLOSE) }
+            SkinRow(spec, if (uiState.isMuted == true) tr("Unmute voice") else tr("Mute voice"), onMute, icon = if (uiState.isMuted == true) GameIcon.SOUND_ON else GameIcon.SOUND_OFF)
+            SkinRow(spec, tr("Route overview"), { expanded = false; onOverview() }, icon = GameIcon.OVERVIEW)
+            SkinRow(spec, tr("Mark a camera here"), { expanded = false; com.thealgothrim.overworld.AppModule.viewModel.markCamera() }, icon = GameIcon.CAMERA)
+            SkinRow(spec, tr("Settings"), onSettings, icon = GameIcon.SETTINGS)
+            SkinRow(spec, tr("End trip"), onEnd, icon = GameIcon.CLOSE)
           }
         }
       }
@@ -407,10 +410,10 @@ private fun RoadLine(
 @Composable
 private fun SheetIconButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit, tint: Color = spec.fg) {
   val label = when (icon) {
-    GameIcon.CLOSE -> "End trip"
-    GameIcon.ADD_STOP -> "Add stop"
-    GameIcon.CHEVRON_DOWN -> "Close trip actions"
-    else -> "More trip actions"
+    GameIcon.CLOSE -> tr("End trip")
+    GameIcon.ADD_STOP -> tr("Add stop")
+    GameIcon.CHEVRON_DOWN -> tr("Close trip actions")
+    else -> tr("More trip actions")
   }
   Box(
       Modifier.size(48.dp).semantics { contentDescription = label }
@@ -449,7 +452,7 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
       // the right. Algothrim: the same card in Unbounded with a crimson square.
       val rerouting = uiState.isCalculatingNewRoute == true
       ViTurnRow(
-          title = if (rerouting) "Rerouting" else content?.let(::viManeuver).orEmpty(),
+          title = if (rerouting) tr("Rerouting") else content?.let(::viManeuver).orEmpty(),
           // Unnamed roads come through as a sentence ("Bear right."), which the title already says.
           // The distance bold and as big as the move, the street smaller after it, as the game's card
           // gives the distance its own big line (both reviews, 5 Dec).
@@ -471,7 +474,7 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
       Spacer(Modifier.width(14.dp))
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         if (uiState.isCalculatingNewRoute == true) {
-          SkinText(spec.title("Rerouting"), spec.title, 20.sp, spec.fg, Modifier.announces())
+          SkinText(spec.title(tr("Rerouting")), spec.title, 20.sp, spec.fg, Modifier.announces())
         } else {
           if (spec.gta) GtaText(distance, 24.sp) else RdrText(distance.uppercase(), 24.sp, spacing = 1.sp)
           if (road.isNotEmpty()) SkinText(road, spec.body, 15.sp, spec.fg, maxLines = 2)
@@ -487,7 +490,7 @@ internal fun TurnBanner(spec: SkinSpec, uiState: NavigationUiState, hazard: Haza
     then?.takeUnless { uiState.isCalculatingNewRoute == true }?.let {
       CardDivider(spec)
       Row(Modifier.fillMaxWidth().entrance(rise = 6).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (spec.vi) SkinText("THEN", Vi.condensed, 13.sp, spec.sub, spacing = 0.8.sp) else SkinText("Then", spec.body, 13.sp, spec.sub)
+        if (spec.vi) SkinText(tr("Then").uppercase(), Vi.condensed, 13.sp, spec.sub, spacing = 0.8.sp) else SkinText(tr("Then"), spec.body, 13.sp, spec.sub)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { TurnArrow(it, next?.drivingSide, spec.fg) }
       }

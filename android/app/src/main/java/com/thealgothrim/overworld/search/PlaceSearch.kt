@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.search
 
+import com.thealgothrim.overworld.lang.Lang
+import com.thealgothrim.overworld.lang.tr
 import android.util.Log
 import java.io.IOException
 import com.thealgothrim.overworld.DriveLog
@@ -54,13 +56,13 @@ enum class Nearby(private val name0: String, val tomtom: String, val words: Stri
   /** The button's word: fuel is named for the car's engine (Petrol, Diesel, CNG). */
   val label: String
     get() =
-        if (this != FUEL) name0
+        if (this != FUEL) tr(name0)
         else
             when (runCatching { com.thealgothrim.overworld.AppModule.prefs.engine.value }.getOrNull()) {
-              com.thealgothrim.overworld.prefs.EngineType.DIESEL -> "Diesel"
-              com.thealgothrim.overworld.prefs.EngineType.CNG -> "CNG"
-              com.thealgothrim.overworld.prefs.EngineType.PETROL, com.thealgothrim.overworld.prefs.EngineType.HYBRID -> "Petrol"
-              else -> name0
+              com.thealgothrim.overworld.prefs.EngineType.DIESEL -> tr("Diesel")
+              com.thealgothrim.overworld.prefs.EngineType.CNG -> tr("CNG")
+              com.thealgothrim.overworld.prefs.EngineType.PETROL, com.thealgothrim.overworld.prefs.EngineType.HYBRID -> tr("Petrol")
+              else -> tr(name0)
             }
 
   companion object {
@@ -211,7 +213,7 @@ class PlaceSearch(
 
   suspend fun reverse(at: GeographicCoordinate): Place? =
       withContext(Dispatchers.IO) {
-        val url = "$photon/reverse?lat=${at.lat}&lon=${at.lng}&lang=en&limit=1"
+        val url = "$photon/reverse?lat=${at.lat}&lon=${at.lng}&lang=${Lang.photon}&limit=1"
         parsePhoton(fetch(url)).firstOrNull()?.copy(coordinate = at)
       }
 
@@ -221,7 +223,7 @@ class PlaceSearch(
    */
   suspend fun areaAt(at: GeographicCoordinate): String? =
       withContext(Dispatchers.IO) {
-        val body = fetch("$photon/reverse?lat=${at.lat}&lon=${at.lng}&lang=en&limit=1&osm_tag=place")
+        val body = fetch("$photon/reverse?lat=${at.lat}&lon=${at.lng}&lang=${Lang.photon}&limit=1&osm_tag=place")
         val p =
             JSONObject(body).optJSONArray("features")?.optJSONObject(0)?.optJSONObject("properties")
                 ?: return@withContext null
@@ -244,7 +246,7 @@ class PlaceSearch(
   suspend fun reverseInfo(at: GeographicCoordinate): Reverse =
       withContext(Dispatchers.IO) {
         val p =
-            JSONObject(fetch("$photon/reverse?lat=${at.lat}&lon=${at.lng}&lang=en&limit=1")).optJSONArray("features")?.optJSONObject(0)?.optJSONObject("properties")
+            JSONObject(fetch("$photon/reverse?lat=${at.lat}&lon=${at.lng}&lang=${Lang.photon}&limit=1")).optJSONArray("features")?.optJSONObject(0)?.optJSONObject("properties")
                 ?: return@withContext Reverse(null, null, null)
         fun s(key: String) = p.optString(key).trim().takeIf { it.isNotEmpty() }
         val street = listOfNotNull(s("housenumber"), s("street")).joinToString(" ").takeIf { it.isNotBlank() }
@@ -289,7 +291,7 @@ class PlaceSearch(
               addQueryParameter("countrySet", "IN")
               addQueryParameter("limit", "10")
               addQueryParameter("typeahead", "true")
-              addQueryParameter("language", "en-GB")
+              addQueryParameter("language", if (Lang.tag == "en") "en-GB" else Lang.region)
               near?.let {
                 addQueryParameter("lat", it.lat.toString())
                 addQueryParameter("lon", it.lng.toString())
@@ -319,7 +321,7 @@ class PlaceSearch(
             .addQueryParameter("radius", "10000")
             .addQueryParameter("limit", "20")
             .addQueryParameter("categorySet", kind.tomtom)
-            .addQueryParameter("language", "en-GB")
+            .addQueryParameter("language", if (Lang.tag == "en") "en-GB" else Lang.region)
             .build()
     val results = JSONObject(fetch(url.toString())).optJSONArray("results") ?: return emptyList()
     return (0 until results.length()).mapNotNull { tomtomPlace(results.getJSONObject(it)) }
@@ -339,7 +341,7 @@ class PlaceSearch(
             .addQueryParameter("limit", "20")
             .addQueryParameter("categorySet", kind.tomtom)
             .addQueryParameter("sortBy", "detourTime")
-            .addQueryParameter("language", "en-GB")
+            .addQueryParameter("language", if (Lang.tag == "en") "en-GB" else Lang.region)
             .build()
     val body = JSONObject().put("route", JSONObject().put("points", points)).toString()
     val response = http.newCall(Request.Builder().url(url).post(body.toRequestBody("application/json".toMediaType())).build()).body()
@@ -352,8 +354,8 @@ class PlaceSearch(
           val along = r.optDouble("dist", Double.NaN).takeUnless { it.isNaN() }
           val note =
               listOfNotNull(
-                      if (detour < 60) "On the way" else "+${(detour / 60).roundToInt()} min",
-                      along?.let { "${formatKm(it)} ahead" },
+                      if (detour < 60) tr("On the way") else tr("+{0} min", (detour / 60).roundToInt()),
+                      along?.let { tr("{0} ahead", formatKm(it)) },
                   )
                   .joinToString(" · ")
           ((along ?: 0.0) / CITY_SPEED + 2 * detour) to place.copy(note = note)
@@ -388,7 +390,7 @@ class PlaceSearch(
           val (along, off) = line.project(p.at)
           if (off > 1_000 || along < 50) return@mapNotNull null
           val detour = 2 * off / CITY_SPEED
-          val note = listOf(if (off < 150) "On the way" else "+${(detour / 60).roundToInt().coerceAtLeast(1)} min", "${formatKm(along)} ahead").joinToString(" · ")
+          val note = listOf(if (off < 150) tr("On the way") else tr("+{0} min", (detour / 60).roundToInt().coerceAtLeast(1)), tr("{0} ahead", formatKm(along))).joinToString(" · ")
           val place = Place(p.name, listOfNotNull(p.category, p.address?.let(::shortAddress)).joinToString(" · "), p.at, note = note)
           (along / CITY_SPEED + 2 * detour) to place
         }
@@ -416,7 +418,7 @@ class PlaceSearch(
             "$photon/api/".toHttpUrl().newBuilder().apply {
               addQueryParameter("q", q)
               addQueryParameter("limit", "10")
-              addQueryParameter("lang", "en")
+              addQueryParameter("lang", Lang.photon)
               near?.let {
                 addQueryParameter("lat", it.lat.toString())
                 addQueryParameter("lon", it.lng.toString())
@@ -441,7 +443,7 @@ class PlaceSearch(
       val tags = e.optJSONObject("tags") ?: JSONObject()
       val lat = e.optDouble("lat").takeUnless { it.isNaN() } ?: e.optJSONObject("center")?.optDouble("lat") ?: return@mapNotNull null
       val lng = e.optDouble("lon").takeUnless { it.isNaN() } ?: e.optJSONObject("center")?.optDouble("lon") ?: return@mapNotNull null
-      val name = tags.optString("name").ifBlank { tags.optString("brand").ifBlank { kind.label.removeSuffix("s") } }
+      val name = tags.optString("name").ifBlank { tags.optString("brand").ifBlank { if (Lang.tag == "en") kind.label.removeSuffix("s") else kind.label } }
       Place(name, tags.optString("addr:street"), GeographicCoordinate(lat, lng))
     }
   }
@@ -492,7 +494,7 @@ class PlaceSearch(
 
   // ---------------------------------------------------------------- plumbing
 
-  private fun formatKm(metres: Double) = if (metres < 950) "${(metres / 50).roundToInt() * 50} m" else "%.1f km".format(metres / 1000)
+  private fun formatKm(metres: Double) = if (metres < 950) "${(metres / 50).roundToInt() * 50} m" else "%.1f km".format(Lang.locale, metres / 1000)
 
   /** Follows a short link to the full one; returns the full URL and the start of the page. */
   private fun expand(link: String): Pair<String, String> =
@@ -518,7 +520,7 @@ class PlaceSearch(
               override fun onResponse(call: Call, response: Response) =
                   done.resumeWith(
                       runCatching {
-                        response.use { r -> if (r.isSuccessful) r.body.string() else throw IOException("Search failed (${r.code})") }
+                        response.use { r -> if (r.isSuccessful) r.body.string() else throw IOException(tr("Search failed ({0})", r.code)) }
                       }
                   )
             }

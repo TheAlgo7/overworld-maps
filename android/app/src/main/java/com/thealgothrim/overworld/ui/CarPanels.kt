@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
@@ -168,9 +169,9 @@ fun CarPanelView(panel: CarPanel, theme: OverworldTheme, spec: SkinSpec, actions
   ) {
     val title =
         when (panel) {
-          CarPanel.Settings -> "Settings"
-          CarPanel.Saved -> "Saved"
-          CarPanel.NearbyKinds -> "Nearby"
+          CarPanel.Settings -> tr("Settings")
+          CarPanel.Saved -> tr("Saved")
+          CarPanel.NearbyKinds -> tr("Nearby")
           is CarPanel.NearbyList -> panel.kind.label
           is CarPanel.Results -> "\u201C${panel.query}\u201D"
         }
@@ -185,8 +186,8 @@ fun CarPanelView(panel: CarPanel, theme: OverworldTheme, spec: SkinSpec, actions
       CarPanel.Settings -> SettingsBody(spec, theme)
       CarPanel.Saved -> SavedBody(spec, actions)
       CarPanel.NearbyKinds -> KindsBody(spec, actions)
-      is CarPanel.NearbyList -> PlacesBody(spec, panel.places, panel.kind.icon, "Looking nearby…", "Nothing found within 10 km.", actions)
-      is CarPanel.Results -> PlacesBody(spec, panel.places, GameIcon.PIN, "Searching…", "Nothing found. Try another name or a plus code.", actions)
+      is CarPanel.NearbyList -> PlacesBody(spec, panel.places, panel.kind.icon, tr("Looking nearby…"), tr("Nothing found within 10 km."), actions)
+      is CarPanel.Results -> PlacesBody(spec, panel.places, GameIcon.PIN, tr("Searching…"), tr("Nothing found. Try another name or a plus code."), actions)
     }
     }
   }
@@ -265,16 +266,16 @@ private fun SettingsBody(spec: SkinSpec, theme: OverworldTheme) {
   // bottom of the panel, which then scrolls.
   val toggles =
       buildList<Triple<String, Boolean, () -> Unit>> {
-        add(Triple("Place icons", details.placeIcons) { store.setCarDetails(details.copy(placeIcons = !details.placeIcons)) })
-        add(Triple("Place names", details.placeNames) { store.setCarDetails(details.copy(placeNames = !details.placeNames)) })
-        if (theme.buildings3d) add(Triple("3D buildings", details.buildings3d) { store.setCarDetails(details.copy(buildings3d = !details.buildings3d)) })
-        if (live) add(Triple("Traffic everywhere", details.traffic) { store.setCarDetails(details.copy(traffic = !details.traffic)) })
-        add(Triple("Traffic lights", details.signals) { store.setCarDetails(details.copy(signals = !details.signals)) })
-        add(Triple("North marker", details.north) { store.setCarDetails(details.copy(north = !details.north)) })
-        if (AppModule.traffic.hasIncidents) add(Triple("Incidents", details.incidents) { store.setCarDetails(details.copy(incidents = !details.incidents)) })
-        add(Triple("Game HUD", gameHud) { store.setCarGameHud(!gameHud) })
-        add(Triple("Camera beep", beep) { AppModule.viewModel.setCameraBeep(!beep) })
-        add(Triple("+ Cam button", camButton) { store.setCarCamButton(!camButton) })
+        add(Triple(tr("Place icons"), details.placeIcons) { store.setCarDetails(details.copy(placeIcons = !details.placeIcons)) })
+        add(Triple(tr("Place names"), details.placeNames) { store.setCarDetails(details.copy(placeNames = !details.placeNames)) })
+        if (theme.buildings3d) add(Triple(tr("3D buildings"), details.buildings3d) { store.setCarDetails(details.copy(buildings3d = !details.buildings3d)) })
+        if (live) add(Triple(tr("Traffic everywhere"), details.traffic) { store.setCarDetails(details.copy(traffic = !details.traffic)) })
+        add(Triple(tr("Traffic lights"), details.signals) { store.setCarDetails(details.copy(signals = !details.signals)) })
+        add(Triple(tr("North marker"), details.north) { store.setCarDetails(details.copy(north = !details.north)) })
+        if (AppModule.traffic.hasIncidents) add(Triple(tr("Incidents"), details.incidents) { store.setCarDetails(details.copy(incidents = !details.incidents)) })
+        add(Triple(tr("Game HUD"), gameHud) { store.setCarGameHud(!gameHud) })
+        add(Triple(tr("Camera beep"), beep) { AppModule.viewModel.setCameraBeep(!beep) })
+        add(Triple(tr("+ Cam button"), camButton) { store.setCarCamButton(!camButton) })
       }
   toggles.chunked(2).forEach { pair ->
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -328,7 +329,7 @@ private fun MarkTile(spec: SkinSpec) {
   ) {
     GameIconView(GameIcon.FLAG, if (marked) spec.onAccent else spec.fg, Modifier.size(22.dp))
     Spacer(Modifier.width(12.dp))
-    SkinText(if (marked) "Marked. It goes in the next report." else "Something wrong? Mark this moment", spec.body, 17.sp, if (marked) spec.onAccent else spec.fg)
+    SkinText(if (marked) tr("Marked. It goes in the next report.") else tr("Something wrong? Mark this moment"), spec.body, 17.sp, if (marked) spec.onAccent else spec.fg)
   }
 }
 
@@ -339,8 +340,8 @@ private fun SavedBody(spec: SkinSpec, actions: CarPanelActions) {
   val saved by AppModule.saved.state.collectAsState()
   val entries =
       buildList {
-            saved.home?.let { add(Triple("Home", it, GameIcon.HOME)) }
-            saved.work?.let { add(Triple("Work", it, GameIcon.WORK)) }
+            saved.home?.let { add(Triple(tr("Home"), it, GameIcon.HOME)) }
+            saved.work?.let { add(Triple(tr("Work"), it, GameIcon.WORK)) }
             saved.starred.forEach { add(Triple(it.name, it, GameIcon.STAR_FILLED)) }
             saved.recents.filter { it.name !in UNNAMED }.forEach { add(Triple(it.name, it, GameIcon.RECENT)) }
           }
@@ -469,10 +470,10 @@ fun CarMenuRow(spec: SkinSpec, trip: Boolean, actions: CarPanelActions, gated: B
   val open = CarPanels.open
   val targets = if (gated) CarTapTargets.stripTargets else CarTapTargets.cardTargets
   Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    MenuChip(spec, targets, "Nearby", GameIcon.FOOD, open is CarPanel.NearbyKinds || open is CarPanel.NearbyList, compact, actions::showNearby)
-    if (!trip) MenuChip(spec, targets, "Saved", GameIcon.STAR, open == CarPanel.Saved, compact, actions::showSaved)
-    MenuChip(spec, targets, "Settings", GameIcon.SETTINGS, open == CarPanel.Settings, compact, actions::showSettings)
-    if (trip) MenuChip(spec, targets, "End", GameIcon.CLOSE, false, compact, actions::endTrip)
+    MenuChip(spec, targets, tr("Nearby"), GameIcon.FOOD, open is CarPanel.NearbyKinds || open is CarPanel.NearbyList, compact, actions::showNearby)
+    if (!trip) MenuChip(spec, targets, tr("Saved"), GameIcon.STAR, open == CarPanel.Saved, compact, actions::showSaved)
+    MenuChip(spec, targets, tr("Settings"), GameIcon.SETTINGS, open == CarPanel.Settings, compact, actions::showSettings)
+    if (trip) MenuChip(spec, targets, tr("End"), GameIcon.CLOSE, false, compact, actions::endTrip)
   }
 }
 
@@ -545,8 +546,8 @@ fun CarWhereToCard(spec: SkinSpec, actions: CarPanelActions, modifier: Modifier 
   DisposableEffect(Unit) { onDispose { CarTapTargets.cardTargets.clear() } }
   val places =
       buildList {
-            saved.home?.let { add(Triple("Home", it, GameIcon.HOME)) }
-            saved.work?.let { add(Triple("Work", it, GameIcon.WORK)) }
+            saved.home?.let { add(Triple(tr("Home"), it, GameIcon.HOME)) }
+            saved.work?.let { add(Triple(tr("Work"), it, GameIcon.WORK)) }
             // Trips started without a name ("Destination") say nothing on a card of suggestions.
             saved.recents.filter { it.name !in UNNAMED }.forEach { add(Triple(it.name, it, GameIcon.RECENT)) }
           }
@@ -558,10 +559,10 @@ fun CarWhereToCard(spec: SkinSpec, actions: CarPanelActions, modifier: Modifier 
   // Up to the panel's width, and no more than about 60% of the map: beside Spotify it took most of it.
   Column(modifier.widthUpTo(CARD_WIDTH, CARD_SHARE).skinPanel(spec).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      SkinText(spec.title("Where to?"), spec.title, spec.titleSize(if (spec.vi) 30.sp else 28.sp, 32.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
+      SkinText(spec.title(tr("Where to?")), spec.title, spec.titleSize(if (spec.vi) 30.sp else 28.sp, 32.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
       PanelButton(spec, "card-search", GameIcon.SEARCH, actions::search, CarTapTargets.cardTargets)
     }
-    if (places.isEmpty()) SkinText("Search for a place, or tap Nearby.", spec.body, 18.sp, spec.sub, maxLines = 2)
+    if (places.isEmpty()) SkinText(tr("Search for a place, or tap Nearby."), spec.body, 18.sp, spec.sub, maxLines = 2)
     places.forEach { (title, place, icon) ->
       // The distance under the name, not beside it: the card stays narrow, like Google's.
       val sub = listOfNotNull((if (title != place.name) place.name else place.detail).takeIf { it.isNotBlank() }, away(place)).joinToString("  ·  ")
@@ -580,7 +581,7 @@ fun CarWhereToCard(spec: SkinSpec, actions: CarPanelActions, modifier: Modifier 
 internal const val HOST_FADE_MS = 70
 
 /** The car's empty Saved list: what shows there, never "go to your phone" (Android for Cars rule VI-1). */
-internal const val NO_SAVED_PLACES = "Home, Work and starred places show up here."
+internal val NO_SAVED_PLACES get() = tr("Home, Work and starred places show up here.")
 
 private val PANEL_WIDTH = 560.dp
 /** Home, Work and recent places on the "Where to?" card. */

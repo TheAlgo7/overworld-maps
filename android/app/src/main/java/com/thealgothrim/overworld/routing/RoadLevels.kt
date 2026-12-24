@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.routing
 
+import com.thealgothrim.overworld.lang.tr
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -9,11 +10,22 @@ import kotlin.math.sign
 import uniffi.ferrostar.GeographicCoordinate
 
 /** What the route does at a flyover or underpass where the driver has a choice, in words for the turn card. */
-enum class CueKind(val text: String, val title: String) {
+enum class CueKind(val en: String, private val enTitle: String) {
   TAKE_FLYOVER("Take the flyover", "Take Flyover"),
   SKIP_FLYOVER("Don't take the flyover", "Avoid Flyover"),
   TAKE_UNDERPASS("Take the underpass", "Take Underpass"),
   SKIP_UNDERPASS("Don't take the underpass", "Avoid Underpass");
+
+  /** "Take the flyover", in the app's language. */
+  val text: String
+    get() = tr(en)
+
+  /** The same inside a sentence ("In 300 m, take the flyover"). */
+  val inline: String
+    get() = tr(en.replaceFirstChar { it.lowercase() })
+
+  val title: String
+    get() = tr(enTitle)
 
   val takes: Boolean
     get() = this == TAKE_FLYOVER || this == TAKE_UNDERPASS

@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.map
 
+import com.thealgothrim.overworld.lang.tr
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
@@ -72,7 +73,7 @@ fun SavedPlacesLayer(theme: OverworldTheme, car: Boolean, end: GeographicCoordin
   val work = shown(saved.work)?.takeIf { home == null || !it.samePlace(home) }
   val stars = saved.starred.mapNotNull { shown(it) }.filter { s -> listOfNotNull(home, work).none { it.samePlace(s) } }
   // The parked car on the phone only: in the car you're sitting in it.
-  val parked = saved.parking?.takeIf { !car }?.let { Place(PARKED_NAME, it.near?.let { n -> "Parked near $n" } ?: "Parked here", it.at) }
+  val parked = saved.parking?.takeIf { !car }?.let { Place(PARKED_NAME, it.near?.let { n -> tr("Parked near {0}", n) } ?: tr("Parked here"), it.at) }
   for (kind in SavedKind.entries) {
     val places =
         when (kind) {

@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -112,30 +113,30 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
           .then(if (spec.rounded) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars)),
   ) {
     Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-      SkinFitText(spec.title("Map theme"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
-      WorldAction(spec, GameIcon.CLOSE, "Close map layers", onClose)
+      SkinFitText(spec.title(tr("Map theme")), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
+      WorldAction(spec, GameIcon.CLOSE, tr("Close map layers"), onClose)
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 16.dp, top = 6.dp)) {
       ThemeGrid(spec, theme.id) { WorldSwitch.select(it) }
       Spacer(Modifier.height(18.dp))
-      SectionLabel(spec, "Map details")
+      SectionLabel(spec, tr("Map details"))
       Spacer(Modifier.height(10.dp))
       // Tiles, as Google's Layers sheet has them, lit in the accent when on: six rows with two lines
       // of words each ran the sheet past the top of the screen (Gaurav, 5 Dec). What a tile does
       // shows in one line under them once it's tapped.
       val tiles =
           listOfNotNull(
-              Detail("All traffic", if (live) "Every road in traffic colours: amber slow, red jammed. Your route always shows its own." else "Traffic on every road comes from Google: turn on Google routes and search in Settings.", details.traffic && live, live) {
+              Detail(tr("All traffic"), if (live) tr("Every road in traffic colours: amber slow, red jammed. Your route always shows its own.") else tr("Traffic on every road comes from Google: turn on Google routes and search in Settings."), details.traffic && live, live) {
                 store.setDetails(details.copy(traffic = !details.traffic))
               },
-              Detail("Signals", "Traffic lights along your route, from OpenStreetMap.", details.signals) { store.setDetails(details.copy(signals = !details.signals)) },
-              if (incidents) Detail("Incidents", "Accidents, road works, closures and jams, with alerts ahead.", details.incidents) {
+              Detail(tr("Signals"), tr("Traffic lights along your route, from OpenStreetMap."), details.signals) { store.setDetails(details.copy(signals = !details.signals)) },
+              if (incidents) Detail(tr("Incidents"), tr("Accidents, road works, closures and jams, with alerts ahead."), details.incidents) {
                 store.setDetails(details.copy(incidents = !details.incidents))
               } else null,
-              Detail("Place icons", "The game's shop, food and petrol icons. Tap one to go there.", details.placeIcons) { store.setDetails(details.copy(placeIcons = !details.placeIcons)) },
-              Detail("Place names", "Towns, cities and areas by name. Red Dead's map always has them.", details.placeNames) { store.setDetails(details.copy(placeNames = !details.placeNames)) },
-              Detail("North", "The N on the map's edge while driving (Red Dead: N, E, S and W).", details.north) { store.setDetails(details.copy(north = !details.north)) },
-              if (theme.buildings3d) Detail("3D buildings", "Buildings stand up like on the GTA VI minimap. Off lays them flat, lighter work for the phone.", details.buildings3d) {
+              Detail(tr("Place icons"), tr("The game's shop, food and petrol icons. Tap one to go there."), details.placeIcons) { store.setDetails(details.copy(placeIcons = !details.placeIcons)) },
+              Detail(tr("Place names"), tr("Towns, cities and areas by name. Red Dead's map always has them."), details.placeNames) { store.setDetails(details.copy(placeNames = !details.placeNames)) },
+              Detail(tr("North"), tr("The N on the map's edge while driving (Red Dead: N, E, S and W)."), details.north) { store.setDetails(details.copy(north = !details.north)) },
+              if (theme.buildings3d) Detail(tr("3D buildings"), tr("Buildings stand up like on the GTA VI minimap. Off lays them flat, lighter work for the phone."), details.buildings3d) {
                 store.setDetails(details.copy(buildings3d = !details.buildings3d))
               } else null,
           )
@@ -156,7 +157,7 @@ fun BoxScope.MapLayersSheet(theme: OverworldTheme, onClose: () -> Unit) {
       Spacer(Modifier.height(10.dp))
       // Two lines' room held, so the sheet doesn't change height as the words change.
       Box(Modifier.fillMaxWidth().heightIn(min = 36.dp)) {
-        SkinText(told ?: "Tap a detail to turn it on or off.", spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = 2)
+        SkinText(told ?: tr("Tap a detail to turn it on or off."), spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = 2)
       }
     }
   }
@@ -226,7 +227,7 @@ internal fun AppIconTile(spec: SkinSpec, icon: com.thealgothrim.overworld.AppIco
     Box(Modifier.fillMaxWidth().aspectRatio(1f).border(choiceDp(selected, 3.dp, 1.dp), frame, shape).padding(choiceDp(selected, 5.dp, 3.dp))) {
       Image(
           painterResource(icon.preview),
-          contentDescription = if (locked) "${icon.label} icon, locked" else "${icon.label} icon",
+          contentDescription = if (locked) tr("{0} icon, locked", icon.label) else tr("{0} icon", icon.label),
           contentScale = ContentScale.Crop,
           alpha = if (locked) 0.35f else 1f,
           colorFilter = if (locked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null,
@@ -251,7 +252,7 @@ internal fun AppIconTile(spec: SkinSpec, icon: com.thealgothrim.overworld.AppIco
   }
 }
 
-internal fun appIconLabel(icon: com.thealgothrim.overworld.AppIcon, locked: Boolean) = if (locked) "${icon.unlockKm?.toInt()} km" else icon.label
+internal fun appIconLabel(icon: com.thealgothrim.overworld.AppIcon, locked: Boolean) = if (locked) tr("{0} km", icon.unlockKm?.toInt()) else icon.label
 
 // Algothrim's Unbounded is too wide for a tile this narrow ("Algothrim" clipped at 384 dp): Montserrat.
 internal fun appIconLabelFont(spec: SkinSpec) = if (spec.algo) com.thealgothrim.overworld.ui.algo.Algo.sansSemiBold else spec.title
@@ -273,7 +274,7 @@ internal fun ThemeGrid(spec: SkinSpec, selectedId: String, gap: androidx.compose
     }
     if (caption) {
       val spot by com.thealgothrim.overworld.theme.WorldPictures.spot.collectAsState()
-      SkinText("Each world at ${spot.caption}", spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = roomyLines())
+      SkinText(tr("Each world at {0}", spot.caption), spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = roomyLines())
     }
   }
 }
@@ -300,7 +301,7 @@ internal fun ToggleRow(spec: SkinSpec, title: String, subtitle: String, checked:
     Spacer(Modifier.width(12.dp))
     // On or Off in words, like every Settings row: never a tick box (his rule since 0.5.12; the
     // Layers sheet and the car remote still had them until the 8 Nov sweep).
-    SkinText(spec.title(if (checked) "On" else "Off"), spec.title, spec.titleSize(if (spec.vi) 16.sp else 15.sp, 17.sp), if (checked && enabled) spec.fg else spec.sub, spacing = spec.titleSpacing)
+    SkinText(spec.title(if (checked) tr("On") else tr("Off")), spec.title, spec.titleSize(if (spec.vi) 16.sp else 15.sp, 17.sp), if (checked && enabled) spec.fg else spec.sub, spacing = spec.titleSpacing)
   }
 }
 
@@ -315,7 +316,7 @@ fun MapCredit(spec: SkinSpec, modifier: Modifier = Modifier) {
   val theme by AppModule.themeStore.theme.collectAsState()
   val light = theme.isDark(variant)
   Text(
-      if (theme.seaDepth) "© OpenStreetMap · Open Waters" else "© OpenStreetMap",
+      if (theme.seaDepth) tr("© OpenStreetMap · Open Waters") else tr("© OpenStreetMap"),
       color = if (light) Color.White.copy(alpha = 0.6f) else Rdr.OffBlack.copy(alpha = 0.8f),
       fontSize = 10.sp,
       modifier = modifier.padding(horizontal = 4.dp),
@@ -343,6 +344,6 @@ private fun DetailTile(spec: SkinSpec, d: Detail, modifier: Modifier, onClick: (
   ) {
     val ink = when { lit -> spec.onAccent; d.enabled -> spec.fg; else -> spec.sub }
     SkinFitText(spec.title(d.label), spec.title, spec.titleSize(if (spec.vi) 16.sp else 15.sp, 17.sp), ink, spacing = spec.titleSpacing)
-    SkinText(if (!d.enabled) "Needs a key" else if (d.on) "On" else "Off", spec.body, 12.sp, if (lit) spec.onAccent else spec.sub, maxLines = 1)
+    SkinText(if (!d.enabled) tr("Needs a key") else if (d.on) tr("On") else tr("Off"), spec.body, 12.sp, if (lit) spec.onAccent else spec.sub, maxLines = 1)
   }
 }

@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -102,7 +103,7 @@ fun BoxScope.BrowseLayer(
     mapArea: String? = null,
     metresPerDp: Double? = null,
     /** The empty search bar's words (see SearchBar). */
-    searchHint: String = "Search here",
+    searchHint: String = tr("Search here"),
     /** The note over the saved list ("Home isn't set yet..."), kept by the screen so You can set it too. */
     shortcutHint: String? = null,
     onShortcutHint: ((String?) -> Unit)? = null,
@@ -176,15 +177,15 @@ fun BoxScope.BrowseLayer(
           Modifier.bleed(12.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        SkinChip(spec, "Home", GameIcon.HOME) {
+        SkinChip(spec, tr("Home"), GameIcon.HOME) {
           saved.home?.let(onChoose) ?: openSaved(HOME_NOT_SET)
         }
-        SkinChip(spec, "Work", GameIcon.WORK) {
+        SkinChip(spec, tr("Work"), GameIcon.WORK) {
           saved.work?.let(onChoose) ?: openSaved(WORK_NOT_SET)
         }
         // The parked car, once saved: one tap to its card.
-        saved.parking?.let { p -> SkinChip(spec, "My car", GameIcon.PARKING) { onChoose(Place(PARKED_NAME, p.near ?: "", p.at)) } }
-        if (onYou != null) SkinChip(spec, "Saved", GameIcon.STAR, onYou)
+        saved.parking?.let { p -> SkinChip(spec, tr("My car"), GameIcon.PARKING) { onChoose(Place(PARKED_NAME, p.near ?: "", p.at)) } }
+        if (onYou != null) SkinChip(spec, tr("Saved"), GameIcon.STAR, onYou)
         // Nearby in an emergency, closest first: fuel (or chargers), food, parking, toilets, hospitals, hotels.
         Nearby.shown().forEach { kind -> SkinChip(spec, kind.label, kind.icon) { onNearby(kind) } }
       }
@@ -198,9 +199,9 @@ fun BoxScope.BrowseLayer(
     if (!searchOpen) {
       Spacer(Modifier.height(10.dp))
       MapTools(spec, Modifier.align(Alignment.End)) {
-        MapTool(spec, GameIcon.LAYERS, "Map layers", onLayers, first = true)
-        MapTool(spec, GameIcon.LIST, "Map index", onIndex)
-        if (rotated) MapTool(spec, GameIcon.NORTH, "North up", onNorthUp)
+        MapTool(spec, GameIcon.LAYERS, tr("Map layers"), onLayers, first = true)
+        MapTool(spec, GameIcon.LIST, tr("Map index"), onIndex)
+        if (rotated) MapTool(spec, GameIcon.NORTH, tr("North up"), onNorthUp)
       }
     }
   }
@@ -219,8 +220,8 @@ fun BoxScope.BrowseLayer(
         }
         when {
           // The Re-centre button's 52 dp, so the corner button keeps its size as it changes.
-          compass -> SkinRoundButton(spec, GameIcon.NAVIGATE, "Stop turning the map with the phone", onLocate, tint = spec.accent, size = 52.dp)
-          following -> SkinRoundButton(spec, GameIcon.LOCATE, "Turn the map with the phone", onLocate, tint = spec.accent, size = 52.dp)
+          compass -> SkinRoundButton(spec, GameIcon.NAVIGATE, tr("Stop turning the map with the phone"), onLocate, tint = spec.accent, size = 52.dp)
+          following -> SkinRoundButton(spec, GameIcon.LOCATE, tr("Turn the map with the phone"), onLocate, tint = spec.accent, size = 52.dp)
           else -> SkinRecenterButton(spec, onLocate)
         }
       }
@@ -242,7 +243,7 @@ private fun BarButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit) {
   val press = com.thealgothrim.overworld.ui.rememberPress(0.92f)
   Box(
       Modifier.pressScale(press).size(54.dp).instrument(spec)
-          .semantics { contentDescription = if (icon == GameIcon.PROFILE) "You" else "Settings" }
+          .semantics { contentDescription = if (icon == GameIcon.PROFILE) tr("You") else tr("Settings") }
           .clickable(interactionSource = press.source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick),
       contentAlignment = Alignment.Center,
   ) {
@@ -254,13 +255,13 @@ private fun BarButton(spec: SkinSpec, icon: GameIcon, onClick: () -> Unit) {
 @Composable
 internal fun SearchResults(spec: SkinSpec, planner: PlannerState, here: GeographicCoordinate?, onChoose: (Place) -> Unit) {
   val results = planner.results
-  if (results.isNotEmpty()) SectionLabel(spec, planner.nearby?.label ?: "Results", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 8.dp))
+  if (results.isNotEmpty()) SectionLabel(spec, planner.nearby?.label ?: tr("Results"), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 8.dp))
   if (results.isEmpty()) {
     SkinText(
         when {
-          planner.searching -> "Searching…"
-          planner.nearby != null -> "Nothing found within 10 km."
-          else -> "No places found. For a place only Google Maps knows, open it there, tap Share and pick Overworld."
+          planner.searching -> tr("Searching…")
+          planner.nearby != null -> tr("Nothing found within 10 km.")
+          else -> tr("No places found. For a place only Google Maps knows, open it there, tap Share and pick Overworld.")
         },
         spec.body, 16.sp, spec.sub, Modifier.padding(16.dp), maxLines = 6,
     )
@@ -272,7 +273,7 @@ internal fun SearchResults(spec: SkinSpec, planner: PlannerState, here: Geograph
         place.name,
         { onChoose(place) },
         // Along a trip the note ("On the way · 2.4 km ahead", "+3 min") leads; "Saved" marks your own.
-        subtitle = listOfNotNull(place.note, place.detail.takeIf { it.isNotBlank() }).joinToString("  ·  "),
+        subtitle = listOfNotNull(place.note?.let { if (it == "Saved") tr(it) else it }, place.detail.takeIf { it.isNotBlank() }).joinToString("  ·  "),
         icon = if (place.note == "Saved") GameIcon.STAR_FILLED else planner.nearby?.icon ?: GameIcon.PIN,
         highlighted = i == 0,
         trailing = here?.let { formatDistance(distanceMeters(it, place.coordinate)) },
@@ -295,7 +296,7 @@ internal fun SearchBar(
     /** The keyboard's search key: the query goes into history. */
     onSubmit: (String) -> Unit = {},
     /** The greyed words in the empty bar: "Add a stop on the way" when a pick becomes a stop. */
-    hint: String = "Search here",
+    hint: String = tr("Search here"),
 ) {
   val focus = LocalFocusManager.current
   val focusRequester = remember { FocusRequester() }
@@ -305,7 +306,7 @@ internal fun SearchBar(
       verticalAlignment = Alignment.CenterVertically,
   ) {
     if (open) {
-      WorldAction(spec, GameIcon.BACK, "Close search", onBack)
+      WorldAction(spec, GameIcon.BACK, tr("Close search"), onBack)
       BasicTextField(
           value = query,
           onValueChange = onQuery,
@@ -322,7 +323,7 @@ internal fun SearchBar(
       )
       if (searching) SkinText("…", spec.body, 17.sp, spec.sub, Modifier.padding(end = 6.dp))
     } else {
-      Row(Modifier.weight(1f).heightIn(min = 50.dp).clickable(onClickLabel = "Search", onClick = onOpen)
+      Row(Modifier.weight(1f).heightIn(min = 50.dp).clickable(onClickLabel = tr("Search"), onClick = onOpen)
           .padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         GameIconView(GameIcon.SEARCH, spec.fg, Modifier.size(23.dp))
         Spacer(Modifier.width(10.dp))
@@ -330,7 +331,7 @@ internal fun SearchBar(
       }
     }
     if ((open && query.isNotEmpty()) || (!open && placeName != null)) {
-      WorldAction(spec, GameIcon.CLOSE, if (open) "Clear search" else "Dismiss place", onClear)
+      WorldAction(spec, GameIcon.CLOSE, if (open) tr("Clear search") else tr("Dismiss place"), onClear)
     }
   }
 }
@@ -353,23 +354,23 @@ internal fun SavedList(
   hint?.let { SkinText(it, spec.body, 15.sp, spec.good, Modifier.padding(14.dp), maxLines = 3) }
   var rows = 0
   saved.home?.let {
-    SkinRow(spec, "Home", { onChoose(it) }, subtitle = it.name, icon = GameIcon.HOME, trailing = away(it))
+    SkinRow(spec, tr("Home"), { onChoose(it) }, subtitle = it.name, icon = GameIcon.HOME, trailing = away(it))
     rows++
   }
   saved.work?.let {
     if (rows > 0) SkinDivider(spec)
-    SkinRow(spec, "Work", { onChoose(it) }, subtitle = it.name, icon = GameIcon.WORK, trailing = away(it))
+    SkinRow(spec, tr("Work"), { onChoose(it) }, subtitle = it.name, icon = GameIcon.WORK, trailing = away(it))
     rows++
   }
   val parking = saved.parking
   if (parking != null) {
     if (rows > 0) SkinDivider(spec)
     val car = Place(PARKED_NAME, parking.near ?: "", parking.at)
-    SkinRow(spec, PARKED_NAME, { onChoose(car) }, subtitle = "Saved ${agoText(parking.savedAt)}${parking.near?.let { " · near $it" } ?: ""}", icon = GameIcon.PARKING, trailing = away(car))
+    SkinRow(spec, PARKED_NAME, { onChoose(car) }, subtitle = tr("Saved {0}{1}", agoText(parking.savedAt), parking.near?.let { tr(" · near {0}", it) } ?: ""), icon = GameIcon.PARKING, trailing = away(car))
     rows++
   } else if (here != null) {
     if (rows > 0) SkinDivider(spec)
-    SkinRow(spec, "Save parking here", { AppModule.viewModel.saveParking(here) }, subtitle = "Find your car again later", icon = GameIcon.PARKING)
+    SkinRow(spec, tr("Save parking here"), { AppModule.viewModel.saveParking(here) }, subtitle = tr("Find your car again later"), icon = GameIcon.PARKING)
     rows++
   }
   // The remote and add-stop picker stay in the trip instead of opening the You menu.
@@ -378,7 +379,7 @@ internal fun SavedList(
       saved.starred.filter { it.coordinate != saved.home?.coordinate && it.coordinate != saved.work?.coordinate }.take(5)
     }
     if (shortcuts.isNotEmpty()) {
-      SectionLabel(spec, "Saved", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
+      SectionLabel(spec, tr("Saved"), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
       shortcuts.forEachIndexed { i, place ->
         if (i > 0) SkinDivider(spec)
         SkinRow(spec, place.name, { onChoose(place) }, subtitle = place.detail, icon = GameIcon.STAR_FILLED, trailing = away(place))
@@ -389,14 +390,14 @@ internal fun SavedList(
   val history by AppModule.history.entries.collectAsState()
   val recent = remember(history) { AppModule.history.recentForSearch(8) }
   val recentTitle: @Composable () -> Unit = {
-    SectionLabel(spec, "Recent", Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
+    SectionLabel(spec, tr("Recent"), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
   }
   if (recent.isNotEmpty()) {
     recentTitle()
     recent.forEachIndexed { i, e ->
       if (i > 0) SkinDivider(spec)
       val place = e.place
-      if (place == null) SkinRow(spec, e.text, { onQuery(e.text) }, subtitle = "Searched ${agoText(e.at)}", icon = GameIcon.SEARCH)
+      if (place == null) SkinRow(spec, e.text, { onQuery(e.text) }, subtitle = tr("Searched {0}", agoText(e.at)), icon = GameIcon.SEARCH)
       else SkinRow(spec, place.name, { onChoose(place) }, subtitle = place.detail.ifBlank { e.kind.label }, icon = if (e.kind == HistoryKind.DIRECTIONS) GameIcon.ROUTE else GameIcon.RECENT, trailing = away(place))
     }
     rows++
@@ -410,13 +411,13 @@ internal fun SavedList(
   }
   if (onYou != null && (saved.places.isNotEmpty() || saved.trips.isNotEmpty())) {
     SkinDivider(spec)
-    SkinRow(spec, "Your saved places", onYou, subtitle = "${count(saved.places.size, "place")} in ${count(saved.lists.count { l -> saved.inList(l.id).isNotEmpty() }, "list")}", icon = GameIcon.STAR_FILLED)
+    SkinRow(spec, tr("Your saved places"), onYou, subtitle = tr("{0} in {1}", count(saved.places.size, "place"), count(saved.lists.count { l -> saved.inList(l.id).isNotEmpty() }, "list")), icon = GameIcon.STAR_FILLED)
     rows++
   }
   if (rows == 0 && hint == null) {
-    SkinText("Places you save and visit show up here.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp))
+    SkinText(tr("Places you save and visit show up here."), spec.body, 15.sp, spec.sub, Modifier.padding(16.dp))
   }
 }
 
-internal const val HOME_NOT_SET = "Home isn't set yet. Search for it, then tap Save and choose Home."
-internal const val WORK_NOT_SET = "Work isn't set yet. Search for it, then tap Save and choose Work."
+internal val HOME_NOT_SET get() = tr("Home isn't set yet. Search for it, then tap Save and choose Home.")
+internal val WORK_NOT_SET get() = tr("Work isn't set yet. Search for it, then tap Save and choose Work.")

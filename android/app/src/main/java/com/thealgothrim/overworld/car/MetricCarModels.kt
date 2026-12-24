@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.car
 
+import com.thealgothrim.overworld.lang.Lang
 import android.icu.util.MeasureUnit
 import androidx.car.app.CarContext
 import androidx.car.app.model.CarColor
@@ -35,7 +36,7 @@ private val imperial = LocalizedDistanceFormatter(distanceMeasurementSystemOverr
 /** Ferrostar's formatter in the chosen units, asked afresh each time (the trip notification keeps one). */
 object ChosenUnitsFormatter : DistanceFormatter {
   private val now: DistanceFormatter
-    get() = if (milesNow) imperial else metric
+    get() = (if (milesNow) imperial else metric).apply { localeOverride = if (Lang.tag == "en") null else android.icu.util.ULocale.forLocale(Lang.locale) }
 
   override fun recommendedUnit(distanceInMeters: Double): MeasureUnit = now.recommendedUnit(distanceInMeters)
 

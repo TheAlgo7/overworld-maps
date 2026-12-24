@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
@@ -86,7 +87,7 @@ fun BoxScope.OfflineAreaPicker(spec: SkinSpec, mapState: NavigationMapState, sug
       drawRect(spec.accent, Offset(left, top), Size(right - left, bottom - top), style = Stroke(3.dp.toPx()))
     }
     WorldPanel(spec, Modifier.align(Alignment.TopCenter).padding(12.dp).fillMaxWidth(), raised = true) {
-      SkinText(spec.title("Download this area?"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 22.sp), spec.fg, Modifier.padding(14.dp), spacing = spec.titleSpacing)
+      SkinText(spec.title(tr("Download this area?")), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 22.sp), spec.fg, Modifier.padding(14.dp), spacing = spec.titleSpacing)
     }
     WorldPanel(spec, Modifier.align(Alignment.BottomCenter).entrance(rise = 40).mapSheet(spec), raised = true) {
       Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
@@ -95,34 +96,34 @@ fun BoxScope.OfflineAreaPicker(spec: SkinSpec, mapState: NavigationMapState, sug
         val tooBig = tiles > OfflineMaps.MAX_TILES
         SkinText(
             when {
-              b == null -> "Move the map to the area you want."
-              tooBig -> "Too big to download at once. Zoom in a little."
-              else -> "About ${OfflineMaps.estimateMegabytes(b[0], b[1], b[2], b[3])} MB. Pinch and drag to fit the frame."
+              b == null -> tr("Move the map to the area you want.")
+              tooBig -> tr("Too big to download at once. Zoom in a little.")
+              else -> tr("About {0} MB. Pinch and drag to fit the frame.", OfflineMaps.estimateMegabytes(b[0], b[1], b[2], b[3]))
             },
             spec.body, 15.sp, if (tooBig) spec.accentText else spec.sub, maxLines = 2,
         )
         Gap(10)
-        SkinField(spec, name, { name = it }, "Name, e.g. Delhi")
+        SkinField(spec, name, { name = it }, tr("Name, e.g. Delhi"))
         message?.let {
           Gap(8)
           SkinText(it, spec.body, 14.sp, spec.accentText, maxLines = 3)
         }
         Gap(12)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          SkinSecondaryButton(spec, "Cancel", { onClose(null) })
+          SkinSecondaryButton(spec, tr("Cancel"), { onClose(null) })
           SkinPrimaryButton(
               spec,
-              "Download",
+              tr("Download"),
               {
                 val area = box ?: return@SkinPrimaryButton
                 if (tooBig) return@SkinPrimaryButton
                 if (!AppModule.offline.canDownloadNow()) {
-                  message = "You're not on Wi-Fi. Try again on Wi-Fi, or turn off Wi-Fi only in Settings > Offline."
+                  message = tr("You're not on Wi-Fi. Try again on Wi-Fi, or turn off Wi-Fi only in Settings > Offline.")
                   return@SkinPrimaryButton
                 }
-                val label = name.trim().ifBlank { "Map ${AppModule.offline.areas.value.size + 1}" }
+                val label = name.trim().ifBlank { tr("Map {0}", AppModule.offline.areas.value.size + 1) }
                 AppModule.offline.download(label, area[0], area[1], area[2], area[3]) { error ->
-                  if (error != null) message = error else onClose("Downloading $label. See it in Settings > Offline.")
+                  if (error != null) message = error else onClose(tr("Downloading {0}. See it in Settings > Offline.", label))
                 }
               },
               Modifier.weight(1f),

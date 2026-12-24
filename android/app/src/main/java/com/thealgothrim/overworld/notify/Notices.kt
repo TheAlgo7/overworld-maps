@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.notify
 
+import com.thealgothrim.overworld.lang.Lang
+import com.thealgothrim.overworld.lang.tr
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -38,9 +40,9 @@ object Notices {
 
   fun channels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java) ?: return
-    nm.createNotificationChannel(NotificationChannel(PARKING, "Parking reminders", NotificationManager.IMPORTANCE_HIGH).apply { description = "When the time on your parked car is almost up" })
-    nm.createNotificationChannel(NotificationChannel(RECAP, "Timeline recap", NotificationManager.IMPORTANCE_LOW).apply { description = "Your month in Overworld, once a month" })
-    nm.createNotificationChannel(NotificationChannel(OFFLINE, "Offline maps", NotificationManager.IMPORTANCE_LOW).apply { description = "When a map you downloaded is ready" })
+    nm.createNotificationChannel(NotificationChannel(PARKING, tr("Parking reminders"), NotificationManager.IMPORTANCE_HIGH).apply { description = tr("When the time on your parked car is almost up") })
+    nm.createNotificationChannel(NotificationChannel(RECAP, tr("Timeline recap"), NotificationManager.IMPORTANCE_LOW).apply { description = tr("Your month in Overworld, once a month") })
+    nm.createNotificationChannel(NotificationChannel(OFFLINE, tr("Offline maps"), NotificationManager.IMPORTANCE_LOW).apply { description = tr("When a map you downloaded is ready") })
   }
 
   /** Whether Android will show them at all (the permission on Android 13+, and the app's switch). */
@@ -73,13 +75,13 @@ object Notices {
   }
 
   fun recap(context: Context, month: YearMonth, metres: Double, trips: Int, places: Int) {
-    val name = month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-    post(context, RECAP_ID, RECAP, "Your $name in Overworld", "${formatDistance(metres)} over $trips trip${if (trips == 1) "" else "s"}, $places place${if (places == 1) "" else "s"}. See it in You > Timeline.")
+    val name = month.month.getDisplayName(TextStyle.FULL, Lang.wordsLocale)
+    post(context, RECAP_ID, RECAP, tr("Your {0} in Overworld", name), tr("{0} over {1}, {2}. See it in You > Timeline.", formatDistance(metres), com.thealgothrim.overworld.ui.count(trips, "trip"), com.thealgothrim.overworld.ui.count(places, "place")))
   }
 
   fun offlineReady(context: Context, area: String, megabytes: Long) {
     if (!AppModule.prefs.notifyOffline.value) return
-    post(context, OFFLINE_ID, OFFLINE, "Offline map ready", "$area ($megabytes MB) now draws without internet.")
+    post(context, OFFLINE_ID, OFFLINE, tr("Offline map ready"), tr("{0} ({1} MB) now draws without internet.", area, megabytes))
   }
 
   /** Reminders for the parked car's time limit: 10 minutes before, and when it runs out. */
@@ -103,9 +105,9 @@ object Notices {
 
   fun parkingAlert(context: Context, final: Boolean) {
     val spot = AppModule.saved.state.value.parking ?: return
-    val where = spot.near?.let { " near $it" }.orEmpty()
-    if (final) post(context, PARKING_DONE_ID, PARKING, "Parking: time's up", "The time on your car$where has run out.")
-    else post(context, PARKING_SOON_ID, PARKING, "Parking: 10 minutes left", "The time on your car$where is almost up.")
+    val where = spot.near?.let { tr(" near {0}", it) }.orEmpty()
+    if (final) post(context, PARKING_DONE_ID, PARKING, tr("Parking: time's up"), tr("The time on your car{0} has run out.", where))
+    else post(context, PARKING_SOON_ID, PARKING, tr("Parking: 10 minutes left"), tr("The time on your car{0} is almost up.", where))
   }
 }
 

@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.search
 
+import com.thealgothrim.overworld.lang.shownName
+import com.thealgothrim.overworld.lang.tr
 import android.content.Context
 import androidx.core.content.edit
 import com.thealgothrim.overworld.routing.TravelMode
@@ -66,7 +68,7 @@ data class SavedTrip(
     val savedAt: Long = 0,
 ) {
   val title: String
-    get() = if (from != null) "${from.name} to ${to.name}" else "To ${to.name}"
+    get() = if (from != null) tr("{0} to {1}", shownName(from.name), shownName(to.name)) else tr("To {0}", shownName(to.name))
 }
 
 /** Where you parked: like Google's "You parked here", with a note and an optional time limit. */

@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.car
 
+import com.thealgothrim.overworld.lang.tr
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
@@ -30,8 +31,8 @@ internal fun savedPlacesTemplate(withBack: Boolean, onPick: (Place) -> Unit): Li
   // Each with the world's own icon: home, work, a star, a clock for the recent ones.
   val entries =
       buildList {
-            saved.home?.let { add(Triple("Home", it, GameIcon.HOME)) }
-            saved.work?.let { add(Triple("Work", it, GameIcon.WORK)) }
+            saved.home?.let { add(Triple(tr("Home"), it, GameIcon.HOME)) }
+            saved.work?.let { add(Triple(tr("Work"), it, GameIcon.WORK)) }
             saved.starred.forEach { add(Triple(it.name, it, GameIcon.STAR_FILLED)) }
             saved.recents.forEach { add(Triple(it.name, it, GameIcon.RECENT)) }
           }
@@ -49,7 +50,7 @@ internal fun savedPlacesTemplate(withBack: Boolean, onPick: (Place) -> Unit): Li
             .build()
     )
   }
-  return ListTemplate.Builder().setTitle("Saved").apply { if (withBack) setHeaderAction(Action.BACK) }.setSingleList(list.build()).build()
+  return ListTemplate.Builder().setTitle(tr("Saved")).apply { if (withBack) setHeaderAction(Action.BACK) }.setSingleList(list.build()).build()
 }
 
 private fun subtitle(title: String, place: Place): String? =

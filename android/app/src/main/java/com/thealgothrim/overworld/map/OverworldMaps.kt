@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.map
 
+import com.thealgothrim.overworld.lang.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -303,7 +304,7 @@ fun OverworldCarMap(
     // with Open Waters where the sea is shaded by its depth data (CC BY 4.0).
     val creditVariant by AppModule.viewModel.carMapVariant.collectAsState()
     Text(
-        text = if (theme.seaDepth) "© OpenStreetMap contributors · Open Waters" else "© OpenStreetMap contributors",
+        text = if (theme.seaDepth) tr("© OpenStreetMap contributors · Open Waters") else tr("© OpenStreetMap contributors"),
         color = if (theme.isDark(creditVariant)) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.75f),
         fontSize = 10.sp,
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 6.dp),
@@ -604,7 +605,7 @@ private fun placeAt(projection: CameraProjection, at: DpOffset): Place? {
       val point = f.geometry as? Point ?: continue
       return Place(text("name") ?: continue, text("detail").orEmpty(), GeographicCoordinate(point.latitude, point.longitude))
     }
-    val name = text("name:en") ?: text("name_en") ?: text("name") ?: continue
+    val name = text("name:${com.thealgothrim.overworld.lang.Lang.tag}") ?: text("name:en") ?: text("name_en") ?: text("name") ?: continue
     val point = f.geometry as? Point ?: continue
     val kind = (text("subclass") ?: text("class"))?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: "Place"
     return Place(name, kind, GeographicCoordinate(point.latitude, point.longitude))
@@ -656,6 +657,8 @@ data class StyleKey(
     val flat: Boolean,
     val places: Boolean,
     val names: Boolean,
+    /** Towns and streets in the app's language (see StyleCache). */
+    val lang: String = com.thealgothrim.overworld.lang.Lang.tag,
 )
 
 /**

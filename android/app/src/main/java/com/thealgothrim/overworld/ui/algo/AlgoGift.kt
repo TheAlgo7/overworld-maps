@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui.algo
 
+import com.thealgothrim.overworld.lang.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,7 @@ fun AlgoGiftCard(onTry: () -> Unit, onLater: () -> Unit, modifier: Modifier = Mo
     Box {
       Image(
           painterResource(R.drawable.theme_algo),
-          contentDescription = "The Algothrim map",
+          contentDescription = tr("The Algothrim map"),
           contentScale = ContentScale.Crop,
           modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
       )
@@ -83,7 +84,7 @@ fun AlgoGiftCard(onTry: () -> Unit, onLater: () -> Unit, modifier: Modifier = Mo
     }
     Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp)) {
       Text(
-          if (AlgoGift.isBirthday()) "It's my birthday today" else "My birthday gift to you",
+          if (AlgoGift.isBirthday()) tr("It's my birthday today") else tr("My birthday gift to you"),
           color = Algo.CrimsonText,
           fontFamily = Algo.display,
           fontSize = 15.sp,
@@ -91,16 +92,16 @@ fun AlgoGiftCard(onTry: () -> Unit, onLater: () -> Unit, modifier: Modifier = Mo
       Text("Algothrim", color = Algo.White, fontFamily = Algo.displayBold, fontSize = 30.sp, lineHeight = 36.sp)
       Spacer(Modifier.height(8.dp))
       Text(
-          "A new world in my own colours: a black stage lit in crimson, towers that stand up as you drive, one crimson route. For everyone who drives with Overworld.",
+          tr("A new world in my own colours: a black stage lit in crimson, towers that stand up as you drive, one crimson route. For everyone who drives with Overworld."),
           color = Algo.Sub,
           fontFamily = Algo.sans,
           fontSize = 14.sp,
           lineHeight = 20.sp,
       )
-      Text("Gaurav, 30 November", color = Algo.White, fontFamily = Algo.sansSemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+      Text(tr("Gaurav, 30 November"), color = Algo.White, fontFamily = Algo.sansSemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
       Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SkinPrimaryButton(spec, "Try it", onTry, Modifier.weight(1f))
-        SkinSecondaryButton(spec, "Not now", onLater)
+        SkinPrimaryButton(spec, tr("Try it"), onTry, Modifier.weight(1f))
+        SkinSecondaryButton(spec, tr("Not now"), onLater)
       }
     }
   }

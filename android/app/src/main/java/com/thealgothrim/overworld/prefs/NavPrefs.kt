@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.prefs
 
+import com.thealgothrim.overworld.lang.AppLanguage
+import com.thealgothrim.overworld.lang.tr
 import android.content.Context
 import androidx.core.content.edit
 import com.thealgothrim.overworld.routing.TravelMode
@@ -9,10 +11,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Distance units, as Google Maps offers them: the phone's region decides on Automatic. */
-enum class Units(val label: String) {
+enum class Units(private val en: String) {
   AUTO("Auto"),
   KM("Km"),
   MILES("Miles");
+
+  val label: String
+    get() = tr(en)
 
   /** Whether distances read in miles (and speeds in mph). */
   val miles: Boolean
@@ -30,41 +35,56 @@ enum class Units(val label: String) {
 }
 
 /** The car's fuel, like Google's Your vehicles: it picks what Nearby's fuel button looks for. */
-enum class EngineType(val label: String) {
+enum class EngineType(private val en: String) {
   PETROL("Petrol"),
   DIESEL("Diesel"),
   CNG("CNG"),
   HYBRID("Hybrid"),
-  ELECTRIC("Electric"),
+  ELECTRIC("Electric");
+
+  val label: String
+    get() = tr(en)
 }
 
 /** Google's three mute states: voice and beep, the camera beep only, or nothing. */
-enum class VoiceLevel(val label: String) {
+enum class VoiceLevel(private val en: String) {
   MUTED("Muted"),
   ALERTS("Alerts only"),
-  ON("On"),
+  ON("On");
+
+  val label: String
+    get() = tr(en)
 }
 
 /** How loud the turn voice and the camera beep play over music. */
-enum class GuidanceVolume(val label: String, val gain: Float) {
+enum class GuidanceVolume(private val en: String, val gain: Float) {
   SOFTER("Softer", 0.45f),
   NORMAL("Normal", 0.8f),
-  LOUDER("Louder", 1f),
+  LOUDER("Louder", 1f);
+
+  val label: String
+    get() = tr(en)
 }
 
 /** How long Timeline keeps drives and stops, Google's choices plus forever. */
-enum class TimelineKeep(val label: String, val months: Int?) {
+enum class TimelineKeep(private val en: String, val months: Int?) {
   M3("3 months", 3),
   M18("18 months", 18),
   M36("36 months", 36),
-  FOREVER("Forever", null),
+  FOREVER("Forever", null);
+
+  val label: String
+    get() = tr(en)
 }
 
 /** How fast walking routes reckon you walk (Valhalla's walking speed, km/h). */
-enum class WalkPace(val label: String, val kmh: Double) {
+enum class WalkPace(private val en: String, val kmh: Double) {
   RELAXED("Relaxed", 4.0),
   NORMAL("Normal", 5.1),
-  BRISK("Brisk", 6.2),
+  BRISK("Brisk", 6.2);
+
+  val label: String
+    get() = tr(en)
 }
 
 /**
@@ -166,6 +186,11 @@ class NavPrefs(context: Context) {
   fun seeAlgoGift() = prefs.edit { putBoolean("algo_gift_seen", true) }
 
   // ------------------------------------------------------------ display
+  private val _language = MutableStateFlow(read("language", AppLanguage.AUTO))
+  val language: StateFlow<AppLanguage> = _language.asStateFlow()
+  /** Kept only; AppModule.setLanguage also turns the app to it. */
+  fun setLanguage(l: AppLanguage) = save("language", l, _language)
+
   private val _units = MutableStateFlow(read("units", Units.AUTO))
   val units: StateFlow<Units> = _units.asStateFlow()
   fun setUnits(u: Units) = save("units", u, _units)

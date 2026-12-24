@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,10 +48,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 
 /** The You page's tabs. */
-enum class YouTab(val label: String) {
+enum class YouTab(private val en: String) {
   SAVED("Saved"),
   TIMELINE("Timeline"),
-  HISTORY("History"),
+  HISTORY("History");
+
+  val label: String
+    get() = tr(en)
 }
 
 /** Inside Saved: the lists, or one list's places. */
@@ -86,7 +90,7 @@ fun YouScreen(
   var tab by rememberSaveable { mutableStateOf(start) }
   // Opened again on another tab (back from a day on the map, say): that tab.
   androidx.compose.runtime.LaunchedEffect(start) { tab = start }
-  PauseMenuFrame(theme, "You", onClose) {
+  PauseMenuFrame(theme, tr("You"), onClose) {
     GameTabs(spec, YouTab.entries.map { it.label }, tab.ordinal, { tab = YouTab.entries[it] })
     Gap(12)
     when (tab) {
@@ -109,39 +113,39 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         // Unset, the hint may take two lines: on one it lost "Save", the only word that says what to
         // do (Codex review, 5 Dec). A saved place's name stays on one.
-        PlaceTile(spec, "Home", saved.home?.name ?: "Search, then tap Save", GameIcon.HOME, Modifier.weight(1f), subLines = if (saved.home == null) 2 else 1) { saved.home?.let(onChoose) ?: onFind(HOME_NOT_SET) }
-        PlaceTile(spec, "Work", saved.work?.name ?: "Search, then tap Save", GameIcon.WORK, Modifier.weight(1f), subLines = if (saved.work == null) 2 else 1) { saved.work?.let(onChoose) ?: onFind(WORK_NOT_SET) }
+        PlaceTile(spec, tr("Home"), saved.home?.name ?: tr("Search, then tap Save"), GameIcon.HOME, Modifier.weight(1f), subLines = if (saved.home == null) 2 else 1) { saved.home?.let(onChoose) ?: onFind(HOME_NOT_SET) }
+        PlaceTile(spec, tr("Work"), saved.work?.name ?: tr("Search, then tap Save"), GameIcon.WORK, Modifier.weight(1f), subLines = if (saved.work == null) 2 else 1) { saved.work?.let(onChoose) ?: onFind(WORK_NOT_SET) }
       }
       Gap(10)
       WorldPanel(spec, Modifier.fillMaxWidth()) {
         val parking = saved.parking
         if (parking != null) {
           val car = Place(PARKED_NAME, parking.near ?: "", parking.at)
-          SkinRow(spec, PARKED_NAME, { onChoose(car) }, subtitle = "Saved ${agoText(parking.savedAt)}${parking.near?.let { " · near $it" } ?: ""}", icon = GameIcon.PARKING, trailing = away(car))
+          SkinRow(spec, PARKED_NAME, { onChoose(car) }, subtitle = tr("Saved {0}{1}", agoText(parking.savedAt), parking.near?.let { tr(" · near {0}", it) } ?: ""), icon = GameIcon.PARKING, trailing = away(car))
         } else {
-          SkinRow(spec, "Save parking here", here?.let { at -> { AppModule.viewModel.saveParking(at) } }, subtitle = if (here != null) "Your car's spot, with a time limit and a note" else "Waiting for your location", icon = GameIcon.PARKING)
+          SkinRow(spec, tr("Save parking here"), here?.let { at -> { AppModule.viewModel.saveParking(at) } }, subtitle = if (here != null) tr("Your car's spot, with a time limit and a note") else tr("Waiting for your location"), icon = GameIcon.PARKING)
         }
       }
-      SkinSectionTitle(spec, "Your lists")
+      SkinSectionTitle(spec, tr("Your lists"))
       WorldPanel(spec, Modifier.fillMaxWidth()) {
         saved.lists.forEachIndexed { i, list ->
           if (i > 0) SkinDivider(spec)
           ListRow(spec, list, saved.inList(list.id).size) { page = SavedPage.OneList(list.id) }
         }
         SkinDivider(spec)
-        SkinRow(spec, "Labelled", { page = SavedPage.Labelled }, subtitle = "Private · ${count(saved.labelled.size + listOfNotNull(saved.home, saved.work).size, "place")}", icon = GameIcon.LABEL)
+        SkinRow(spec, tr("Labelled"), { page = SavedPage.Labelled }, subtitle = tr("Private · {0}", count(saved.labelled.size + listOfNotNull(saved.home, saved.work).size, "place")), icon = GameIcon.LABEL)
         SkinDivider(spec)
-        SkinRow(spec, "Saved trips", { page = SavedPage.Trips }, subtitle = "Private · ${count(saved.trips.size, "trip")}", icon = GameIcon.ROUTE)
+        SkinRow(spec, tr("Saved trips"), { page = SavedPage.Trips }, subtitle = tr("Private · {0}", count(saved.trips.size, "trip")), icon = GameIcon.ROUTE)
       }
       Gap(10)
       NewListForm(spec)
       if (saved.places.isNotEmpty()) {
-        SkinSectionTitle(spec, "Recently saved")
+        SkinSectionTitle(spec, tr("Recently saved"))
         WorldPanel(spec, Modifier.fillMaxWidth()) {
           saved.places.sortedByDescending { it.savedAt }.take(5).forEachIndexed { i, sp ->
             if (i > 0) SkinDivider(spec)
             val place = sp.asPlace()
-            SkinRow(spec, place.name, { onChoose(place) }, subtitle = saved.listsOf(sp.place).joinToString(" & ") { listTitle(it.name, it.emoji) }.ifBlank { "Labelled" }, icon = GameIcon.STAR_FILLED, trailing = away(place))
+            SkinRow(spec, place.name, { onChoose(place) }, subtitle = saved.listsOf(sp.place).joinToString(" & ") { listTitle(it.name, it.emoji) }.ifBlank { tr("Labelled") }, icon = GameIcon.STAR_FILLED, trailing = away(place))
           }
         }
       }
@@ -155,7 +159,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
       PageHeader(spec, listTitle(list.name, list.emoji)) { page = SavedPage.Lists }
       val places = saved.inList(list.id)
       WorldPanel(spec, Modifier.fillMaxWidth()) {
-        if (places.isEmpty()) SkinText("Nothing here yet. Tap Save on any place and pick ${list.name}.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
+        if (places.isEmpty()) SkinText(tr("Nothing here yet. Tap Save on any place and pick {0}.", list.name), spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
         places.forEachIndexed { i, sp ->
           if (i > 0) SkinDivider(spec)
           val place = sp.asPlace()
@@ -168,12 +172,12 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
       }
     }
     SavedPage.Labelled -> {
-      PageHeader(spec, "Labelled") { page = SavedPage.Lists }
+      PageHeader(spec, tr("Labelled")) { page = SavedPage.Lists }
       WorldPanel(spec, Modifier.fillMaxWidth()) {
-        saved.home?.let { SkinRow(spec, "Home", { onChoose(it) }, subtitle = it.name, icon = GameIcon.HOME, trailing = away(it)) }
+        saved.home?.let { SkinRow(spec, tr("Home"), { onChoose(it) }, subtitle = it.name, icon = GameIcon.HOME, trailing = away(it)) }
         saved.work?.let {
           if (saved.home != null) SkinDivider(spec)
-          SkinRow(spec, "Work", { onChoose(it) }, subtitle = it.name, icon = GameIcon.WORK, trailing = away(it))
+          SkinRow(spec, tr("Work"), { onChoose(it) }, subtitle = it.name, icon = GameIcon.WORK, trailing = away(it))
         }
         saved.labelled.forEachIndexed { i, sp ->
           if (i > 0 || saved.home != null || saved.work != null) SkinDivider(spec)
@@ -181,15 +185,15 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
           SkinRow(spec, place.name, { onChoose(place) }, subtitle = place.detail, icon = GameIcon.LABEL, trailing = away(place))
         }
         if (saved.labelled.isEmpty() && saved.home == null && saved.work == null) {
-          SkinText("Give any place your own name from its Save button: \"Bua's home\", \"Gym\", \"The shop\".", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
+          SkinText(tr("Give any place your own name from its Save button: \"Bua's home\", \"Gym\", \"The shop\"."), spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
         }
       }
     }
     SavedPage.Trips -> {
-      PageHeader(spec, "Saved trips") { page = SavedPage.Lists }
+      PageHeader(spec, tr("Saved trips")) { page = SavedPage.Lists }
       var removing by remember { mutableStateOf<String?>(null) }
       WorldPanel(spec, Modifier.fillMaxWidth()) {
-        if (saved.trips.isEmpty()) SkinText("Save a route from its preview (the star beside Start) to start it again with one tap.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
+        if (saved.trips.isEmpty()) SkinText(tr("Save a route from its preview (the star beside Start) to start it again with one tap."), spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
         saved.trips.forEachIndexed { i, trip ->
           if (i > 0) SkinDivider(spec)
           Row(verticalAlignment = Alignment.CenterVertically) {
@@ -201,7 +205,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
                     onClose()
                     AppModule.viewModel.startSavedTrip(trip)
                   },
-                  subtitle = "${trip.mode.label} · saved ${agoText(trip.savedAt)}",
+                  subtitle = tr("{0} · saved {1}", trip.mode.label, agoText(trip.savedAt)),
                   icon = trip.mode.icon,
                   trailing = away(trip.to),
               )
@@ -209,7 +213,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
             Box(
                 Modifier.size(48.dp).clickable(role = Role.Button) {
                   if (removing == trip.id) AppModule.saved.removeTrip(trip.id) else removing = trip.id
-                }.semantics { contentDescription = if (removing == trip.id) "Tap again to delete ${trip.title}" else "Delete ${trip.title}" },
+                }.semantics { contentDescription = if (removing == trip.id) tr("Tap again to delete {0}", trip.title) else tr("Delete {0}", trip.title) },
                 contentAlignment = Alignment.Center,
             ) {
               GameIconView(GameIcon.DELETE, if (removing == trip.id) spec.accent else spec.sub, Modifier.size(20.dp))
@@ -224,7 +228,7 @@ private fun SavedTab(spec: SkinSpec, saved: SavedState, here: GeographicCoordina
 /** A list in Saved: its picture, name and how many places. */
 @Composable
 private fun ListRow(spec: SkinSpec, list: SavedList, places: Int, onClick: () -> Unit) {
-  SkinRow(spec, list.name, onClick, subtitle = "Private · ${count(places, "place")}", icon = list.icon)
+  SkinRow(spec, list.name, onClick, subtitle = tr("Private · {0}", count(places, "place")), icon = list.icon)
 }
 
 @Composable
@@ -243,7 +247,7 @@ private fun PlaceTile(spec: SkinSpec, title: String, sub: String, icon: GameIcon
 @Composable
 private fun PageHeader(spec: SkinSpec, title: String, onBack: () -> Unit) {
   Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    WorldAction(spec, GameIcon.BACK, "Back to lists", onBack)
+    WorldAction(spec, GameIcon.BACK, tr("Back to lists"), onBack)
     Spacer(Modifier.width(8.dp))
     SkinText(spec.title(title), spec.title, spec.titleSize(if (spec.vi) 24.sp else 21.sp, 23.sp), spec.fg, Modifier.sectionHeading(), spacing = spec.titleSpacing)
   }
@@ -256,22 +260,22 @@ private fun NewListForm(spec: SkinSpec) {
   var name by remember { mutableStateOf("") }
   var icon by remember { mutableStateOf(GameIcon.LIST) }
   if (!open) {
-    SkinSecondaryButton(spec, "New list", { open = true }, Modifier.fillMaxWidth(), GameIcon.LIST)
+    SkinSecondaryButton(spec, tr("New list"), { open = true }, Modifier.fillMaxWidth(), GameIcon.LIST)
     return
   }
   WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(14.dp)) {
-      SkinText(spec.title("New list"), spec.title, spec.titleSize(18.sp, 20.sp), spec.fg, spacing = spec.titleSpacing)
+      SkinText(spec.title(tr("New list")), spec.title, spec.titleSize(18.sp, 20.sp), spec.fg, spacing = spec.titleSpacing)
       Gap(8)
-      SkinField(spec, name, { name = it }, "Name, e.g. Food or Parking")
+      SkinField(spec, name, { name = it }, tr("Name, e.g. Food or Parking"))
       Gap(8)
       IconPicker(spec, LIST_ICONS, icon) { icon = it }
       Gap(10)
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SkinSecondaryButton(spec, "Cancel", { open = false })
+        SkinSecondaryButton(spec, tr("Cancel"), { open = false })
         SkinPrimaryButton(
             spec,
-            "Create",
+            tr("Create"),
             {
               if (name.isNotBlank()) {
                 AppModule.saved.createList(name, icon.name)
@@ -295,14 +299,14 @@ private fun EditListForm(spec: SkinSpec, list: SavedList, onDeleted: () -> Unit)
   var deleting by remember { mutableStateOf(false) }
   WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(14.dp)) {
-      SkinField(spec, name, { name = it }, "List name")
+      SkinField(spec, name, { name = it }, tr("List name"))
       Gap(8)
       IconPicker(spec, LIST_ICONS, icon) { icon = it }
       Gap(10)
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SkinSecondaryButton(
             spec,
-            if (deleting) "Tap again" else "Delete list",
+            if (deleting) tr("Tap again") else tr("Delete list"),
             {
               if (deleting) {
                 AppModule.saved.deleteList(list.id)
@@ -311,7 +315,7 @@ private fun EditListForm(spec: SkinSpec, list: SavedList, onDeleted: () -> Unit)
             },
             icon = GameIcon.DELETE,
         )
-        SkinPrimaryButton(spec, "Save", { if (name.isNotBlank()) AppModule.saved.editList(list.id, name, icon.name) }, Modifier.weight(1f), GameIcon.EDIT)
+        SkinPrimaryButton(spec, tr("Save"), { if (name.isNotBlank()) AppModule.saved.editList(list.id, name, icon.name) }, Modifier.weight(1f), GameIcon.EDIT)
       }
     }
   }
@@ -325,12 +329,12 @@ private fun HistoryTab(spec: SkinSpec, here: GeographicCoordinate?, onChoose: (P
   var filter by rememberSaveable { mutableStateOf<HistoryKind?>(null) }
   var clearing by remember { mutableStateOf(false) }
   val filters = listOf<HistoryKind?>(null) + HistoryKind.entries
-  ChoiceRow(spec, filters, filter, { it?.label?.substringBefore(' ')?.let { w -> if (w == "Got") "Directions" else w } ?: "All" }, { filter = it })
+  ChoiceRow(spec, filters, filter, { if (it == null) tr("All") else if (it == HistoryKind.DIRECTIONS) tr("Directions") else it.label }, { filter = it })
   Gap(10)
-  if (!keeping) SkinHelp(spec, "History isn't being kept. Turn it on in Settings > Privacy > Keep search history.")
+  if (!keeping) SkinHelp(spec, tr("History isn't being kept. Turn it on in Settings > Privacy > Keep search history."))
   val shown = entries.filter { filter == null || it.kind == filter }
   WorldPanel(spec, Modifier.fillMaxWidth()) {
-    if (shown.isEmpty()) SkinText("Nothing here yet. Searches, places you look at and places you get directions to show up here.", spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
+    if (shown.isEmpty()) SkinText(tr("Nothing here yet. Searches, places you look at and places you get directions to show up here."), spec.body, 15.sp, spec.sub, Modifier.padding(16.dp), maxLines = 3)
     shown.take(120).forEachIndexed { i, e ->
       if (i > 0) SkinDivider(spec)
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -345,7 +349,7 @@ private fun HistoryTab(spec: SkinSpec, here: GeographicCoordinate?, onChoose: (P
               trailing = place?.let { p -> here?.let { formatDistance(distanceMeters(it, p.coordinate)) } },
           )
         }
-        WorldAction(spec, GameIcon.CLOSE, "Remove from history", { AppModule.history.remove(e) })
+        WorldAction(spec, GameIcon.CLOSE, tr("Remove from history"), { AppModule.history.remove(e) })
       }
     }
   }
@@ -353,7 +357,7 @@ private fun HistoryTab(spec: SkinSpec, here: GeographicCoordinate?, onChoose: (P
     Gap(10)
     SkinSecondaryButton(
         spec,
-        if (clearing) "Tap again to clear all history" else "Clear all history",
+        if (clearing) tr("Tap again to clear all history") else tr("Clear all history"),
         {
           if (clearing) {
             AppModule.history.clear()

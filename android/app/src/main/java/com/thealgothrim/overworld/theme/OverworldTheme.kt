@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.theme
 
+import com.thealgothrim.overworld.lang.Lang
+import com.thealgothrim.overworld.lang.tr
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
@@ -166,10 +168,13 @@ data class MapDetails(
 }
 
 /** The time-of-day setting for themes with day and night palettes. A saved "DUSK" (before 3 Dec) reads as Auto. */
-enum class MapTime(val label: String) {
+enum class MapTime(private val en: String) {
   AUTO("Auto"),
   DAY("Day"),
   NIGHT("Night");
+
+  val label: String
+    get() = tr(en)
 
   /** The palette to use, given what the sun says ([bySun]): null is the day palette. */
   fun variant(bySun: String?): String? =
@@ -231,11 +236,11 @@ class ThemeStore(context: Context) {
   /** The route colours [theme] offers as swatches, first the main one. */
   fun routeLooks(theme: OverworldTheme): List<RouteLook> {
     val base = byId(theme.id)
-    return ROUTE_COLOURS[theme.id].orEmpty().mapIndexed { i, c -> withRoute(base, i).let { RouteLook(c.name, it.routeLine, it.routeCasing, base.page) } }
+    return ROUTE_COLOURS[theme.id].orEmpty().mapIndexed { i, c -> withRoute(base, i).let { RouteLook(tr(c.name), it.routeLine, it.routeCasing, base.page) } }
   }
 
   /** The route colours [theme] offers, first the main one; empty when it has only one. */
-  fun routeColours(theme: OverworldTheme): List<String> = ROUTE_COLOURS[theme.id]?.map { it.name }.orEmpty()
+  fun routeColours(theme: OverworldTheme): List<String> = ROUTE_COLOURS[theme.id]?.map { tr(it.name) }.orEmpty()
 
   private val _routeColour = MutableStateFlow(0)
   /** Bumps when a route colour changes, so Settings reads [routeColourOf] again. */
@@ -517,6 +522,10 @@ class ThemeStore(context: Context) {
 object StyleCache {
   private val cache = ConcurrentHashMap<String, String>()
 
+  /** Names on the map in [lang] where OpenStreetMap has them ("Köln", "Roma"), then as in English. */
+  internal fun localNames(json: String, lang: String): String =
+      if (lang == "en") json else json.replace("""["get","name_en"]""", """["get","name:$lang"],["get","name_en"]""")
+
   /**
    * [trafficTiles]: set when the live-traffic layer is on (see TrafficService.flowTilesUrl): Google's
    * traffic above the roads and below the route, amber where roads are slower than usual, red where
@@ -535,10 +544,12 @@ object StyleCache {
       places: Boolean = true,
       names: Boolean = false,
   ): String {
-    val asset = theme.styleAsset(car, variant)
+    val file = theme.styleAsset(car, variant)
+    val lang = Lang.tag
+    val asset = if (lang == "en") file else "$file@$lang"
     val base =
         cache.getOrPut(asset) {
-          val json = context.assets.open(asset).bufferedReader().use { it.readText() }
+          val json = localNames(context.assets.open(file).bufferedReader().use { it.readText() }, lang)
           val localSprite = runCatching { context.assets.list("sprites-local")?.isNotEmpty() == true }.getOrDefault(false)
           if (localSprite) json.replace("asset://sprites/overworld", "asset://sprites-local/overworld") else json
         }

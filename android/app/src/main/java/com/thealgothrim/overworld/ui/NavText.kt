@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.shownName
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.shownInstruction
 import com.stadiamaps.ferrostar.core.NavigationUiState
 import kotlin.math.atan2
@@ -13,47 +15,52 @@ import uniffi.ferrostar.VisualInstructionContent
 
 /** Turns Ferrostar's maneuver data into a game-style help-text sentence. */
 internal fun turnSentence(uiState: NavigationUiState, destination: String?): String {
-  val content = uiState.shownInstruction?.primaryContent ?: return "Follow the route."
+  val content = uiState.shownInstruction?.primaryContent ?: return tr("Follow the route.")
   // Named roads come through as the road name; unnamed ones as a sentence ("Bear left.").
   val road = content.text.trim().takeUnless { it.endsWith(".") }.orEmpty()
   val type = content.maneuverType?.name.orEmpty()
   val mod = content.maneuverModifier?.name.orEmpty()
-  val side = when { "LEFT" in mod -> "left"; "RIGHT" in mod -> "right"; else -> "" }
   val dist = uiState.progress?.distanceToNextManeuver?.let(::formatDistance)
   if (type == "ARRIVE") {
-    val where = destination?.takeIf { it.isNotBlank() } ?: road.ifBlank { "your destination" }
-    return if (dist != null) "In $dist, arrive at $where." else "Arrive at $where."
+    val where = destination?.takeIf { it.isNotBlank() }?.let(::shownName) ?: road.ifBlank { tr("your destination") }
+    return if (dist != null) tr("In {0}, arrive at {1}.", dist, where) else tr("Arrive at {0}.", where)
   }
-  val verb =
-      when (type) {
-        "DEPART" -> "head out"
-        "MERGE" -> "merge"
-        "ON_RAMP" -> "take the ramp"
-        "OFF_RAMP" -> "take the exit"
-        "FORK" -> "keep $side"
-        "ROUNDABOUT", "ROTARY", "ROUNDABOUT_TURN" -> "at the roundabout, take the exit"
-        "END_OF_ROAD" -> "turn $side"
-        "CONTINUE", "NEW_NAME" -> if (mod.startsWith("SLIGHT")) "keep $side" else "continue"
-        else ->
-            when {
-              mod == "U_TURN" -> "make a U-turn"
-              mod.startsWith("SLIGHT") -> "bear $side"
-              mod.startsWith("SHARP") -> "turn sharp $side"
-              side.isNotEmpty() -> "turn $side"
-              else -> "continue straight"
-            }
-      }.trim()
-  val onto = if (road.isNotBlank()) " onto $road" else ""
-  return if (dist != null) "In $dist, $verb$onto." else "${verb.replaceFirstChar { it.uppercase() }}$onto."
+  val move = tr(turnWords(type, mod)).let { if (road.isBlank()) it else tr("{0} onto {1}", it, road) }
+  return if (dist != null) tr("In {0}, {1}.", dist, move) else "${move.replaceFirstChar { it.uppercase() }}."
+}
+
+/** The move in English, the key to its words in the app's language: "turn left", "take the exit". */
+internal fun turnWords(type: String, mod: String): String {
+  val side = when { "LEFT" in mod -> "left"; "RIGHT" in mod -> "right"; else -> "" }
+  return when (type) {
+    "DEPART" -> "head out"
+    "MERGE" -> "merge"
+    "ON_RAMP" -> "take the ramp"
+    "OFF_RAMP" -> "take the exit"
+    "FORK" -> "keep $side"
+    "ROUNDABOUT", "ROTARY", "ROUNDABOUT_TURN" -> "at the roundabout, take the exit"
+    "END_OF_ROAD" -> "turn $side"
+    "CONTINUE", "NEW_NAME" -> if (mod.startsWith("SLIGHT")) "keep $side" else "continue"
+    else ->
+        when {
+          mod == "U_TURN" -> "make a U-turn"
+          mod.startsWith("SLIGHT") -> "bear $side"
+          mod.startsWith("SHARP") -> "turn sharp $side"
+          side.isNotEmpty() -> "turn $side"
+          else -> "continue straight"
+        }
+  }.trim()
 }
 
 /**
  * The move in two or three words, the way GTA VI's turn card names it ("Turn Right", "Off-Ramp
  * Right", from the game's driving footage).
  */
-internal fun viManeuver(content: VisualInstructionContent): String {
-  val type = content.maneuverType?.name.orEmpty()
-  val mod = content.maneuverModifier?.name.orEmpty()
+internal fun viManeuver(content: VisualInstructionContent): String =
+    tr(viWords(content.maneuverType?.name.orEmpty(), content.maneuverModifier?.name.orEmpty()))
+
+/** [viManeuver] in English, the key to its words in the app's language. */
+internal fun viWords(type: String, mod: String): String {
   val side = when { "LEFT" in mod -> "Left"; "RIGHT" in mod -> "Right"; else -> "" }
   fun sided(word: String) = if (side.isEmpty()) word else "$word $side"
   return when (type) {

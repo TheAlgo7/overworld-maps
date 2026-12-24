@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.Lang
+import com.thealgothrim.overworld.lang.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -43,7 +45,7 @@ import org.maplibre.spatialk.geojson.Point
 import uniffi.ferrostar.GeographicCoordinate
 
 /** The kinds the Index sorts places into, each with its world icon. */
-enum class IndexKind(val label: String, val icon: GameIcon, val classes: Set<String>) {
+enum class IndexKind(private val en: String, val icon: GameIcon, val classes: Set<String>) {
   FOOD("Food", GameIcon.FOOD, setOf("restaurant", "fast_food", "food_court", "cafe", "ice_cream", "bakery", "bar", "pub", "beer")),
   FUEL("Fuel", GameIcon.FUEL, setOf("fuel", "charging_station")),
   HEALTH("Health", GameIcon.HOSPITAL, setOf("hospital", "doctors", "clinic", "dentist", "pharmacy", "chemist")),
@@ -52,6 +54,9 @@ enum class IndexKind(val label: String, val icon: GameIcon, val classes: Set<Str
   PARKING("Parking", GameIcon.PARKING, setOf("parking")),
   TOILETS("Toilets", GameIcon.TOILET, setOf("toilets")),
   OTHER("Other", GameIcon.PIN, emptySet());
+
+  val label: String
+    get() = tr(en)
 
   companion object {
     fun of(cls: String?, sub: String?): IndexKind = entries.firstOrNull { k -> sub in k.classes || cls in k.classes } ?: OTHER
@@ -78,13 +83,14 @@ fun indexEntries(camera: CameraState, width: androidx.compose.ui.unit.Dp, height
   for (f in hits) {
     val props = f.properties ?: continue
     fun text(key: String) = (props[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
-    val name = text("name:en") ?: text("name_en") ?: text("name") ?: continue
+    val name = text("name:${Lang.tag}") ?: text("name:en") ?: text("name_en") ?: text("name") ?: continue
     val point = f.geometry as? Point ?: continue
     val at = GeographicCoordinate(point.latitude, point.longitude)
     if (!seen.add("$name@${"%.4f".format(at.lat)},${"%.4f".format(at.lng)}")) continue
     val cls = text("class")
     val sub = text("subclass")
-    val detail = (sub ?: cls)?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: "Place"
+    // OpenStreetMap's own word for it is English; other languages say the kind.
+    val detail = if (Lang.tag != "en") IndexKind.of(cls, sub).label else (sub ?: cls)?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: "Place"
     out += IndexEntry(Place(name, detail, at), IndexKind.of(cls, sub))
   }
   return if (here == null) out.sortedBy { it.place.name } else out.sortedBy { com.thealgothrim.overworld.traffic.metres(here, it.place.coordinate) }
@@ -112,15 +118,15 @@ fun MapIndexPanel(theme: OverworldTheme, camera: CameraState, here: GeographicCo
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
     ) {
       Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        SkinText(spec.title("Index"), spec.title, spec.titleSize(26.sp, 28.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
+        SkinText(spec.title(tr("Index")), spec.title, spec.titleSize(26.sp, 28.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing)
         SkinText(shown.size.toString(), spec.number, 18.sp, spec.sub)
-        WorldAction(spec, GameIcon.CLOSE, "Close index", onClose)
+        WorldAction(spec, GameIcon.CLOSE, tr("Close index"), onClose)
       }
       Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-        GameTabs(spec, listOf("All") + kinds.map { it.label }, tab, { selectedKind = kinds.getOrNull(it - 1)?.name }, scroll = true)
+        GameTabs(spec, listOf(tr("All")) + kinds.map { it.label }, tab, { selectedKind = kinds.getOrNull(it - 1)?.name }, scroll = true)
       }
       if (shown.isEmpty()) {
-        SkinHelp(spec, "No places on the map here. Zoom in and the map shows more, and so does this list.", Modifier.padding(horizontal = 12.dp))
+        SkinHelp(spec, tr("No places on the map here. Zoom in and the map shows more, and so does this list."), Modifier.padding(horizontal = 12.dp))
       }
       LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
         items(shown, key = { "${it.place.name}${it.place.coordinate.lat}${it.place.coordinate.lng}" }) { e ->

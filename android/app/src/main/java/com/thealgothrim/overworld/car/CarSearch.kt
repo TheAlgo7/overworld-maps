@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.car
 
+import com.thealgothrim.overworld.lang.tr
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
@@ -55,7 +56,7 @@ internal fun previewOrStop(carContext: CarContext, place: Place) {
   val vm = AppModule.viewModel
   if (vm.navigationUiState.value.isNavigating()) {
     vm.addStop(place) { ok ->
-      CarToast.makeText(carContext, if (ok) "Stopping at ${place.name} on the way" else "Couldn't find a route there", CarToast.LENGTH_LONG).show()
+      CarToast.makeText(carContext, if (ok) tr("Stopping at {0} on the way", place.name) else tr("Couldn't find a route there"), CarToast.LENGTH_LONG).show()
     }
   } else {
     vm.choose(place)
@@ -64,7 +65,7 @@ internal fun previewOrStop(carContext: CarContext, place: Place) {
   }
 }
 
-private fun Screen.placeRows(places: List<Place>, empty: String = "Nothing found", icon: GameIcon = GameIcon.PIN): ItemList = placeRows(places, empty, icon) { preview(it) }
+private fun Screen.placeRows(places: List<Place>, empty: String = tr("Nothing found"), icon: GameIcon = GameIcon.PIN): ItemList = placeRows(places, empty, icon) { preview(it) }
 
 /** The places as Android Auto rows, each with the world's [icon] (a pin, a fuel pump...). */
 private fun placeRows(places: List<Place>, empty: String, icon: GameIcon = GameIcon.PIN, onPick: (Place) -> Unit): ItemList {
@@ -138,11 +139,11 @@ class CarSearchScreen(carContext: CarContext, private val resultsOnMap: Boolean 
     val shown = results ?: if (query.isBlank()) AppModule.saved.state.value.recents.filter { it.name !in UNNAMED_PLACES } else null
     return SearchTemplate.Builder(callback)
         .setHeaderAction(Action.BACK)
-        .setSearchHint("Place, address or plus code")
+        .setSearchHint(tr("Place, address or plus code"))
         .setShowKeyboardByDefault(true)
         .apply {
           if (shown == null) setLoading(true)
-          else setItemList(placeRows(shown, empty = if (query.isBlank()) "Places you visit show here" else "Nothing found", icon = if (results == null) GameIcon.RECENT else GameIcon.PIN))
+          else setItemList(placeRows(shown, empty = if (query.isBlank()) tr("Places you visit show here") else tr("Nothing found"), icon = if (results == null) GameIcon.RECENT else GameIcon.PIN))
         }
         .build()
   }
@@ -157,13 +158,13 @@ class CarNearbyScreen(carContext: CarContext) : Screen(carContext) {
 internal fun nearbyGridTemplate(withBack: Boolean, onSearch: (() -> Unit)? = null, onSkip: (() -> Unit)? = null, onKind: (Nearby) -> Unit): GridTemplate {
   val grid = ItemList.Builder()
   // A stop already added: dropping it comes first (plans change).
-  onSkip?.let { grid.addItem(GridItem.Builder().setTitle("Skip stop").setImage(carIcon(GameIcon.CLOSE)).setOnClickListener(it).build()) }
+  onSkip?.let { grid.addItem(GridItem.Builder().setTitle(tr("Skip stop")).setImage(carIcon(GameIcon.CLOSE)).setOnClickListener(it).build()) }
   // On a trip: any place by name as a stop (a friend's address), before the kinds of place.
-  onSearch?.let { grid.addItem(GridItem.Builder().setTitle("Search").setImage(carIcon(GameIcon.SEARCH)).setOnClickListener(it).build()) }
+  onSearch?.let { grid.addItem(GridItem.Builder().setTitle(tr("Search")).setImage(carIcon(GameIcon.SEARCH)).setOnClickListener(it).build()) }
   Nearby.shown().forEach { kind ->
     grid.addItem(GridItem.Builder().setTitle(kind.label).setImage(carIcon(kind.icon)).setOnClickListener { onKind(kind) }.build())
   }
-  return GridTemplate.Builder().setTitle(if (onSearch != null) "Add a stop" else "Nearby").apply { if (withBack) setHeaderAction(Action.BACK) }.setSingleList(grid.build()).build()
+  return GridTemplate.Builder().setTitle(if (onSearch != null) tr("Add a stop") else tr("Nearby")).apply { if (withBack) setHeaderAction(Action.BACK) }.setSingleList(grid.build()).build()
 }
 
 /** The closest places of [kind] ([places] null while they load). Its own screen or a map panel. */
@@ -171,7 +172,7 @@ internal fun nearbyListTemplate(kind: Nearby, places: List<Place>?, withBack: Bo
     ListTemplate.Builder()
         .setTitle(kind.label)
         .apply { if (withBack) setHeaderAction(Action.BACK) }
-        .apply { places?.let { setSingleList(placeRows(it, "Nothing found", kind.icon, onPick)) } ?: setLoading(true) }
+        .apply { places?.let { setSingleList(placeRows(it, tr("Nothing found"), kind.icon, onPick)) } ?: setLoading(true) }
         .build()
 
 /** The closest places of one kind, nearest first. */

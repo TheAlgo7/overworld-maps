@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.search.samePlace
 
 import androidx.activity.compose.BackHandler
@@ -121,8 +122,8 @@ private fun CarRemoteBar(onRemote: () -> Unit) {
           .padding(horizontal = 12.dp, vertical = 6.dp),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    com.thealgothrim.overworld.ui.skin.SkinText("Android Auto is on", spec.body, 14.sp, spec.sub, Modifier.weight(1f), maxLines = 1)
-    com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, "Car remote", onRemote, icon = GameIcon.CAR)
+    com.thealgothrim.overworld.ui.skin.SkinText(tr("Android Auto is on"), spec.body, 14.sp, spec.sub, Modifier.weight(1f), maxLines = 1)
+    com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, tr("Car remote"), onRemote, icon = GameIcon.CAR)
   }
 }
 
@@ -476,8 +477,8 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                 onChoose = { place ->
                   addingStop = false
                   viewModel.onQueryChange("")
-                  notice = "Adding a stop at ${place.name}…"
-                  viewModel.addStop(place) { ok -> notice = if (ok) "Stop added: ${place.name}" else "Couldn't route via ${place.name}" }
+                  notice = tr("Adding a stop at {0}…", place.name)
+                  viewModel.addStop(place) { ok -> notice = if (ok) tr("Stop added: {0}", place.name) else tr("Couldn't route via {0}", place.name) }
                 },
                 onClear = {},
                 onDirections = {},
@@ -490,7 +491,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                 onNorthUp = northUp,
                 mapArea = mapArea,
                 metresPerDp = scale,
-                searchHint = "Add a stop on the way",
+                searchHint = tr("Add a stop on the way"),
             )
         navigating ->
             NavigationLayer(
@@ -512,7 +513,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                   addingStop = true
                 },
                 stop = stop?.name,
-                onSkipStop = { viewModel.skipStop { ok -> notice = if (ok) "Stop skipped" else "Couldn't skip the stop" } },
+                onSkipStop = { viewModel.skipStop { ok -> notice = if (ok) tr("Stop skipped") else tr("Couldn't skip the stop") } },
                 onBottomBlocked = { bottomBlocked = it },
                 onMapRoom = { mapRoom = it },
                 onSpeedBox = { speedBox = it },
@@ -622,17 +623,17 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
         ) {
           GameIconView(GameIcon.LOCATE, if (off) spec.accent else spec.sub, Modifier.size(16.dp))
           Spacer(Modifier.width(8.dp))
-          SkinText(if (off) "Location is off  ·  Turn on" else "No GPS signal", spec.body, 14.sp, spec.fg)
+          SkinText(if (off) tr("Location is off  ·  Turn on") else tr("No GPS signal"), spec.body, 14.sp, spec.fg)
         }
       }
     }
 
     val arrivedVisible = arrivedAt != null
     when (theme.skin) {
-      Skin.GTA -> GtaBigMessage(arrivedVisible, "ARRIVED", arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces())
-      Skin.GTA6 -> ViBigMessage(arrivedVisible, "Arrived", arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces())
-      Skin.RDR -> RdrBigMessage(arrivedVisible, "ARRIVED", arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces())
-      Skin.ALGO -> ViBigMessage(arrivedVisible, "Arrived", arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces(), look = com.thealgothrim.overworld.ui.algo.Algo.look)
+      Skin.GTA -> GtaBigMessage(arrivedVisible, tr("ARRIVED"), arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces())
+      Skin.GTA6 -> ViBigMessage(arrivedVisible, tr("Arrived"), arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces())
+      Skin.RDR -> RdrBigMessage(arrivedVisible, tr("ARRIVED"), arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces())
+      Skin.ALGO -> ViBigMessage(arrivedVisible, tr("Arrived"), arrivedAt.orEmpty(), Modifier.align(Alignment.Center).announces(), look = com.thealgothrim.overworld.ui.algo.Algo.look)
     }
 
     // A word that something started (an offline download), over the map for a few seconds.
@@ -652,11 +653,11 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
     CardMotion(carLeft && navigating && !overlay) {
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp).fillMaxWidth().instrument(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
-          SkinText("Android Auto closed", spec.body, 17.sp, spec.fg, Modifier.announces())
-          SkinText("The trip is still running on this phone. Keep navigating?", spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
+          SkinText(tr("Android Auto closed"), spec.body, 17.sp, spec.fg, Modifier.announces())
+          SkinText(tr("The trip is still running on this phone. Keep navigating?"), spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
           Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-            com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, "End trip", { viewModel.keepTripAfterCar(false) }, Modifier.weight(1f), GameIcon.CLOSE)
-            com.thealgothrim.overworld.ui.skin.SkinSecondaryButton(spec, "Keep going", { viewModel.keepTripAfterCar(true) }, Modifier.weight(1f), GameIcon.NAVIGATE)
+            com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, tr("End trip"), { viewModel.keepTripAfterCar(false) }, Modifier.weight(1f), GameIcon.CLOSE)
+            com.thealgothrim.overworld.ui.skin.SkinSecondaryButton(spec, tr("Keep going"), { viewModel.keepTripAfterCar(true) }, Modifier.weight(1f), GameIcon.NAVIGATE)
           }
         }
       }
@@ -715,10 +716,10 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
       val context = androidx.compose.ui.platform.LocalContext.current
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 96.dp).fillMaxWidth().instrument(spec).padding(horizontal = 16.dp, vertical = 14.dp)) {
-          SkinText("Overworld is free, with no ads.", spec.body, 17.sp, spec.fg)
-          SkinText("If it's earned its place in your car, you can support it. Nothing in the app changes either way.", spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
+          SkinText(tr("Overworld is free, with no ads."), spec.body, 17.sp, spec.fg)
+          SkinText(tr("If it's earned its place in your car, you can support it. Nothing in the app changes either way."), spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
           Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-            com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, "Support", {
+            com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, tr("Support"), {
               AppModule.prefs.answerSupport()
               askSupport = false
               runCatching {
@@ -728,7 +729,7 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
                 )
               }
             }, Modifier.weight(1f))
-            com.thealgothrim.overworld.ui.skin.SkinSecondaryButton(spec, "Not now", {
+            com.thealgothrim.overworld.ui.skin.SkinSecondaryButton(spec, tr("Not now"), {
               AppModule.prefs.answerSupport()
               askSupport = false
             })
@@ -784,16 +785,16 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
           Row(verticalAlignment = Alignment.CenterVertically) {
             GameIconView(GameIcon.STAR, spec.accent, Modifier.size(24.dp))
             Spacer(Modifier.width(10.dp))
-            SkinText("Rate Overworld on Google Play", spec.body, 17.sp, spec.fg, Modifier.weight(1f), maxLines = 2)
+            SkinText(tr("Rate Overworld on Google Play"), spec.body, 17.sp, spec.fg, Modifier.weight(1f), maxLines = 2)
           }
-          SkinText("A few words there help other drivers find it.", spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
+          SkinText(tr("A few words there help other drivers find it."), spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
           Row(Modifier.padding(top = 12.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-            com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, "Rate", {
+            com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, tr("Rate"), {
               AppModule.prefs.markRated()
               done()
               com.thealgothrim.overworld.prefs.ReviewAsk.openStorePage(context)
             }, Modifier.weight(1f))
-            com.thealgothrim.overworld.ui.skin.SkinSecondaryButton(spec, "Not now", { done() })
+            com.thealgothrim.overworld.ui.skin.SkinSecondaryButton(spec, tr("Not now"), { done() })
           }
         }
       }
@@ -808,8 +809,8 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
         ) {
           GameIconView(GameIcon.PARKING, spec.accent, Modifier.size(26.dp))
           Spacer(Modifier.width(12.dp))
-          SkinText("Save your parking?", spec.body, 16.sp, spec.fg, Modifier.weight(1f))
-          com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, "Save", {
+          SkinText(tr("Save your parking?"), spec.body, 16.sp, spec.fg, Modifier.weight(1f))
+          com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, tr("Save"), {
             viewModel.saveParking()
             offerParking = false
           })

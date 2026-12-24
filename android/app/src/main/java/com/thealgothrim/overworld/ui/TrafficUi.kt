@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -78,7 +79,7 @@ fun SkinSpec.trafficColor(eta: TrafficEta?): Color =
 fun trafficNote(eta: TrafficEta?): String? {
   val delay = eta?.delaySeconds ?: return null
   if (delay < 60) return null
-  return "+${formatDuration(delay)} of traffic"
+  return tr("+{0} of traffic", formatDuration(delay))
 }
 
 /** A line between the parts of one HUD card (turn, "Then", alert), like Google's turn card. */
@@ -106,13 +107,13 @@ fun HazardRow(spec: SkinSpec, hazard: HazardAhead, modifier: Modifier = Modifier
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
       val what =
           when (feature.kind) {
-            RoadFeatureKind.SPEED_CAMERA -> "Speed camera"
+            RoadFeatureKind.SPEED_CAMERA -> tr("Speed camera")
             // TomTom names the queue ("Stationary traffic", "Queuing traffic"); say that instead of
             // "Traffic jam" plus the same thing again underneath.
-            RoadFeatureKind.JAM -> feature.description?.takeIf { it.isNotBlank() && it.length < 28 } ?: "Traffic jam"
+            RoadFeatureKind.JAM -> feature.description?.takeIf { it.isNotBlank() && it.length < 28 } ?: tr("Traffic jam")
             else -> feature.kind.label
           }
-      SkinText("$what ahead", spec.body, textSize, spec.fg, Modifier.announces())
+      SkinText(tr("{0} ahead", what), spec.body, textSize, spec.fg, Modifier.announces())
       val delay = feature.delaySeconds.takeIf { it >= 60 }?.let { "+${formatDuration(it)}" }
       val limit = if (feature.kind == RoadFeatureKind.SPEED_CAMERA) feature.limit.longLabel() else null
       SkinText(listOfNotNull(formatDistance(hazard.distance), limit, delay).joinToString("  ·  "), spec.body, textSize * 0.8f, spec.sub)
@@ -426,7 +427,7 @@ fun com.thealgothrim.overworld.traffic.CameraLimit?.shortLabel(): String? = this
 /** A camera's limit in words: "limit 60", "limit likely 50", "limit unknown". */
 fun com.thealgothrim.overworld.traffic.CameraLimit?.longLabel(): String =
     when {
-      this?.kmh == null -> "limit unknown"
-      guessed -> "limit likely $kmh"
-      else -> "limit $kmh"
+      this?.kmh == null -> tr("limit unknown")
+      guessed -> tr("limit likely {0}", kmh)
+      else -> tr("limit {0}", kmh)
     }

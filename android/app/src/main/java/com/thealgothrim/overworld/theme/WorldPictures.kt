@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.theme
 
+import com.thealgothrim.overworld.lang.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -26,7 +27,7 @@ import org.maplibre.android.snapshotter.MapSnapshotter
 object WorldPictures {
   /** A famous [spot] in [city] (null: the capital's centre, from Natural Earth). */
   data class Spot(val spot: String?, val city: String, val lat: Double, val lon: Double) {
-    val caption: String get() = spot?.let { "$it, $city" } ?: city
+    val caption: String get() = tr(spot?.let { "$it, $city" } ?: city)
   }
 
   private val _pictures = MutableStateFlow<Map<String, Bitmap>>(emptyMap())

@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld
 
+import com.thealgothrim.overworld.lang.tr
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -53,7 +54,7 @@ class UpdateCheck(private val context: Context, private val http: OkHttpClient) 
           AppUpdateManagerFactory.create(context).appUpdateInfo.addOnSuccessListener { done.resume(it) }.addOnFailureListener { done.resumeWithException(it) }
         }
     if (info.updateAvailability() != UpdateAvailability.UPDATE_AVAILABLE) return null
-    return UpdateInfo("New version", "https://play.google.com/store/apps/details?id=${context.packageName}")
+    return UpdateInfo(tr("New version"), "https://play.google.com/store/apps/details?id=${context.packageName}")
   }
 
   private suspend fun fromGitHub(): UpdateInfo? =

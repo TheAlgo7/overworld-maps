@@ -1,5 +1,8 @@
 package com.thealgothrim.overworld
 
+import com.thealgothrim.overworld.lang.tr
+import com.thealgothrim.overworld.lang.AppLanguage
+import com.thealgothrim.overworld.lang.Lang
 import android.content.Context
 import kotlinx.coroutines.launch
 import android.speech.tts.TextToSpeech
@@ -73,6 +76,7 @@ object AppModule {
 
   fun init(context: Context) {
     if (!::appContext.isInitialized) appContext = context.applicationContext
+    Lang.init(appContext, prefs.language.value)
     GameFonts.init(appContext)
     com.thealgothrim.overworld.traffic.TomTomUsage.init(appContext)
     com.thealgothrim.overworld.traffic.GoogleTraffic.roads = { x, y -> tiles.roadsInTile(x, y) }
@@ -322,7 +326,7 @@ object AppModule {
   fun testSound() {
     com.thealgothrim.overworld.traffic.CameraChime.play(appContext)
     val gain = if (prefs.volume.value == com.thealgothrim.overworld.prefs.GuidanceVolume.SOFTER) 0.45f else 1f
-    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ say("In 300 metres, turn left.", gain = gain) }, 600)
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ say(tr("In 300 metres, turn left."), gain = gain) }, 600)
   }
 
   /** Starts the voice engine once; later calls (every phone or car screen start) do nothing. */
@@ -330,11 +334,30 @@ object AppModule {
     if (ttsObserver.tts == null) ttsObserver.start()
   }
 
-  /** Indian English when the phone has it, otherwise the default English voice. */
+  /** The voice engine has no voice for the app's language (Settings > Display > Language says so). */
+  val voiceMissing = androidx.compose.runtime.mutableStateOf(false)
+
+  /** Settings > Display > Language. The open screens redraw by themselves (see [Lang.tag]). */
+  fun setLanguage(choice: AppLanguage) {
+    prefs.setLanguage(choice)
+    languageChanged()
+  }
+
+  /** The choice, or the phone's own language, changed: the words, then the voice. */
+  fun languageChanged() {
+    Lang.use(prefs.language.value)
+    speakAppLanguage(ttsObserver.tts)
+  }
+
+  /** Indian English when the phone has it, otherwise the default English voice; German or Italian with the app. */
+  private fun speakAppLanguage(tts: TextToSpeech?) {
+    if (tts == null) return
+    val answer = tts.setLanguage(if (Lang.tag == "en") Locale.Builder().setLanguage("en").setRegion("IN").build() else Locale.forLanguageTag(Lang.region))
+    voiceMissing.value = Lang.tag != "en" && (answer == TextToSpeech.LANG_MISSING_DATA || answer == TextToSpeech.LANG_NOT_SUPPORTED)
+  }
+
   private object TtsVoice : AndroidTtsStatusListener {
-    override fun onTtsInitialized(tts: TextToSpeech?, status: Int) {
-      tts?.language = Locale.Builder().setLanguage("en").setRegion("IN").build()
-    }
+    override fun onTtsInitialized(tts: TextToSpeech?, status: Int) = speakAppLanguage(tts)
 
     override fun onTtsSpeakError(utteranceId: String, status: Int) {
       Log.e("Overworld", "TTS error $status for $utteranceId")

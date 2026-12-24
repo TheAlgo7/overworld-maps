@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.search
 
+import com.thealgothrim.overworld.lang.tr
 import android.content.Context
 import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,10 +10,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** What happened, as Google's Maps history filters name it. */
-enum class HistoryKind(val label: String) {
+enum class HistoryKind(private val en: String) {
   SEARCHED("Searched"),
   VIEWED("Viewed"),
-  DIRECTIONS("Got directions"),
+  DIRECTIONS("Got directions");
+
+  val label: String
+    get() = tr(en)
 }
 
 /** One thing in Maps history: a search typed ([text]), or a place looked at or driven to. */

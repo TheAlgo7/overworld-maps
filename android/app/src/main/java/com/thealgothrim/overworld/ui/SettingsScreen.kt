@@ -1,5 +1,8 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.AppLanguage
+import com.thealgothrim.overworld.lang.Lang
+import com.thealgothrim.overworld.lang.tr
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -87,18 +90,21 @@ private data class Setting(
  * The pause menu's tabs, one per group of Google Maps' settings (his pick, 8 Nov: seven tabs in a
  * row that slides sideways, like GTA V's pause menu).
  */
-private enum class SettingsTab(val label: String) {
+private enum class SettingsTab(private val en: String) {
   DISPLAY("Display"),
   NAVIGATION("Navigation"),
   VEHICLE("Vehicle"),
   PRIVACY("Privacy"),
   OFFLINE("Offline"),
   ALERTS("Alerts"),
-  ABOUT("About"),
+  ABOUT("About");
+
+  val label: String
+    get() = tr(en)
 }
 
 /** A switch's state in words: the games' menus say On and Off, no tick boxes (his 7 Nov ask). */
-private fun onOff(on: Boolean) = if (on) "On" else "Off"
+private fun onOff(on: Boolean) = if (on) tr("On") else tr("Off")
 
 private const val PRIVACY_URL = "https://overworld.thealgothrim.com/privacy"
 private const val SITE_URL = "https://overworld.thealgothrim.com"
@@ -157,10 +163,10 @@ fun SettingsScreen(
 
   fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
-  PauseMenuFrame(theme, "Settings", onClose, settings = true) {
+  PauseMenuFrame(theme, tr("Settings"), onClose, settings = true) {
     // A newer Overworld is out: above the tabs, so it's seen whichever tab is open.
     update?.let { u ->
-      Rows(theme.skin, listOf(Setting("Update available", "A newer Overworld is out. Tap to get it.", u.label) { AppModule.updates.open(u) }), selected, ::tap)
+      Rows(theme.skin, listOf(Setting(tr("Update available"), tr("A newer Overworld is out. Tap to get it."), u.label) { AppModule.updates.open(u) }), selected, ::tap)
       Spacer(Modifier.height(10.dp))
     }
     GameTabs(spec, SettingsTab.entries.map { it.label }, tab.ordinal, {
@@ -194,43 +200,43 @@ fun SettingsScreen(
         Rows(
             theme.skin,
             listOf(
-                Setting("Overworld", "Version ${BuildConfig.VERSION_NAME}. Free, no ads, no account. Made by The Algothrim.", BuildConfig.VERSION_NAME) {},
+                Setting("Overworld", tr("Version {0}. Free, no ads, no account. Made by The Algothrim.", BuildConfig.VERSION_NAME), BuildConfig.VERSION_NAME) {},
                 Setting(
-                    "Support Overworld",
-                    "Overworld is free, with no ads and no subscription, and stays that way. If you'd like to put something toward its running costs, the website has a page for it. " +
-                        "Nothing in the app changes either way. Tap again to open it in your browser.",
+                    tr("Support Overworld"),
+                    tr("Overworld is free, with no ads and no subscription, and stays that way. If you'd like to put something toward its running costs, the website has a page for it. ") +
+                        tr("Nothing in the app changes either way. Tap again to open it in your browser."),
                     confirm = true,
                 ) {
                   AppModule.prefs.answerSupport()
                   open(com.thealgothrim.overworld.prefs.SupportAsk.URL)
                 },
-                Setting("Rate Overworld", "Tell others what you think on Google Play. Tap again to open its page.", confirm = true) {
+                Setting(tr("Rate Overworld"), tr("Tell others what you think on Google Play. Tap again to open its page."), confirm = true) {
                   AppModule.prefs.markRated()
                   com.thealgothrim.overworld.prefs.ReviewAsk.openStorePage(context)
                 },
-                Setting("Show the tour again", "The first-run tour: the worlds, finding places, trips, Android Auto and the permissions.") {
+                Setting(tr("Show the tour again"), tr("The first-run tour: the worlds, finding places, trips, Android Auto and the permissions.")) {
                   onClose()
                   Intro.open.value = true
                 },
                 Setting(
-                    "Report a problem",
-                    "Tap again to email the developer what the app saw: your settings, its drive diary and where you drove in the last few hours, " +
-                        "with moments you marked on the car screen. Your email app opens with the files attached; take the track file off if you'd rather not share where you went. Nothing is sent until you press Send.",
+                    tr("Report a problem"),
+                    tr("Tap again to email the developer what the app saw: your settings, its drive diary and where you drove in the last few hours, ") +
+                        tr("with moments you marked on the car screen. Your email app opens with the files attached; take the track file off if you'd rather not share where you went. Nothing is sent until you press Send."),
                     confirm = true,
                 ) { com.thealgothrim.overworld.report.ProblemReport.send(context) },
                 Setting(
-                    "Terms of use",
-                    "Overworld is a fan-made map for personal use. Watch the road, follow road signs and the law over the app, and only touch the phone when it's safe. Routes, traffic and speed limits can be wrong or out of date. Game names and looks belong to their owners; Overworld isn't made or endorsed by them.",
+                    tr("Terms of use"),
+                    tr("Overworld is a fan-made map for personal use. Watch the road, follow road signs and the law over the app, and only touch the phone when it's safe. Routes, traffic and speed limits can be wrong or out of date. Game names and looks belong to their owners; Overworld isn't made or endorsed by them."),
                 ) {},
-                Setting("Privacy policy", "What Overworld keeps on this phone (saved places, history, Timeline) and what it asks map services. Tap again to open it.", confirm = true) { open(PRIVACY_URL) },
-                Setting("Open-source licences", "The open map data, fonts and libraries Overworld is built on, and their licences. Tap again to open them.", confirm = true) { open(NOTICES_URL) },
+                Setting(tr("Privacy policy"), tr("What Overworld keeps on this phone (saved places, history, Timeline) and what it asks map services. Tap again to open it."), confirm = true) { open(PRIVACY_URL) },
+                Setting(tr("Open-source licences"), tr("The open map data, fonts and libraries Overworld is built on, and their licences. Tap again to open them."), confirm = true) { open(NOTICES_URL) },
                 Setting(
-                    "Map data and credits",
-                    "Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap, routing by Valhalla (FOSSGIS), search by Google Maps and Photon (komoot), traffic lights from Valhalla, speed cameras from OpenStreetMap (a weekly file for India from Geofabrik's extract, Overpass elsewhere), Red Dead's contour lines and GTA VI's hill shading from Terrain Tiles (Mapzen, on AWS; SRTM, USGS), sea depth from Open Waters: Seascape (CC BY 4.0, not for navigation), navigation by Ferrostar (Stadia Maps)." +
-                        if (live) " Live traffic and travel times by Google Maps." else " Live traffic is off: it comes from Google, with Google routes and search on.",
+                    tr("Map data and credits"),
+                    tr("Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap, routing by Valhalla (FOSSGIS), search by Google Maps and Photon (komoot), traffic lights from Valhalla, speed cameras from OpenStreetMap (a weekly file for India from Geofabrik's extract, Overpass elsewhere), Red Dead's contour lines and GTA VI's hill shading from Terrain Tiles (Mapzen, on AWS; SRTM, USGS), sea depth from Open Waters: Seascape (CC BY 4.0, not for navigation), navigation by Ferrostar (Stadia Maps).") +
+                        if (live) tr(" Live traffic and travel times by Google Maps.") else tr(" Live traffic is off: it comes from Google, with Google routes and search on."),
                 ) {},
-                Setting("Website", "overworld.thealgothrim.com: guides, the worlds, what's new. Tap again to open it.", confirm = true) { open(SITE_URL) },
-                Setting("Test drive", "Simulates the trip along the route instead of using GPS. For trying things out without driving.", onOff(testDrive)) { onTestDrive(!testDrive) },
+                Setting(tr("Website"), tr("overworld.thealgothrim.com: guides, the worlds, what's new. Tap again to open it."), confirm = true) { open(SITE_URL) },
+                Setting(tr("Test drive"), tr("Simulates the trip along the route instead of using GPS. For trying things out without driving."), onOff(testDrive)) { onTestDrive(!testDrive) },
             ),
             selected,
             ::tap,
@@ -265,24 +271,30 @@ private fun DisplayTab(phoneTheme: OverworldTheme, spec: SkinSpec, selected: Str
   val variant = if (car) carVariant else phoneVariant
   val setDetails: (com.thealgothrim.overworld.theme.MapDetails) -> Unit = { if (car) store.setCarDetails(it) else store.setDetails(it) }
   val live = AppModule.traffic.hasLiveTraffic
-  if (carOn && linked) SkinHelp(spec, "Android Auto is on. Changes here show on the car screen too.")
+  if (carOn && linked) SkinHelp(spec, tr("Android Auto is on. Changes here show on the car screen too."))
   if (carOn && !linked) {
-    SkinHelp(spec, "Android Auto is on. Change the look of:")
+    SkinHelp(spec, tr("Android Auto is on. Change the look of:"))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      ChoiceChip(spec, "Car screen", forCar, { forCar = true }, Modifier.weight(1f), GameIcon.CAR)
-      ChoiceChip(spec, "This phone", !forCar, { forCar = false }, Modifier.weight(1f), GameIcon.LAYERS)
+      ChoiceChip(spec, tr("Car screen"), forCar, { forCar = true }, Modifier.weight(1f), GameIcon.CAR)
+      ChoiceChip(spec, tr("This phone"), !forCar, { forCar = false }, Modifier.weight(1f), GameIcon.LAYERS)
     }
   }
+  // The app's own language, apart from the phone's; the same on the car screen.
+  val language by AppModule.prefs.language.collectAsState()
+  SkinSectionTitle(spec, tr("Language"))
+  Gap(6)
+  ChoiceRow(spec, AppLanguage.entries, language, { it.label }, { AppModule.setLanguage(it) })
+  if (AppModule.voiceMissing.value) SkinHelp(spec, tr("This phone has no voice for this language yet. Add it in Android's text-to-speech settings, or turns are read in another voice."))
   // Four groups, each under its own heading (his 23 Nov "not cluttered"): the world, what the map
   // shows, the route, the app icon. Distance units went to Navigation, beside the speedometer.
-  SkinSectionTitle(spec, "World")
+  SkinSectionTitle(spec, tr("World"))
   Gap(6)
   ThemeGrid(spec, theme.id, gap = 10.dp) { if (car) store.selectCar(it) else WorldSwitch.select(it) }
   if (theme.timeOfDay) {
     Gap(6)
-    val now = (variant ?: "day").replaceFirstChar { it.uppercase() }
-    val auto = if (car) "with the car's day and night" else "by the sun"
-    LabeledChoices(spec, if (mapTime == com.thealgothrim.overworld.theme.MapTime.AUTO) "Time of day: $auto, $now now" else "Time of day", com.thealgothrim.overworld.theme.MapTime.entries, mapTime, { it.label }) {
+    val now = tr((variant ?: "day").replaceFirstChar { it.uppercase() })
+    val auto = if (car) tr("with the car's day and night") else tr("by the sun")
+    LabeledChoices(spec, if (mapTime == com.thealgothrim.overworld.theme.MapTime.AUTO) tr("Time of day: {0}, {1} now", auto, now) else tr("Time of day"), com.thealgothrim.overworld.theme.MapTime.entries, mapTime, { it.label }) {
       if (car) store.setCarMapTime(it) else store.setMapTime(it)
     }
   }
@@ -290,21 +302,21 @@ private fun DisplayTab(phoneTheme: OverworldTheme, spec: SkinSpec, selected: Str
   val looks = store.routeLooks(theme)
   if (looks.size > 1) {
     store.routeColourChanged.collectAsState().value
-    SkinSectionTitle(spec, "Route colour")
+    SkinSectionTitle(spec, tr("Route colour"))
     Gap(6)
     RouteSwatches(spec, looks, store.routeColourOf(theme), compact = true) { store.setRouteColour(theme, it) }
   }
-  SkinSectionTitle(spec, "On the map")
+  SkinSectionTitle(spec, tr("On the map"))
   Rows(
       phoneTheme.skin,
       listOfNotNull(
-          Setting("Place icons", "The game's shop, food and petrol icons on the map. Tap one there to go to it.", onOff(details.placeIcons)) { setDetails(details.copy(placeIcons = !details.placeIcons)) },
-          Setting("Place names", "Towns, cities and areas by name. Red Dead's map always has them.", onOff(details.placeNames)) { setDetails(details.copy(placeNames = !details.placeNames)) },
-          if (theme.buildings3d) Setting("3D buildings", "Buildings stand up like on the GTA VI minimap. Off lays them flat, which is lighter work for the phone.", onOff(details.buildings3d)) { setDetails(details.copy(buildings3d = !details.buildings3d)) } else null,
-          Setting("Traffic lights", "Signals along your route, from OpenStreetMap.", onOff(details.signals)) { setDetails(details.copy(signals = !details.signals)) },
-          Setting("North marker", "The N at the map's edge (Red Dead: its N, E, S and W). Off if it distracts you.", onOff(details.north)) { setDetails(details.copy(north = !details.north)) },
-          if (AppModule.traffic.hasIncidents) Setting("Incidents", "Accidents, road works, closures and jams, with alerts ahead.", onOff(details.incidents)) { setDetails(details.copy(incidents = !details.incidents)) } else null,
-          if (live) Setting("Traffic on every road", "Your route always shows its own traffic. This colours all roads: amber slow, red jammed.", onOff(details.traffic)) { setDetails(details.copy(traffic = !details.traffic)) } else null,
+          Setting(tr("Place icons"), tr("The game's shop, food and petrol icons on the map. Tap one there to go to it."), onOff(details.placeIcons)) { setDetails(details.copy(placeIcons = !details.placeIcons)) },
+          Setting(tr("Place names"), tr("Towns, cities and areas by name. Red Dead's map always has them."), onOff(details.placeNames)) { setDetails(details.copy(placeNames = !details.placeNames)) },
+          if (theme.buildings3d) Setting(tr("3D buildings"), tr("Buildings stand up like on the GTA VI minimap. Off lays them flat, which is lighter work for the phone."), onOff(details.buildings3d)) { setDetails(details.copy(buildings3d = !details.buildings3d)) } else null,
+          Setting(tr("Traffic lights"), tr("Signals along your route, from OpenStreetMap."), onOff(details.signals)) { setDetails(details.copy(signals = !details.signals)) },
+          Setting(tr("North marker"), tr("The N at the map's edge (Red Dead: its N, E, S and W). Off if it distracts you."), onOff(details.north)) { setDetails(details.copy(north = !details.north)) },
+          if (AppModule.traffic.hasIncidents) Setting(tr("Incidents"), tr("Accidents, road works, closures and jams, with alerts ahead."), onOff(details.incidents)) { setDetails(details.copy(incidents = !details.incidents)) } else null,
+          if (live) Setting(tr("Traffic on every road"), tr("Your route always shows its own traffic. This colours all roads: amber slow, red jammed."), onOff(details.traffic)) { setDetails(details.copy(traffic = !details.traffic)) } else null,
       ),
       selected,
       tap,
@@ -333,24 +345,24 @@ private fun DisplayTab(phoneTheme: OverworldTheme, spec: SkinSpec, selected: Str
       icons.pick(it, phoneTheme.id)
     }
   }
-  SkinSectionTitle(spec, "App icon")
+  SkinSectionTitle(spec, tr("App icon"))
   Gap(6)
-  AppIconRow(spec, AppIcon.entries.filter { it.world == null }, iconNow, km, owned, "in any world", unlocking, prices, pick, locked)
+  AppIconRow(spec, AppIcon.entries.filter { it.world == null }, iconNow, km, owned, tr("in any world"), unlocking, prices, pick, locked)
   Gap(12)
   ChoiceRow(spec, AppIcon.ROWS.filterNotNull(), iconWorld, worldName, onPick = { iconWorld = it }, sameSize = true)
   Gap(10)
-  AppIconRow(spec, AppIcon.entries.filter { it.world == iconWorld }, iconNow, km, owned, "in ${worldName(iconWorld)}", unlocking, prices, pick, locked)
+  AppIconRow(spec, AppIcon.entries.filter { it.world == iconWorld }, iconNow, km, owned, tr("in {0}", worldName(iconWorld)), unlocking, prices, pick, locked)
   Gap(4)
   Rows(
       phoneTheme.skin,
       listOf(
           Setting(
-              "Icon follows the world",
-              "On: picking a world switches the app's icon to that world's, the one you picked for it. Off: the icon stays as picked above. " +
-                  "The new icon shows once you leave the app, and waits until a trip ends.",
+              tr("Icon follows the world"),
+              tr("On: picking a world switches the app's icon to that world's, the one you picked for it. Off: the icon stays as picked above. ") +
+                  tr("The new icon shows once you leave the app, and waits until a trip ends."),
               onOff(iconChoice.followsWorld),
           ) { icons.setFollowsWorld(!iconChoice.followsWorld, phoneTheme.id) },
-          Setting(CODE_ROW, "A giveaway code, or a Google Play promo code. Type it below.") {},
+          Setting(CODE_ROW, tr("A giveaway code, or a Google Play promo code. Type it below.")) {},
       ),
       selected,
       tap,
@@ -358,7 +370,7 @@ private fun DisplayTab(phoneTheme: OverworldTheme, spec: SkinSpec, selected: Str
   Unfold(selected == CODE_ROW) { CodeBox(spec) }
 }
 
-private const val CODE_ROW = "Have a code?"
+private val CODE_ROW get() = tr("Have a code?")
 
 /**
  * One icon set, five to a row, with the kilometres that count for it and the next icon they unlock
@@ -404,10 +416,10 @@ private fun AppIconRow(
   val driven = row.first().driven(km)
   val earlier = if (row.first().world == null) (km[com.thealgothrim.overworld.WorldOdometer.EARLIER] ?: 0.0).toInt() else 0
   val done =
-      "%,d km driven ${if (row.first().world == null) "in all worlds" else "here"}".format(driven.toInt()) +
-          if (earlier > 0) ", %,d of them from your Timeline".format(earlier) else ""
+      (if (row.first().world == null) tr("{0} km driven in all worlds", grouped(driven.toInt())) else tr("{0} km driven here", grouped(driven.toInt()))) +
+          if (earlier > 0) tr(", {0} of them from your Timeline", grouped(earlier)) else ""
   val next = row.filter { !it.unlocked(km, owned) }.minByOrNull { it.tier }
-  SkinText(if (next == null) "$done. All unlocked." else "$done. ${next.label} at %,d km.".format(next.unlockKm!!.toInt()), spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = 2)
+  SkinText(if (next == null) tr("{0}. All unlocked.", done) else tr("{0}. {1} at {2} km.", done, next.label, grouped(next.unlockKm!!.toInt())), spec.body, 13.sp, spec.sub, Modifier.padding(start = 2.dp), maxLines = 2)
 }
 
 /**
@@ -422,7 +434,7 @@ private fun UnlockPanel(spec: SkinSpec, icon: AppIcon, km: Map<String, Double>, 
   val product = com.thealgothrim.overworld.IconProducts.of(icon)
   val price = product?.let { prices[it] }
   val allPrice = prices[com.thealgothrim.overworld.IconProducts.ALL]?.takeIf { owned.size < AppIcon.entries.count { it.tier > 0 } }
-  val buy = { p: String -> if (activity == null || !AppModule.iconShop.buy(activity, p)) android.widget.Toast.makeText(context, "Google Play couldn't open. Try again in a moment.", android.widget.Toast.LENGTH_SHORT).show() }
+  val buy = { p: String -> if (activity == null || !AppModule.iconShop.buy(activity, p)) android.widget.Toast.makeText(context, tr("Google Play couldn't open. Try again in a moment."), android.widget.Toast.LENGTH_SHORT).show() }
   Column(
       Modifier.padding(top = 10.dp)
           .fillMaxWidth()
@@ -432,20 +444,20 @@ private fun UnlockPanel(spec: SkinSpec, icon: AppIcon, km: Map<String, Double>, 
   ) {
     SkinText(icon.label, spec.body, 17.sp, spec.fg)
     SkinText(
-        "Drive ${"%,d".format(more.toInt())} km more $where and it unlocks for free." + if (price != null) " Or have it now." else "",
+        tr("Drive {0} km more {1} and it unlocks for free.", grouped(more.toInt()), where) + if (price != null) tr(" Or have it now.") else "",
         spec.body, 14.sp, spec.sub, Modifier.padding(top = 2.dp), maxLines = 3,
     )
     if (price != null && product != null) {
       // Stacked, full width: side by side, Red Dead's wide letters cut the price off.
       Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SkinPrimaryButton(spec, "Unlock for $price", { buy(product) }, Modifier.fillMaxWidth())
-        allPrice?.let { SkinSecondaryButton(spec, "Every icon for $it", { buy(com.thealgothrim.overworld.IconProducts.ALL) }, Modifier.fillMaxWidth()) }
+        SkinPrimaryButton(spec, tr("Unlock for {0}", price), { buy(product) }, Modifier.fillMaxWidth())
+        allPrice?.let { SkinSecondaryButton(spec, tr("Every icon for {0}", it), { buy(com.thealgothrim.overworld.IconProducts.ALL) }, Modifier.fillMaxWidth()) }
       }
-      SkinText("A one-time purchase through Google Play, yours on any phone you sign in to. It helps keep Overworld free, with no ads.", spec.body, 12.sp, spec.sub, Modifier.padding(top = 8.dp), maxLines = 3)
+      SkinText(tr("A one-time purchase through Google Play, yours on any phone you sign in to. It helps keep Overworld free, with no ads."), spec.body, 12.sp, spec.sub, Modifier.padding(top = 8.dp), maxLines = 3)
     } else if (!AppModule.iconShop.fromPlay) {
       // Only off Play: on the Play copy with no prices (sales not open yet, or Play unreachable) the
       // line read as if it were the wrong copy (18 Dec).
-      SkinText("Unlocking early works in Overworld from Google Play.", spec.body, 12.sp, spec.sub, Modifier.padding(top = 6.dp), maxLines = 2)
+      SkinText(tr("Unlocking early works in Overworld from Google Play."), spec.body, 12.sp, spec.sub, Modifier.padding(top = 6.dp), maxLines = 2)
     }
   }
 }
@@ -468,7 +480,7 @@ private fun CodeBox(spec: SkinSpec) {
     if (!com.thealgothrim.overworld.IconCodes.looksLikeOurs(typed)) {
       val url = "https://play.google.com/redeem?code=" + android.net.Uri.encode(typed)
       runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-          .onSuccess { say("Finish in Google Play. The icon unlocks when you're back.") }
+          .onSuccess { say(tr("Finish in Google Play. The icon unlocks when you're back.")) }
       return
     }
     checking = true
@@ -476,9 +488,9 @@ private fun CodeBox(spec: SkinSpec) {
       val got = AppModule.iconCodes.redeem(typed)
       checking = false
       when {
-        got == null -> say("That code didn't work. Check it and try again.")
-        com.thealgothrim.overworld.IconCodes.EVERY in got -> { code = ""; say("Every icon is unlocked.") }
-        else -> { code = ""; say("Unlocked: " + got.mapNotNull { AppIcon.byId(it)?.label }.joinToString(", ") + ".") }
+        got == null -> say(tr("That code didn't work. Check it and try again."))
+        com.thealgothrim.overworld.IconCodes.EVERY in got -> { code = ""; say(tr("Every icon is unlocked.")) }
+        else -> { code = ""; say(tr("Unlocked: ") + got.mapNotNull { AppIcon.byId(it)?.label }.joinToString(", ") + ".") }
       }
     }
   }
@@ -495,9 +507,9 @@ private fun CodeBox(spec: SkinSpec) {
           .onFocusChanged { focused = it.hasFocus },
       horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
   ) {
-    SkinField(spec, code, { code = it }, "Code", Modifier.weight(1f))
+    SkinField(spec, code, { code = it }, tr("Code"), Modifier.weight(1f))
     // Fixed share so the field doesn't jump when the label flips to "Checking".
-    SkinPrimaryButton(spec, if (checking) "Checking" else "Redeem", { redeem() }, Modifier.weight(0.62f))
+    SkinPrimaryButton(spec, if (checking) tr("Checking") else tr("Redeem"), { redeem() }, Modifier.weight(0.62f))
   }
 }
 
@@ -520,49 +532,49 @@ private fun NavigationTab(theme: OverworldTheme, spec: SkinSpec, uiState: Naviga
   val level = when { !muted -> VoiceLevel.ON; cameraBeep -> VoiceLevel.ALERTS; else -> VoiceLevel.MUTED }
   // Three groups like Display (his 23 Nov "not cluttered"): what it says, which way it goes, what
   // the screen shows.
-  SkinSectionTitle(spec, "Voice")
+  SkinSectionTitle(spec, tr("Voice"))
   Gap(6)
-  LabeledChoices(spec, "Spoken directions", VoiceLevel.entries, level, { it.label }) { l ->
+  LabeledChoices(spec, tr("Spoken directions"), VoiceLevel.entries, level, { it.label }) { l ->
     val wantVoice = l == VoiceLevel.ON
     if (wantVoice == muted) onMute()
     vm.setCameraBeep(l != VoiceLevel.MUTED)
   }
-  LabeledChoices(spec, "Guidance volume", GuidanceVolume.entries, volume, { it.label }) { prefs.setVolume(it) }
-  Rows(theme.skin, listOf(Setting("Play test sound", "The camera beep, then a turn in the voice, at the volume above.") { AppModule.testSound() }), selected, tap)
-  SkinSectionTitle(spec, "Route")
+  LabeledChoices(spec, tr("Guidance volume"), GuidanceVolume.entries, volume, { it.label }) { prefs.setVolume(it) }
+  Rows(theme.skin, listOf(Setting(tr("Play test sound"), tr("The camera beep, then a turn in the voice, at the volume above.")) { AppModule.testSound() }), selected, tap)
+  SkinSectionTitle(spec, tr("Route"))
   Column(Modifier.fillMaxWidth()) {
-    SkinHelp(spec, "Kept off unless there's no other way.")
+    SkinHelp(spec, tr("Kept off unless there's no other way."))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      ChoiceChip(spec, "No tolls", avoidTolls, { prefs.setAvoidTolls(!avoidTolls) }, Modifier.weight(1f))
-      ChoiceChip(spec, "No highways", avoidHighways, { prefs.setAvoidHighways(!avoidHighways) }, Modifier.weight(1f))
-      ChoiceChip(spec, "No ferries", avoidFerries, { prefs.setAvoidFerries(!avoidFerries) }, Modifier.weight(1f))
+      ChoiceChip(spec, tr("No tolls"), avoidTolls, { prefs.setAvoidTolls(!avoidTolls) }, Modifier.weight(1f))
+      ChoiceChip(spec, tr("No highways"), avoidHighways, { prefs.setAvoidHighways(!avoidHighways) }, Modifier.weight(1f))
+      ChoiceChip(spec, tr("No ferries"), avoidFerries, { prefs.setAvoidFerries(!avoidFerries) }, Modifier.weight(1f))
     }
   }
   Gap(6)
   Rows(
       theme.skin,
       listOf(
-          Setting("Fuel-efficient routes", "Of two routes about as quick (within 5% or two minutes), take the shorter one: less road, less fuel.", onOff(fuelSaver)) { prefs.setFuelSaver(!fuelSaver) },
+          Setting(tr("Fuel-efficient routes"), tr("Of two routes about as quick (within 5% or two minutes), take the shorter one: less road, less fuel."), onOff(fuelSaver)) { prefs.setFuelSaver(!fuelSaver) },
           Setting(
-              "Google routes and search",
-              if (useGoogle) "Routes, traffic times and place search come from Google Maps, laid onto the game map. Off uses only open map data."
-              else "Only open map data: OpenStreetMap routes and search, and no live traffic.",
+              tr("Google routes and search"),
+              if (useGoogle) tr("Routes, traffic times and place search come from Google Maps, laid onto the game map. Off uses only open map data.")
+              else tr("Only open map data: OpenStreetMap routes and search, and no live traffic."),
               onOff(useGoogle),
           ) { AppModule.themeStore.setUseGoogle(!useGoogle) },
       ),
       selected,
       tap,
   )
-  SkinSectionTitle(spec, "On screen")
+  SkinSectionTitle(spec, tr("On screen"))
   Gap(6)
   val units by prefs.units.collectAsState()
-  LabeledChoices(spec, "Distance units", Units.entries, units, { if (it == Units.AUTO) "Auto (${if (it.miles) "mi" else "km"})" else it.label }) { prefs.setUnits(it) }
+  LabeledChoices(spec, tr("Distance units"), Units.entries, units, { if (it == Units.AUTO) tr("Auto ({0})", if (it.miles) "mi" else "km") else it.label }) { prefs.setUnits(it) }
   Rows(
       theme.skin,
       listOf(
-          Setting("Speed limit sign", "The road's limit beside your speed, in the world's own sign.", onOff(showLimit)) { prefs.setShowLimit(!showLimit) },
-          Setting("Speedometer", "Your speed on the map while driving.", onOff(showSpeed)) { prefs.setShowSpeed(!showSpeed) },
-          Setting("Keep map north up", "The phone's map stays north up on a trip instead of turning with the road. The car screen always turns with the road.", onOff(northUp)) { prefs.setNorthUp(!northUp) },
+          Setting(tr("Speed limit sign"), tr("The road's limit beside your speed, in the world's own sign."), onOff(showLimit)) { prefs.setShowLimit(!showLimit) },
+          Setting(tr("Speedometer"), tr("Your speed on the map while driving."), onOff(showSpeed)) { prefs.setShowSpeed(!showSpeed) },
+          Setting(tr("Keep map north up"), tr("The phone's map stays north up on a trip instead of turning with the road. The car screen always turns with the road."), onOff(northUp)) { prefs.setNorthUp(!northUp) },
       ),
       selected,
       tap,
@@ -571,7 +583,6 @@ private fun NavigationTab(theme: OverworldTheme, spec: SkinSpec, uiState: Naviga
 }
 
 private val CAMERA_LIMITS = listOf<Int?>(null, 40, 50, 60, 70, 80, 100)
-private val PASSED_AT = java.time.format.DateTimeFormatter.ofPattern("d MMM, h:mm a", java.util.Locale.ENGLISH)
 
 /**
  * Where the cameras come from, and the cameras passed lately with their limits, so a wrong one is
@@ -586,33 +597,33 @@ private fun CameraSection(theme: OverworldTheme, spec: SkinSpec, selected: Strin
   val userLimits by book.userLimits.collectAsState()
   val marked by AppModule.cameras.all.collectAsState()
   val scope = androidx.compose.runtime.rememberCoroutineScope()
-  SkinSectionTitle(spec, "Speed cameras")
-  val asOf = info.date?.let { runCatching { java.time.LocalDate.parse(it).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)) }.getOrNull() }
+  SkinSectionTitle(spec, tr("Speed cameras"))
+  val asOf = info.date?.let { runCatching { java.time.LocalDate.parse(it).let(Lang::day) }.getOrNull() }
   SkinHelp(
       spec,
-      if (info.count > 0) "${"%,d".format(info.count)} cameras across India from OpenStreetMap${asOf?.let { ", as of $it" }.orEmpty()}. A new list comes every week, so new cameras show up as mappers add them."
-      else "Cameras come from OpenStreetMap as you drive.",
+      if (info.count > 0) tr("{0} cameras across India from OpenStreetMap{1}. A new list comes every week, so new cameras show up as mappers add them.", grouped(info.count), asOf?.let { tr(", as of {0}", it) }.orEmpty())
+      else tr("Cameras come from OpenStreetMap as you drive."),
   )
-  Rows(theme.skin, listOf(Setting("Check for new cameras", "Gets this week's list now, if there's a newer one.") { scope.launch { book.refresh(force = true) } }), selected, tap)
+  Rows(theme.skin, listOf(Setting(tr("Check for new cameras"), tr("Gets this week's list now, if there's a newer one.")) { scope.launch { book.refresh(force = true) } }), selected, tap)
   val zone = java.time.ZoneId.systemDefault()
   val items =
-      (passed.map { it.at to java.time.Instant.ofEpochMilli(it.time).atZone(zone).format(PASSED_AT).replace("AM", "am").replace("PM", "pm") } +
-              marked.map { it.at to "Marked by you" })
+      (passed.map { it.at to java.time.Instant.ofEpochMilli(it.time).atZone(zone).let { t -> "${Lang.day(t)}, ${Lang.clock(t)}" } } +
+              marked.map { it.at to tr("Marked by you") })
           .distinctBy { com.thealgothrim.overworld.traffic.CameraBook.key(it.first) }
           .take(12)
   if (items.isEmpty()) return
   Gap(6)
-  SkinHelp(spec, "Cameras you passed lately. If a limit is wrong, set the one the camera really checks; Map uses OpenStreetMap's.")
+  SkinHelp(spec, tr("Cameras you passed lately. If a limit is wrong, set the one the camera really checks; Map uses OpenStreetMap's."))
   items.forEach { (at, label) ->
     val map = book.at(at)?.let { com.thealgothrim.overworld.traffic.CameraBook.limitOf(it, null) }
     val says = when {
-      map?.kmh == null -> "map: no limit"
-      map.guessed -> "map: about ${map.kmh}"
-      else -> "map: ${map.kmh}"
+      map?.kmh == null -> tr("map: no limit")
+      map.guessed -> tr("map: about {0}", map.kmh)
+      else -> tr("map: {0}", map.kmh)
     }
-    LabeledChoices(spec, "$label  ·  $says", CAMERA_LIMITS, userLimits[com.thealgothrim.overworld.traffic.CameraBook.key(at)], { it?.toString() ?: "Map" }) { book.setLimit(at, it) }
+    LabeledChoices(spec, "$label  ·  $says", CAMERA_LIMITS, userLimits[com.thealgothrim.overworld.traffic.CameraBook.key(at)], { it?.toString() ?: tr("Map") }) { book.setLimit(at, it) }
   }
-  Rows(theme.skin, listOf(Setting("Clear this list", "Tap again to clear the cameras passed. Limits you set stay.", clears = true) { book.clearPassed() }), selected, tap)
+  Rows(theme.skin, listOf(Setting(tr("Clear this list"), tr("Tap again to clear the cameras passed. Limits you set stay."), clears = true) { book.clearPassed() }), selected, tap)
 }
 
 @Composable
@@ -625,49 +636,49 @@ private fun VehicleTab(theme: OverworldTheme, spec: SkinSpec, selected: String?,
   val carCamButton by store.carCamButton.collectAsState()
   val linkedAuto by store.linked.collectAsState()
   val (lockedReady, setUpLocked) = rememberLockedPhoneSetup()
-  SkinSectionTitle(spec, "Engine type")
+  SkinSectionTitle(spec, tr("Engine type"))
   Gap(6)
-  ChoiceRow(spec, EngineType.entries, engine, { if (it == EngineType.ELECTRIC) "EV" else it.label }, { prefs.setEngine(it) }) { e ->
+  ChoiceRow(spec, EngineType.entries, engine, { if (it == EngineType.ELECTRIC) tr("EV") else it.label }, { prefs.setEngine(it) }) { e ->
     when (e) {
       EngineType.ELECTRIC -> GameIcon.CHARGING
       EngineType.CNG -> GameIcon.CNG
       else -> GameIcon.FUEL
     }
   }
-  SkinHelp(spec, if (engine == EngineType.ELECTRIC) "Nearby finds charging stations instead of petrol pumps." else "Nearby's fuel button looks for ${engine.label.lowercase()}.")
-  SkinSectionTitle(spec, "Android Auto")
+  SkinHelp(spec, if (engine == EngineType.ELECTRIC) tr("Nearby finds charging stations instead of petrol pumps.") else tr("Nearby's fuel button looks for {0}.", if (Lang.tag == "de") engine.label else engine.label.lowercase()))
+  SkinSectionTitle(spec, tr("Android Auto"))
   Rows(
       theme.skin,
       listOfNotNull(
           // The old game HUD exists only in test builds; Play builds keep Android Auto's own cards.
           Setting(
-              "Car screen",
-              if (carGameHud) "Android Auto shows the game HUD: turn, time and street drawn in the theme." else "Android Auto shows its own turn and ETA cards, in the theme's colour.",
-              if (carGameHud) "Game HUD" else "Android Auto",
+              tr("Car screen"),
+              if (carGameHud) tr("Android Auto shows the game HUD: turn, time and street drawn in the theme.") else tr("Android Auto shows its own turn and ETA cards, in the theme's colour."),
+              if (carGameHud) tr("Game HUD") else tr("Android Auto"),
           ) { store.setCarGameHud(!carGameHud) }.takeIf { store.carGameHudAllowed },
           Setting(
-              "Same settings in the car",
-              if (linkedAuto) "The world, time of day and map layers you change here change on the car screen too, and the other way round."
-              else "The car screen keeps its own world, time of day and map layers.",
+              tr("Same settings in the car"),
+              if (linkedAuto) tr("The world, time of day and map layers you change here change on the car screen too, and the other way round.")
+              else tr("The car screen keeps its own world, time of day and map layers."),
               onOff(linkedAuto),
           ) { store.setLinked(!linkedAuto) },
-          Setting("+ Cam on the car screen", "A button on the car screen for marking a speed camera as you pass it, up top with End and Nearby on a trip.", onOff(carCamButton)) {
+          Setting(tr("+ Cam on the car screen"), tr("A button on the car screen for marking a speed camera as you pass it, up top with End and Nearby on a trip."), onOff(carCamButton)) {
             store.setCarCamButton(!carCamButton)
           },
           Setting(
-              "Phone locked",
-              if (lockedReady) "Keeps navigating with the phone locked in your pocket: the battery saver leaves the app alone. Tap to change it in Android's settings."
-              else "Tap to keep it navigating with the phone locked: say yes when Android asks to let it run in the background.",
-              if (lockedReady) "Works" else "Set up",
+              tr("Phone locked"),
+              if (lockedReady) tr("Keeps navigating with the phone locked in your pocket: the battery saver leaves the app alone. Tap to change it in Android's settings.")
+              else tr("Tap to keep it navigating with the phone locked: say yes when Android asks to let it run in the background."),
+              if (lockedReady) tr("Works") else tr("Set up"),
           ) { setUpLocked() },
       ),
       selected,
       tap,
   )
-  SkinSectionTitle(spec, "Walking")
+  SkinSectionTitle(spec, tr("Walking"))
   Gap(6)
   ChoiceRow(spec, WalkPace.entries, pace, { it.label }, { prefs.setWalkPace(it) })
-  SkinHelp(spec, "How fast walking routes reckon you walk: ${pace.kmh} km/h. Android Auto always plans a car's route.")
+  SkinHelp(spec, tr("How fast walking routes reckon you walk: {0} km/h. Android Auto always plans a car's route.", pace.kmh))
 }
 
 @Composable
@@ -684,15 +695,15 @@ private fun PrivacyTab(theme: OverworldTheme, spec: SkinSpec, saved: SavedState,
       theme.skin,
       listOf(
           Setting(
-              "Location",
-              if (located) "Overworld sees where you are while it's open, for the map, trips and Timeline. Tap again to change it in Android's settings."
-              else "Overworld can't see where you are. Tap again to allow it in Android's settings.",
-              if (located) "Allowed" else "Off",
+              tr("Location"),
+              if (located) tr("Overworld sees where you are while it's open, for the map, trips and Timeline. Tap again to change it in Android's settings.")
+              else tr("Overworld can't see where you are. Tap again to allow it in Android's settings."),
+              if (located) tr("Allowed") else tr("Off"),
               confirm = true,
           ) { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
           Setting(
-              "Timeline",
-              "Keeps your drives and the places you stop at while Overworld is open, on this phone only, never uploaded. See it in You > Timeline.",
+              tr("Timeline"),
+              tr("Keeps your drives and the places you stop at while Overworld is open, on this phone only, never uploaded. See it in You > Timeline."),
               onOff(timeline),
           ) {
             if (timeline) AppModule.timeline.flush()
@@ -702,38 +713,38 @@ private fun PrivacyTab(theme: OverworldTheme, spec: SkinSpec, saved: SavedState,
       selected,
       tap,
   )
-  LabeledChoices(spec, "Keep Timeline for", TimelineKeep.entries, keep, { it.label }) {
+  LabeledChoices(spec, tr("Keep Timeline for"), TimelineKeep.entries, keep, { it.label }) {
     prefs.setTimelineKeep(it)
     AppModule.timeline.startUp()
   }
   Rows(
       theme.skin,
       listOf(
-          Setting("Delete all Timeline", "Tap again to delete every drive and stop Timeline has kept. This can't be undone.", clears = true) { AppModule.timeline.deleteAll() },
-          Setting("Keep search history", "Searches, places you look at and directions are kept on this phone for Search and You > History.", onOff(keepHistory)) { prefs.setKeepHistory(!keepHistory) },
-          Setting("Clear search history", if (history.isNotEmpty()) "Tap again to clear all ${history.size} searches and places from history." else "History is empty.", history.size.toString(), clears = history.isNotEmpty()) { AppModule.history.clear() },
+          Setting(tr("Delete all Timeline"), tr("Tap again to delete every drive and stop Timeline has kept. This can't be undone."), clears = true) { AppModule.timeline.deleteAll() },
+          Setting(tr("Keep search history"), tr("Searches, places you look at and directions are kept on this phone for Search and You > History."), onOff(keepHistory)) { prefs.setKeepHistory(!keepHistory) },
+          Setting(tr("Clear search history"), if (history.isNotEmpty()) tr("Tap again to clear all {0} searches and places from history.", history.size) else tr("History is empty."), history.size.toString(), clears = history.isNotEmpty()) { AppModule.history.clear() },
           Setting(
-              "Home",
-              if (saved.home != null) "Tap again to forget it. Set a new one from a place's Save button." else "Search for your home, tap Save, then Home.",
-              saved.home?.name ?: "Not set",
+              tr("Home"),
+              if (saved.home != null) tr("Tap again to forget it. Set a new one from a place's Save button.") else tr("Search for your home, tap Save, then Home."),
+              saved.home?.name ?: tr("Not set"),
               clears = saved.home != null,
           ) { AppModule.saved.setHome(null) },
           Setting(
-              "Work",
-              if (saved.work != null) "Tap again to forget it. Set a new one from a place's Save button." else "Search for your work place, tap Save, then Work.",
-              saved.work?.name ?: "Not set",
+              tr("Work"),
+              if (saved.work != null) tr("Tap again to forget it. Set a new one from a place's Save button.") else tr("Search for your work place, tap Save, then Work."),
+              saved.work?.name ?: tr("Not set"),
               clears = saved.work != null,
           ) { AppModule.saved.setWork(null) },
           Setting(
-              "Recent destinations",
-              if (saved.recents.isNotEmpty()) "Places you've driven to, for the car's Where to card. Tap again to clear them; saved places stay." else "Places you drive to show up on the car's Where to card.",
+              tr("Recent destinations"),
+              if (saved.recents.isNotEmpty()) tr("Places you've driven to, for the car's Where to card. Tap again to clear them; saved places stay.") else tr("Places you drive to show up on the car's Where to card."),
               saved.recents.size.toString(),
               clears = saved.recents.isNotEmpty(),
           ) { AppModule.saved.clearRecents() },
           Setting(
-              "Marked cameras",
-              if (marked.isNotEmpty()) "Speed cameras you added with + Cam in the car, or Mark a camera here on the phone. Tap again to remove them all."
-              else "None yet. Turn on + Cam on the car screen (Vehicle) and tap it as you pass one; it beeps there from then on.",
+              tr("Marked cameras"),
+              if (marked.isNotEmpty()) tr("Speed cameras you added with + Cam in the car, or Mark a camera here on the phone. Tap again to remove them all.")
+              else tr("None yet. Turn on + Cam on the car screen (Vehicle) and tap it as you pass one; it beeps there from then on."),
               marked.size.toString(),
               clears = marked.isNotEmpty(),
           ) { AppModule.cameras.clear() },
@@ -753,24 +764,24 @@ private fun OfflineTab(theme: OverworldTheme, spec: SkinSpec, selected: String?,
   val auto by prefs.offlineAutoUpdate.collectAsState()
   var renaming by remember { mutableStateOf<Long?>(null) }
   var newName by remember { mutableStateOf("") }
-  SkinPrimaryButton(spec, "Download this area", onDownloadArea, Modifier.fillMaxWidth(), GameIcon.DOWNLOAD)
-  SkinHelp(spec, "The map draws without internet inside downloaded areas, in every world. Routes and search still need a connection.")
-  if (areas.isNotEmpty()) SkinSectionTitle(spec, "Downloaded")
+  SkinPrimaryButton(spec, tr("Download this area"), onDownloadArea, Modifier.fillMaxWidth(), GameIcon.DOWNLOAD)
+  SkinHelp(spec, tr("The map draws without internet inside downloaded areas, in every world. Routes and search still need a connection."))
+  if (areas.isNotEmpty()) SkinSectionTitle(spec, tr("Downloaded"))
   areas.forEach { a ->
     val status =
         when {
           a.error != null && !a.complete -> a.error
-          a.downloading -> "Downloading ${(a.progress * 100).toInt()}%"
-          a.complete -> "${a.megabytes} MB · saved ${agoText(a.savedAt)}"
-          else -> "Paused at ${(a.progress * 100).toInt()}%"
+          a.downloading -> tr("Downloading {0}%", (a.progress * 100).toInt())
+          a.complete -> tr("{0} MB · saved {1}", a.megabytes, agoText(a.savedAt))
+          else -> tr("Paused at {0}%", (a.progress * 100).toInt())
         }
-    Rows(theme.skin, listOf(Setting(a.name, "Tap ${com.thealgothrim.overworld.offline.offlineAction(a.downloading, a.complete)}, Rename or Delete below.", status) {}), selected, tap)
+    Rows(theme.skin, listOf(Setting(a.name, tr("Tap {0}, Rename or Delete below.", com.thealgothrim.overworld.offline.offlineAction(a.downloading, a.complete)), status) {}), selected, tap)
     if (selected == a.name) {
       Gap(6)
       if (renaming == a.id) {
-        SkinField(spec, newName, { newName = it }, "Area name")
+        SkinField(spec, newName, { newName = it }, tr("Area name"))
         Gap(6)
-        SkinPrimaryButton(spec, "Rename", { if (newName.isNotBlank()) offline.rename(a.id, newName.trim()); renaming = null }, Modifier.fillMaxWidth(), GameIcon.EDIT)
+        SkinPrimaryButton(spec, tr("Rename"), { if (newName.isNotBlank()) offline.rename(a.id, newName.trim()); renaming = null }, Modifier.fillMaxWidth(), GameIcon.EDIT)
       } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           // An unfinished area carries on from where it stopped; only a finished one is fetched again.
@@ -779,15 +790,15 @@ private fun OfflineTab(theme: OverworldTheme, spec: SkinSpec, selected: String?,
               spec, action, false,
               {
                 when (action) {
-                  "Pause" -> offline.pause(a.id)
-                  "Resume" -> offline.resume(a.id)
+                  tr("Pause") -> offline.pause(a.id)
+                  tr("Resume") -> offline.resume(a.id)
                   else -> offline.update(a.id)
                 }
               },
               Modifier.weight(1f), GameIcon.DOWNLOAD,
           )
-          ChoiceChip(spec, "Rename", false, { renaming = a.id; newName = a.name }, Modifier.weight(1f), GameIcon.EDIT)
-          ChoiceChip(spec, "Delete", false, { offline.delete(a.id) }, Modifier.weight(1f), GameIcon.DELETE)
+          ChoiceChip(spec, tr("Rename"), false, { renaming = a.id; newName = a.name }, Modifier.weight(1f), GameIcon.EDIT)
+          ChoiceChip(spec, tr("Delete"), false, { offline.delete(a.id) }, Modifier.weight(1f), GameIcon.DELETE)
         }
       }
       Gap(6)
@@ -797,8 +808,8 @@ private fun OfflineTab(theme: OverworldTheme, spec: SkinSpec, selected: String?,
   Rows(
       theme.skin,
       listOf(
-          Setting("Download over Wi-Fi only", "Downloads wait for Wi-Fi so they don't use mobile data.", onOff(wifi)) { prefs.setOfflineWifiOnly(!wifi) },
-          Setting("Auto-update offline maps", "Areas older than a month download again by themselves when the app opens (on Wi-Fi when that's set).", onOff(auto)) { prefs.setOfflineAutoUpdate(!auto) },
+          Setting(tr("Download over Wi-Fi only"), tr("Downloads wait for Wi-Fi so they don't use mobile data."), onOff(wifi)) { prefs.setOfflineWifiOnly(!wifi) },
+          Setting(tr("Auto-update offline maps"), tr("Areas older than a month download again by themselves when the app opens (on Wi-Fi when that's set)."), onOff(auto)) { prefs.setOfflineAutoUpdate(!auto) },
       ),
       selected,
       tap,
@@ -819,7 +830,7 @@ private fun AlertsTab(theme: OverworldTheme, spec: SkinSpec, selected: String?, 
   if (!allowed) {
     SkinSecondaryButton(
         spec,
-        "Allow notifications",
+        tr("Allow notifications"),
         {
           if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
           else runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -827,25 +838,25 @@ private fun AlertsTab(theme: OverworldTheme, spec: SkinSpec, selected: String?, 
         Modifier.fillMaxWidth(),
         GameIcon.BELL,
     )
-    SkinHelp(spec, "Android isn't showing Overworld's notifications. The trip's own notification needs them too.")
+    SkinHelp(spec, tr("Android isn't showing Overworld's notifications. The trip's own notification needs them too."))
     Gap(6)
   }
   Rows(
       theme.skin,
       listOf(
-          Setting("Parking reminders", "When your parked car has a time limit: 10 minutes before it runs out, and when it does.", onOff(parking)) {
+          Setting(tr("Parking reminders"), tr("When your parked car has a time limit: 10 minutes before it runs out, and when it does."), onOff(parking)) {
             prefs.setNotifyParking(!parking)
             Notices.scheduleParking(context, if (!parking) AppModule.saved.state.value.parking?.until else null)
           },
-          Setting("Timeline recap", "Once a month: last month's distance, trips and places, from your Timeline.", onOff(recap)) { prefs.setNotifyRecap(!recap) },
-          Setting("Offline map ready", "When an area you downloaded has finished.", onOff(offline)) { prefs.setNotifyOffline(!offline) },
-          Setting("Updates", "The dot on Settings when a newer Overworld is out.", onOff(updates)) { prefs.setNotifyUpdates(!updates) },
+          Setting(tr("Timeline recap"), tr("Once a month: last month's distance, trips and places, from your Timeline."), onOff(recap)) { prefs.setNotifyRecap(!recap) },
+          Setting(tr("Offline map ready"), tr("When an area you downloaded has finished."), onOff(offline)) { prefs.setNotifyOffline(!offline) },
+          Setting(tr("Updates"), tr("The dot on Settings when a newer Overworld is out."), onOff(updates)) { prefs.setNotifyUpdates(!updates) },
           Setting(
-              "Wanted flash",
-              "In GTA V and GTA VI: pass a speed camera over the limit and the map flashes red and blue for a moment, like a police chase in the games.",
+              tr("Wanted flash"),
+              tr("In GTA V and GTA VI: pass a speed camera over the limit and the map flashes red and blue for a moment, like a police chase in the games."),
               onOff(wantedFlash),
           ) { prefs.setWantedFlash(!wantedFlash) },
-          Setting("Android's notification settings", "Sounds and how each kind shows, in Android's own settings. Tap again to open them.", confirm = true) {
+          Setting(tr("Android's notification settings"), tr("Sounds and how each kind shows, in Android's own settings. Tap again to open them."), confirm = true) {
             runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
           },
       ),

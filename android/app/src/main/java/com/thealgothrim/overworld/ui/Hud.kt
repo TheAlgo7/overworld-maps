@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
+import com.thealgothrim.overworld.lang.Lang
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -14,8 +16,6 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -29,10 +29,10 @@ fun formatDistance(meters: Double): String =
     if (milesNow) {
       val miles = meters / 1609.344
       if (miles < 0.1) "${max(10, (meters * 3.28084 / 10).roundToInt() * 10)} ft"
-      else if (miles < 10) "%.1f mi".format(miles)
+      else if (miles < 10) "%.1f mi".format(Lang.locale, miles)
       else "${miles.roundToInt()} mi"
     } else if (meters < 950) "${max(10, (meters / 10).roundToInt() * 10)} m"
-    else if (meters < 100_000) "%.1f km".format(meters / 1000)
+    else if (meters < 100_000) "%.1f km".format(Lang.locale, meters / 1000)
     else "${(meters / 1000).roundToInt()} km"
 
 /** A speed in km/h, shown in the chosen units (mph with miles). */
@@ -43,14 +43,17 @@ fun speedUnit(upper: Boolean): String = if (milesNow) (if (upper) "MPH" else "mp
 
 /** A drive's length in words; "None" for a time that isn't one (no route), which rounding would crash on. */
 fun formatDuration(seconds: Double): String {
-  if (!seconds.isFinite()) return "None"
+  if (!seconds.isFinite()) return tr("None")
   val min = (seconds / 60).roundToInt().coerceAtLeast(1)
   return if (min < 60) "$min min" else if (min % 60 == 0) "${min / 60} h" else "${min / 60} h ${min % 60} min"
 }
 
-/** Arrival time on a 12-hour clock, e.g. "10:05 pm". */
+/** 1,250 or 1.250, as the app's language groups it. */
+fun grouped(n: Int): String = "%,d".format(Lang.locale, n)
+
+/** Arrival time: "10:05 pm" in English, "22:05" in German and Italian. */
 fun arrivalClock(seconds: Double): String =
-    LocalTime.now().plusSeconds(seconds.toLong()).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)).lowercase()
+    Lang.clock(LocalTime.now().plusSeconds(seconds.toLong()))
 
 /** Red Dead's paper: faint grain and a warm vignette over the map. [strength] scales both. */
 @Composable

@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.ui.skin.Shade
 import android.Manifest
 import android.annotation.SuppressLint
@@ -140,7 +141,7 @@ fun IntroScreen(theme: OverworldTheme) {
         if (pages.size > 1) Steps(spec, pages.size, pager.currentPage, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
         if (!last) {
           Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable { Intro.finish() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-            SkinText(spec.title("Skip"), spec.title, spec.titleSize(17.sp, 18.sp), spec.fg, spacing = spec.titleSpacing)
+            SkinText(spec.title(tr("Skip")), spec.title, spec.titleSize(17.sp, 18.sp), spec.fg, spacing = spec.titleSpacing)
           }
         }
       }
@@ -161,12 +162,12 @@ fun IntroScreen(theme: OverworldTheme) {
         }
       }
       Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (pager.currentPage > 0) SkinSecondaryButton(spec, "Back", { go(pager.currentPage - 1) })
+        if (pager.currentPage > 0) SkinSecondaryButton(spec, tr("Back"), { go(pager.currentPage - 1) })
         val next = when {
-          iconsOnly -> "Got it"
-          pager.currentPage == 0 -> "Start the tour"
-          last -> "Let's drive"
-          else -> "Next"
+          iconsOnly -> tr("Got it")
+          pager.currentPage == 0 -> tr("Start the tour")
+          last -> tr("Let's drive")
+          else -> tr("Next")
         }
         SkinPrimaryButton(spec, next, { if (last) Intro.finish() else go(pager.currentPage + 1) }, Modifier.weight(1f))
       }
@@ -230,55 +231,55 @@ private fun ColumnScope.WelcomePage(spec: SkinSpec, theme: OverworldTheme) {
         Modifier.size(52.dp).clip(RoundedCornerShape(26)),
     )
     Spacer(Modifier.width(14.dp))
-    SkinText(spec.title("Welcome to Overworld"), spec.title, spec.titleSize(28.sp, 30.sp), spec.fg, Modifier.weight(1f), maxLines = 2, spacing = spec.titleSpacing)
+    SkinText(spec.title(tr("Welcome to Overworld")), spec.title, spec.titleSize(28.sp, 30.sp), spec.fg, Modifier.weight(1f), maxLines = 2, spacing = spec.titleSpacing)
   }
-  SkinText("Real roads, drawn as a game's map. Directions, speed cameras and your saved places, on your phone and in Android Auto.", spec.body, 15.sp, spec.sub, Modifier.padding(top = 6.dp).entrance(rise = 18), maxLines = 4)
+  SkinText(tr("Real roads, drawn as a game's map. Directions, speed cameras and your saved places, on your phone and in Android Auto."), spec.body, 15.sp, spec.sub, Modifier.padding(top = 6.dp).entrance(rise = 18), maxLines = 4)
   Spacer(Modifier.height(14.dp))
-  Feature(spec, order = 1, GameIcon.NAVIGATE, "A quick tour", "Eight short pages, about a minute. Skip any time; Settings > About has it again.")
-  Feature(spec, order = 2, GameIcon.SHIELD, "Eyes on the road", "Set your trip before you drive. Road signs and the law always come before the app.")
+  Feature(spec, order = 1, GameIcon.NAVIGATE, tr("A quick tour"), tr("Eight short pages, about a minute. Skip any time; Settings > About has it again."))
+  Feature(spec, order = 2, GameIcon.SHIELD, tr("Eyes on the road"), tr("Set your trip before you drive. Road signs and the law always come before the app."))
 }
 
 @Composable
 private fun ColumnScope.WorldPage(spec: SkinSpec, theme: OverworldTheme) {
   val store = AppModule.themeStore
   val time by store.mapTime.collectAsState()
-  Heading(spec, "Pick your world", "Each one redraws every road, building and icon. The map behind changes as you tap.")
+  Heading(spec, tr("Pick your world"), tr("Each one redraws every road, building and icon. The map behind changes as you tap."))
   ThemeGrid(spec, theme.id, gap = 10.dp) { WorldSwitch.select(it) }
   if (theme.timeOfDay) {
     Spacer(Modifier.height(8.dp))
-    LabeledChoices(spec, "Time of day", MapTime.entries, time, { it.label }) { store.setMapTime(it) }
+    LabeledChoices(spec, tr("Time of day"), MapTime.entries, time, { it.label }) { store.setMapTime(it) }
   }
-  SkinHelp(spec, "Change it any time in Settings > Display. The car screen can have a world of its own.")
+  SkinHelp(spec, tr("Change it any time in Settings > Display. The car screen can have a world of its own."))
 }
 
 @Composable
 private fun ColumnScope.FindPage(spec: SkinSpec) {
-  Heading(spec, "Find your way")
-  Feature(spec, order = 1, GameIcon.SEARCH, "Search", "A place, an address, or what's near: petrol, food, parking.")
-  Feature(spec, order = 2, GameIcon.PIN, "Hold the map", "Drops a waypoint anywhere. Then tap Directions.")
-  Feature(spec, order = 3, GameIcon.HOME, "Home and Work", "Set them once and they're a tap away, above the map.")
-  Feature(spec, order = 4, GameIcon.PARKING, "My car", "When a drive ends, Overworld offers to save where you parked.")
-  Feature(spec, order = 5, GameIcon.STAR, "Saved", "Favourites, Want to go and lists of your own, under You.")
-  Feature(spec, order = 6, GameIcon.LAYERS, "Map layers", "Place icons, traffic lights, 3D buildings and the north marker, on or off.")
+  Heading(spec, tr("Find your way"))
+  Feature(spec, order = 1, GameIcon.SEARCH, tr("Search"), tr("A place, an address, or what's near: petrol, food, parking."))
+  Feature(spec, order = 2, GameIcon.PIN, tr("Hold the map"), tr("Drops a waypoint anywhere. Then tap Directions."))
+  Feature(spec, order = 3, GameIcon.HOME, tr("Home and Work"), tr("Set them once and they're a tap away, above the map."))
+  Feature(spec, order = 4, GameIcon.PARKING, tr("My car"), tr("When a drive ends, Overworld offers to save where you parked."))
+  Feature(spec, order = 5, GameIcon.STAR, tr("Saved"), tr("Favourites, Want to go and lists of your own, under You."))
+  Feature(spec, order = 6, GameIcon.LAYERS, tr("Map layers"), tr("Place icons, traffic lights, 3D buildings and the north marker, on or off."))
 }
 
 @Composable
 private fun ColumnScope.TripPage(spec: SkinSpec, theme: OverworldTheme) {
-  Heading(spec, "On the road")
-  Feature(spec, order = 1, GameIcon.NAVIGATE, "Turn by turn", "The next move at the top, the one after it below, and a voice that says them.")
-  if (AppModule.traffic.hasLiveTraffic) Feature(spec, order = 2, GameIcon.ROUTE, "Live traffic", "Slow stretches of your route turn ${if (theme.skin == Skin.ALGO) "amber and orange" else "amber and red"}, and the time to go counts them.")
-  Feature(spec, order = 3, GameIcon.CAMERA, "Speed cameras", "Shown ahead with two short beeps. Passing one we missed? Mark it from the trip's menu, or with + Cam in the car.")
-  Feature(spec, order = 4, GameIcon.SPEEDOMETER, "Speed and limit", "Your speed, and the road's limit where it's known.")
-  Feature(spec, order = 5, GameIcon.SOUND_OFF, "Quiet", "One tap mutes the voice. The turns still show.")
+  Heading(spec, tr("On the road"))
+  Feature(spec, order = 1, GameIcon.NAVIGATE, tr("Turn by turn"), tr("The next move at the top, the one after it below, and a voice that says them."))
+  if (AppModule.traffic.hasLiveTraffic) Feature(spec, order = 2, GameIcon.ROUTE, tr("Live traffic"), tr("Slow stretches of your route turn {0}, and the time to go counts them.", if (theme.skin == Skin.ALGO) tr("amber and orange") else tr("amber and red")))
+  Feature(spec, order = 3, GameIcon.CAMERA, tr("Speed cameras"), tr("Shown ahead with two short beeps. Passing one we missed? Mark it from the trip's menu, or with + Cam in the car."))
+  Feature(spec, order = 4, GameIcon.SPEEDOMETER, tr("Speed and limit"), tr("Your speed, and the road's limit where it's known."))
+  Feature(spec, order = 5, GameIcon.SOUND_OFF, tr("Quiet"), tr("One tap mutes the voice. The turns still show."))
 }
 
 @Composable
 private fun ColumnScope.CarPage(spec: SkinSpec) {
-  Heading(spec, "Made for Android Auto", "The car is where Overworld is at its best.")
-  Feature(spec, order = 1, GameIcon.CAR, "Plug in, or connect wirelessly", "Overworld is in Android Auto's list of apps. Open it from there.")
-  Feature(spec, order = 2, GameIcon.LAYERS, "A look of its own", "The car screen keeps its own world, time of day and map details.")
-  Feature(spec, order = 3, GameIcon.SETTINGS, "Your phone becomes the remote", "Search, saved places, the trip and the car's settings, a thumb away on the phone.")
-  Feature(spec, order = 4, GameIcon.SHIELD, "Phone locked, still guiding", "Trips go on with the phone in your pocket once Android lets Overworld run in the background (last page).")
+  Heading(spec, tr("Made for Android Auto"), tr("The car is where Overworld is at its best."))
+  Feature(spec, order = 1, GameIcon.CAR, tr("Plug in, or connect wirelessly"), tr("Overworld is in Android Auto's list of apps. Open it from there."))
+  Feature(spec, order = 2, GameIcon.LAYERS, tr("A look of its own"), tr("The car screen keeps its own world, time of day and map details."))
+  Feature(spec, order = 3, GameIcon.SETTINGS, tr("Your phone becomes the remote"), tr("Search, saved places, the trip and the car's settings, a thumb away on the phone."))
+  Feature(spec, order = 4, GameIcon.SHIELD, tr("Phone locked, still guiding"), tr("Trips go on with the phone in your pocket once Android lets Overworld run in the background (last page)."))
 }
 
 /**
@@ -291,10 +292,10 @@ private fun ColumnScope.IconsPage(spec: SkinSpec, theme: OverworldTheme, whatsNe
   val bought by AppModule.iconShop.owned.collectAsState()
   val coded by AppModule.iconCodes.owned.collectAsState()
   val owned = remember(bought, coded) { com.thealgothrim.overworld.IconProducts.icons(bought) + com.thealgothrim.overworld.IconCodes.icons(coded) }
-  val world = com.thealgothrim.overworld.WorldOdometer.WORLD_TIERS.map { "%,d".format(it.toInt()) }
-  val all = com.thealgothrim.overworld.WorldOdometer.ALL_TIERS.map { "%,d".format(it.toInt()) }
+  val world = com.thealgothrim.overworld.WorldOdometer.WORLD_TIERS.map { grouped(it.toInt()) }
+  val all = com.thealgothrim.overworld.WorldOdometer.ALL_TIERS.map { grouped(it.toInt()) }
   // No line under the title: in Red Dead's type on a 384 dp phone the page ran under its button.
-  Heading(spec, if (whatsNew) "New: app icons" else "Your icon levels up")
+  Heading(spec, if (whatsNew) tr("New: app icons") else tr("Your icon levels up"))
   val row = com.thealgothrim.overworld.AppIcon.entries.filter { it.world == theme.id }
   // One label size for the row, as in Settings: each fitting its own made "50 km" outsize "Original".
   androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().entrance(1).padding(bottom = 6.dp)) {
@@ -311,18 +312,18 @@ private fun ColumnScope.IconsPage(spec: SkinSpec, theme: OverworldTheme, whatsNe
       repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
     }
   }
-  Feature(spec, order = 2, GameIcon.CAR, "Drive to unlock", "Your icon follows your world. Three more unlock at ${world[0]}, ${world[1]} and ${world[2]} km in it.")
-  Feature(spec, order = 3, GameIcon.STAR, "The Overworld set", "Three more for all worlds' km together: ${all[0]}, ${all[1]} and ${all[2]}.")
-  Feature(spec, order = 4, GameIcon.SETTINGS, "Pick yours", "Settings > Display > App icon. Can't wait? Unlock one there with a one-time purchase.")
+  Feature(spec, order = 2, GameIcon.CAR, tr("Drive to unlock"), tr("Your icon follows your world. Three more unlock at {0}, {1} and {2} km in it.", world[0], world[1], world[2]))
+  Feature(spec, order = 3, GameIcon.STAR, tr("The Overworld set"), tr("Three more for all worlds' km together: {0}, {1} and {2}.", all[0], all[1], all[2]))
+  Feature(spec, order = 4, GameIcon.SETTINGS, tr("Pick yours"), tr("Settings > Display > App icon. Can't wait? Unlock one there with a one-time purchase."))
 }
 
 @Composable
 private fun ColumnScope.PrivatePage(spec: SkinSpec) {
-  Heading(spec, "Offline and private")
-  Feature(spec, order = 1, GameIcon.OFFLINE, "Offline maps", "Download your area in Settings > Offline and its map shows with no signal. Directions still need a connection.")
-  Feature(spec, order = 2, GameIcon.TIMELINE, "Timeline", "Where you've been, kept only on this phone. Turn it off, or set it to delete itself, in Settings > Privacy.")
-  Feature(spec, order = 3, GameIcon.PROFILE, "No account, no ads", "Nothing to sign in to. Your saved places and history stay on this phone.")
-  Feature(spec, order = 4, GameIcon.FLAG, "Something wrong?", "Settings > About > Report a problem sends the developer what the app saw, only when you press Send.")
+  Heading(spec, tr("Offline and private"))
+  Feature(spec, order = 1, GameIcon.OFFLINE, tr("Offline maps"), tr("Download your area in Settings > Offline and its map shows with no signal. Directions still need a connection."))
+  Feature(spec, order = 2, GameIcon.TIMELINE, tr("Timeline"), tr("Where you've been, kept only on this phone. Turn it off, or set it to delete itself, in Settings > Privacy."))
+  Feature(spec, order = 3, GameIcon.PROFILE, tr("No account, no ads"), tr("Nothing to sign in to. Your saved places and history stay on this phone."))
+  Feature(spec, order = 4, GameIcon.FLAG, tr("Something wrong?"), tr("Settings > About > Report a problem sends the developer what the app saw, only when you press Send."))
 }
 
 @Composable
@@ -358,17 +359,17 @@ private fun ColumnScope.PermissionsPage(spec: SkinSpec) {
       }
   val askBattery = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { check++ }
 
-  Heading(spec, "Three permissions", "Each one is asked for by Android. Say no to any; Overworld still opens, with less.")
-  Permission(spec, order = 1, GameIcon.LOCATE, "Location", "To show where you are and guide you. Needed for directions.", location) {
+  Heading(spec, tr("Three permissions"), tr("Each one is asked for by Android. Say no to any; Overworld still opens, with less."))
+  Permission(spec, order = 1, GameIcon.LOCATE, tr("Location"), tr("To show where you are and guide you. Needed for directions."), location) {
     if ("location" in refused) appSettings()
     else askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
   }
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-    Permission(spec, order = 2, GameIcon.BELL, "Notifications", "The trip while the app is in the background, your parking time, and offline maps when they're ready.", notices) {
+    Permission(spec, order = 2, GameIcon.BELL, tr("Notifications"), tr("The trip while the app is in the background, your parking time, and offline maps when they're ready."), notices) {
       if ("notices" in refused) appSettings() else askNotices.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
   }
-  Permission(spec, order = 3, GameIcon.SHIELD, "Run with the phone locked", "Android pauses apps it thinks are idle; this keeps directions going in your pocket.", battery) {
+  Permission(spec, order = 3, GameIcon.SHIELD, tr("Run with the phone locked"), tr("Android pauses apps it thinks are idle; this keeps directions going in your pocket."), battery) {
     // MainActivity asks this once too; asked here, it won't ask again.
     context.getSharedPreferences("overworld", android.content.Context.MODE_PRIVATE).edit().putBoolean("askedBattery", true).apply()
     @SuppressLint("BatteryLife")
@@ -399,8 +400,8 @@ private fun Permission(spec: SkinSpec, order: Int, icon: GameIcon, title: String
         contentAlignment = Alignment.CenterEnd,
         label = "allowed",
     ) { yes ->
-      if (yes) SkinText(spec.title("Allowed"), spec.title, spec.titleSize(15.sp, 16.sp), spec.good, spacing = spec.titleSpacing)
-      else SkinPrimaryButton(spec, "Allow", onAllow)
+      if (yes) SkinText(spec.title(tr("Allowed")), spec.title, spec.titleSize(15.sp, 16.sp), spec.good, spacing = spec.titleSpacing)
+      else SkinPrimaryButton(spec, tr("Allow"), onAllow)
     }
   }
 }

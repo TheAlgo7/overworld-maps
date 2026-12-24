@@ -1,5 +1,7 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.trn
+import com.thealgothrim.overworld.lang.tr
 import com.thealgothrim.overworld.shownInstruction
 import com.thealgothrim.overworld.ui.skin.SkinPillButton
 import com.thealgothrim.overworld.ui.skin.SkinRecenterButton
@@ -188,7 +190,7 @@ private fun TurnCard(spec: SkinSpec, uiState: NavigationUiState, hazard: HazardA
       // the right. Algothrim: the same card in Unbounded with a crimson square.
       val rerouting = uiState.isCalculatingNewRoute == true
       ViTurnRow(
-          title = if (rerouting) "Rerouting" else content?.let(::viManeuver).orEmpty(),
+          title = if (rerouting) tr("Rerouting") else content?.let(::viManeuver).orEmpty(),
           // Unnamed roads come through as a sentence ("Bear right."), which the title already says.
           // The distance bold and as big as the move, the street smaller after it, as the game's card
           // gives the distance its own big line (both reviews, 5 Dec).
@@ -206,7 +208,7 @@ private fun TurnCard(spec: SkinSpec, uiState: NavigationUiState, hazard: HazardA
       Spacer(Modifier.width(18.dp))
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (uiState.isCalculatingNewRoute == true) {
-          SkinText(spec.title("Rerouting"), spec.title, 28.sp, spec.fg)
+          SkinText(spec.title(tr("Rerouting")), spec.title, 28.sp, spec.fg)
         } else {
           if (spec.gta) GtaText(distance, 40.sp) else RdrText(distance.uppercase(), 40.sp, spacing = 1.sp)
           if (road.isNotEmpty()) SkinText(road, spec.body, 22.sp, spec.fg, maxLines = 2)
@@ -221,7 +223,7 @@ private fun TurnCard(spec: SkinSpec, uiState: NavigationUiState, hazard: HazardA
     then?.let {
       CardDivider(spec, Modifier.layoutId(Stretch))
       Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (spec.vi) SkinText("THEN", Vi.condensed, 19.sp, spec.sub, spacing = 0.8.sp) else SkinText("Then", spec.body, 18.sp, spec.sub)
+        if (spec.vi) SkinText(tr("Then").uppercase(), Vi.condensed, 19.sp, spec.sub, spacing = 0.8.sp) else SkinText(tr("Then"), spec.body, 18.sp, spec.sub)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { TurnArrow(it, next?.drivingSide, spec.fg) }
       }
@@ -358,7 +360,7 @@ private fun CameraButtonFace(spec: SkinSpec, saved: Boolean) {
   ) {
     GameIconView(GameIcon.CAMERA, spec.fg, Modifier.size(28.dp))
     Spacer(Modifier.width(8.dp))
-    SkinText(spec.title(if (saved) "Saved" else "+ Cam"), spec.title, if (spec.vi) 20.sp else 18.sp, if (saved) spec.good else spec.fg, spacing = if (spec.vi) spec.titleSpacing else androidx.compose.ui.unit.TextUnit.Unspecified)
+    SkinText(spec.title(if (saved) tr("Saved") else tr("+ Cam")), spec.title, if (spec.vi) 20.sp else 18.sp, if (saved) spec.good else spec.fg, spacing = if (spec.vi) spec.titleSpacing else androidx.compose.ui.unit.TextUnit.Unspecified)
   }
 }
 
@@ -381,21 +383,21 @@ private fun PreviewCard(spec: SkinSpec, preview: RoutePreview, extras: RouteExtr
     }
     val facts =
         listOfNotNull(
-            preview.via?.let { "via $it" },
-            extras.lightsOnRoute.takeIf { it > 0 }?.let { "$it traffic lights" },
-            extras.markedIncidents.size.takeIf { it > 0 }?.let { "$it incident${if (it == 1) "" else "s"}" },
+            preview.via?.let { tr("via {0}", it) },
+            extras.lightsOnRoute.takeIf { it > 0 }?.let { tr("{0} traffic lights", it) },
+            extras.markedIncidents.size.takeIf { it > 0 }?.let { trn(it, "{0} incident", "{0} incidents") },
             trafficNote(extras.eta),
         )
     if (facts.isNotEmpty()) SkinText(facts.joinToString("  ·  "), spec.body, 17.sp, spec.sub, Modifier.padding(top = 2.dp), maxLines = 2)
     Row(Modifier.padding(top = 14.dp)) {
       SkinPrimaryButton(
-          spec, spec.title("Start"), {},
+          spec, spec.title(tr("Start")), {},
           Modifier.weight(1f).onGloballyPositioned { CarTapTargets.start = it.boundsInRoot() },
           icon = GameIcon.NAVIGATE,
       )
       Spacer(Modifier.width(10.dp))
       SkinSecondaryButton(
-          spec, spec.title("Cancel"), {},
+          spec, spec.title(tr("Cancel")), {},
           Modifier.onGloballyPositioned { CarTapTargets.cancel = it.boundsInRoot() },
       )
     }
@@ -440,9 +442,9 @@ private fun LostCard(spec: SkinSpec, modifier: Modifier, compact: Boolean = fals
     Spacer(Modifier.width(if (compact) 12.dp else 18.dp))
     Column {
       val title = if (compact) spec.titleSize(if (spec.vi) 26.sp else 24.sp, 26.sp) else spec.titleSize(if (spec.vi) 36.sp else 34.sp, 36.sp)
-      SkinText(spec.title(if (off) "No location" else "No GPS signal"), spec.title, title, spec.fg, spacing = spec.titleSpacing)
+      SkinText(spec.title(if (off) tr("No location") else tr("No GPS signal")), spec.title, title, spec.fg, spacing = spec.titleSpacing)
       SkinText(
-          if (off) "Turn on location when it's safe to do so." else "Waiting for the signal to come back.",
+          if (off) tr("Turn on location when it's safe to do so.") else tr("Waiting for the signal to come back."),
           spec.body, if (compact) 16.sp else 20.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3,
       )
     }
@@ -464,17 +466,17 @@ private fun ParkedCard(spec: SkinSpec, modifier: Modifier) {
     }
   }
   Column(modifier.widthIn(max = 420.dp).skinPanel(spec).padding(horizontal = 20.dp, vertical = 16.dp)) {
-    SkinText(spec.title("Where to?"), spec.title, spec.titleSize(if (spec.vi) 32.sp else 28.sp, 32.sp), spec.fg, spacing = spec.titleSpacing)
+    SkinText(spec.title(tr("Where to?")), spec.title, spec.titleSize(if (spec.vi) 32.sp else 28.sp, 32.sp), spec.fg, spacing = spec.titleSpacing)
     if (saved.home == null && saved.work == null) {
-      SkinText("Tap Search or Nearby to find a place.", spec.body, 19.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 2)
+      SkinText(tr("Tap Search or Nearby to find a place."), spec.body, 19.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 2)
     } else {
       Row(Modifier.padding(top = 12.dp)) {
         if (saved.home != null) {
-          SkinSecondaryButton(spec, spec.title("Home"), {}, Modifier.onGloballyPositioned { CarTapTargets.home = it.boundsInRoot() }, icon = GameIcon.HOME)
+          SkinSecondaryButton(spec, spec.title(tr("Home")), {}, Modifier.onGloballyPositioned { CarTapTargets.home = it.boundsInRoot() }, icon = GameIcon.HOME)
         }
         if (saved.home != null && saved.work != null) Spacer(Modifier.width(10.dp))
         if (saved.work != null) {
-          SkinSecondaryButton(spec, spec.title("Work"), {}, Modifier.onGloballyPositioned { CarTapTargets.work = it.boundsInRoot() }, icon = GameIcon.WORK)
+          SkinSecondaryButton(spec, spec.title(tr("Work")), {}, Modifier.onGloballyPositioned { CarTapTargets.work = it.boundsInRoot() }, icon = GameIcon.WORK)
         }
       }
     }
@@ -596,7 +598,7 @@ private fun MapButtons(spec: SkinSpec, uiState: NavigationUiState, modifier: Mod
       }
     }
     AnimatedVisibility(bottomShown, enter = enter, exit = exit) {
-      if (moved) MapButton(spec, GameIcon.NAVIGATE, "overview", label = "Re-centre") { CarTapTargets.overview = it }
+      if (moved) MapButton(spec, GameIcon.NAVIGATE, "overview", label = tr("Re-centre")) { CarTapTargets.overview = it }
       else MapButton(spec, GameIcon.OVERVIEW, "overview") { CarTapTargets.overview = it }
     }
   }

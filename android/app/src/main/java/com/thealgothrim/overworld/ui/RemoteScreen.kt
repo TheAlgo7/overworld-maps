@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -118,8 +119,8 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
   val pick: (Place) -> Unit = { place ->
     closeSearch()
     if (navigating) {
-      added = "Adding ${place.name}…"
-      viewModel.addStop(place) { ok -> added = if (ok) "Stop added: ${place.name}" else "Couldn't route via ${place.name}" }
+      added = tr("Adding {0}…", place.name)
+      viewModel.addStop(place) { ok -> added = if (ok) tr("Stop added: {0}", place.name) else tr("Couldn't route via {0}", place.name) }
     } else viewModel.choose(place)
   }
 
@@ -140,7 +141,7 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
         navigating -> Trip(
             spec, uiState, extras, viewModel.remainingSeconds(uiState, extras), viewModel.hazardAhead(uiState, extras), viewModel::toggleMute, { viewModel.endTrip("ended on the car remote") },
             stop = stop?.name,
-            onSkipStop = { viewModel.skipStop { ok -> added = if (ok) "Stop skipped" else "Couldn't skip the stop" } },
+            onSkipStop = { viewModel.skipStop { ok -> added = if (ok) tr("Stop skipped") else tr("Couldn't skip the stop") } },
         )
         planner.preview != null -> Preview(spec, planner.preview!!, extras, testDrive, viewModel::cancelPreview, { viewModel.startPreview("on the phone's car remote") })
       }
@@ -159,19 +160,19 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
             onClear = { if (searchOpen) viewModel.onQueryChange("") else viewModel.clearDestination() },
             modifier = Modifier.fillMaxWidth(),
             // On a trip a pick here is a stop on the way: say so before the bar is opened.
-            hint = if (navigating) "Add a stop on the way" else "Search here",
+            hint = if (navigating) tr("Add a stop on the way") else tr("Search here"),
         )
         if (searchOpen) {
           WorldPanel(spec, Modifier.fillMaxWidth()) {
-            if (planner.query.isBlank() && planner.nearby == null) SavedList(spec, saved, here, if (navigating) "Pick a place to stop at on the way." else null, pick, onQuery = viewModel::onQueryChange)
+            if (planner.query.isBlank() && planner.nearby == null) SavedList(spec, saved, here, if (navigating) tr("Pick a place to stop at on the way.") else null, pick, onQuery = viewModel::onQueryChange)
             else SearchResults(spec, planner, here, pick)
           }
         } else {
           Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!navigating) {
-              saved.home?.let { home -> SkinChip(spec, "Home", GameIcon.HOME) { pick(home) } }
-              saved.work?.let { work -> SkinChip(spec, "Work", GameIcon.WORK) { pick(work) } }
-              SkinChip(spec, "Saved", GameIcon.STAR) { searchOpen = true }
+              saved.home?.let { home -> SkinChip(spec, tr("Home"), GameIcon.HOME) { pick(home) } }
+              saved.work?.let { work -> SkinChip(spec, tr("Work"), GameIcon.WORK) { pick(work) } }
+              SkinChip(spec, tr("Saved"), GameIcon.STAR) { searchOpen = true }
             }
             // On a trip these look along the rest of the route, and a pick becomes a stop.
             Nearby.shown().forEach { kind ->
@@ -232,9 +233,9 @@ private fun DrivingSettings(spec: SkinSpec, uiState: NavigationUiState, onAll: (
   val level = when { !muted -> VoiceLevel.ON; beep -> VoiceLevel.ALERTS; else -> VoiceLevel.MUTED }
   WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-      SkinText(spec.title("Driving"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, spacing = spec.titleSpacing)
+      SkinText(spec.title(tr("Driving")), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, spacing = spec.titleSpacing)
       Spacer(Modifier.height(10.dp))
-      SkinText("Spoken directions", spec.body, 15.sp, spec.sub)
+      SkinText(tr("Spoken directions"), spec.body, 15.sp, spec.sub)
       Spacer(Modifier.height(6.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         VoiceLevel.entries.forEach { l ->
@@ -246,42 +247,42 @@ private fun DrivingSettings(spec: SkinSpec, uiState: NavigationUiState, onAll: (
         }
       }
       Spacer(Modifier.height(10.dp))
-      SkinText("Guidance volume", spec.body, 15.sp, spec.sub)
+      SkinText(tr("Guidance volume"), spec.body, 15.sp, spec.sub)
       Spacer(Modifier.height(6.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GuidanceVolume.entries.forEach { v -> ChoiceChip(spec, v.label, v == volume, { prefs.setVolume(v) }, Modifier.weight(1f)) }
       }
       Spacer(Modifier.height(10.dp))
-      SkinText("Routes keep off, unless there's no other way", spec.body, 15.sp, spec.sub, maxLines = 2)
+      SkinText(tr("Routes keep off, unless there's no other way"), spec.body, 15.sp, spec.sub, maxLines = 2)
       Spacer(Modifier.height(6.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChoiceChip(spec, "No tolls", avoidTolls, { prefs.setAvoidTolls(!avoidTolls) }, Modifier.weight(1f))
-        ChoiceChip(spec, "No highways", avoidHighways, { prefs.setAvoidHighways(!avoidHighways) }, Modifier.weight(1f))
-        ChoiceChip(spec, "No ferries", avoidFerries, { prefs.setAvoidFerries(!avoidFerries) }, Modifier.weight(1f))
+        ChoiceChip(spec, tr("No tolls"), avoidTolls, { prefs.setAvoidTolls(!avoidTolls) }, Modifier.weight(1f))
+        ChoiceChip(spec, tr("No highways"), avoidHighways, { prefs.setAvoidHighways(!avoidHighways) }, Modifier.weight(1f))
+        ChoiceChip(spec, tr("No ferries"), avoidFerries, { prefs.setAvoidFerries(!avoidFerries) }, Modifier.weight(1f))
       }
       Spacer(Modifier.height(4.dp))
-      ToggleRow(spec, "Fuel-efficient routes", "Of two routes about as quick, the shorter one.", checked = fuelSaver) { prefs.setFuelSaver(!fuelSaver) }
+      ToggleRow(spec, tr("Fuel-efficient routes"), tr("Of two routes about as quick, the shorter one."), checked = fuelSaver) { prefs.setFuelSaver(!fuelSaver) }
       SkinDivider(spec)
-      ToggleRow(spec, "Google routes and search", if (useGoogle) "Google's routes and traffic times, on the game map." else "Only open map data.", checked = useGoogle) {
+      ToggleRow(spec, tr("Google routes and search"), if (useGoogle) tr("Google's routes and traffic times, on the game map.") else tr("Only open map data."), checked = useGoogle) {
         AppModule.themeStore.setUseGoogle(!useGoogle)
       }
       SkinDivider(spec)
       Spacer(Modifier.height(8.dp))
-      SkinText("Distance units", spec.body, 15.sp, spec.sub)
+      SkinText(tr("Distance units"), spec.body, 15.sp, spec.sub)
       Spacer(Modifier.height(6.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         com.thealgothrim.overworld.prefs.Units.entries.forEach { u ->
-          ChoiceChip(spec, if (u == com.thealgothrim.overworld.prefs.Units.AUTO) "Auto (${if (u.miles) "mi" else "km"})" else u.label, u == units, { prefs.setUnits(u) }, Modifier.weight(1f))
+          ChoiceChip(spec, if (u == com.thealgothrim.overworld.prefs.Units.AUTO) tr("Auto ({0})", if (u.miles) "mi" else "km") else u.label, u == units, { prefs.setUnits(u) }, Modifier.weight(1f))
         }
       }
       Spacer(Modifier.height(4.dp))
       ToggleRow(
-          spec, "Phone locked",
-          if (lockedReady) "Keeps navigating with the phone locked or in a pocket." else "Tap to let the trip go on with the phone locked.",
+          spec, tr("Phone locked"),
+          if (lockedReady) tr("Keeps navigating with the phone locked or in a pocket.") else tr("Tap to let the trip go on with the phone locked."),
           checked = lockedReady,
       ) { setUpLocked() }
       Spacer(Modifier.height(10.dp))
-      SkinSecondaryButton(spec, "All settings", onAll, Modifier.fillMaxWidth(), GameIcon.SETTINGS)
+      SkinSecondaryButton(spec, tr("All settings"), onAll, Modifier.fillMaxWidth(), GameIcon.SETTINGS)
     }
   }
 }
@@ -293,13 +294,13 @@ private fun Header(spec: SkinSpec, theme: OverworldTheme, onShowMap: () -> Unit)
     SectionLabel(spec, theme.name, Modifier.padding(bottom = 6.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
       // Red Dead's wide type cut it to "CAR REM…" beside the button (8 Nov sweep): it steps down instead.
-      SkinFitText(spec.title("Car remote"), spec.title, spec.titleSize(if (spec.vi) 28.sp else 26.sp, 30.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing, minSize = 18.sp)
+      SkinFitText(spec.title(tr("Car remote")), spec.title, spec.titleSize(if (spec.vi) 28.sp else 26.sp, 30.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing, minSize = 18.sp)
       Spacer(Modifier.width(10.dp))
-      SkinSecondaryButton(spec, "Phone map", onShowMap, icon = GameIcon.LAYERS)
+      SkinSecondaryButton(spec, tr("Phone map"), onShowMap, icon = GameIcon.LAYERS)
     }
     // Android for Cars rule VI-1: the phone is looked at only when it's safe. Its own full-width
     // line, so it's never cut short.
-    SkinText("Android Auto is on. Only look at your phone when it's safe.", spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
+    SkinText(tr("Android Auto is on. Only look at your phone when it's safe."), spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
   }
 }
 
@@ -321,17 +322,17 @@ private fun Trip(
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
       remaining?.let { seconds ->
         TripMetrics(spec, seconds, uiState.progress?.distanceRemaining, extras.eta)
-        SkinText(listOfNotNull("Arrive at ${arrivalClock(seconds)}", trafficNote(extras.eta)).joinToString("  ·  "), spec.body, 14.sp, spec.sub, Modifier.padding(top = 2.dp))
+        SkinText(listOfNotNull(tr("Arrive at {0}", arrivalClock(seconds)), trafficNote(extras.eta)).joinToString("  ·  "), spec.body, 14.sp, spec.sub, Modifier.padding(top = 2.dp))
       }
       Spacer(Modifier.height(14.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SkinPrimaryButton(spec, "End trip", onEnd, Modifier.weight(1f), GameIcon.CLOSE)
+        SkinPrimaryButton(spec, tr("End trip"), onEnd, Modifier.weight(1f), GameIcon.CLOSE)
         val muted = uiState.isMuted == true
-        SkinSecondaryButton(spec, if (muted) "Voice off" else "Voice on", onMute, icon = if (muted) GameIcon.SOUND_OFF else GameIcon.SOUND_ON)
+        SkinSecondaryButton(spec, if (muted) tr("Voice off") else tr("Voice on"), onMute, icon = if (muted) GameIcon.SOUND_OFF else GameIcon.SOUND_ON)
       }
       stop?.let {
         Spacer(Modifier.height(10.dp))
-        SkinSecondaryButton(spec, "Skip stop: $it", onSkipStop, Modifier.fillMaxWidth(), icon = GameIcon.CLOSE)
+        SkinSecondaryButton(spec, tr("Skip stop: {0}", it), onSkipStop, Modifier.fillMaxWidth(), icon = GameIcon.CLOSE)
       }
     }
   }
@@ -345,12 +346,12 @@ private fun Preview(spec: SkinSpec, preview: RoutePreview, extras: RouteExtras, 
       val seconds = extras.eta?.travelSeconds ?: preview.durationSeconds
       Spacer(Modifier.height(6.dp))
       TripMetrics(spec, seconds, preview.distanceMeters, extras.eta)
-      val facts = listOfNotNull(preview.via?.let { "via $it" }, trafficNote(extras.eta), "on the car screen now")
+      val facts = listOfNotNull(preview.via?.let { tr("via {0}", it) }, trafficNote(extras.eta), tr("on the car screen now"))
       SkinText(facts.joinToString("  ·  "), spec.body, 15.sp, spec.sub, Modifier.padding(top = 2.dp), maxLines = 2)
       Spacer(Modifier.height(14.dp))
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SkinPrimaryButton(spec, if (testDrive) "Start test drive" else "Start", onStart, Modifier.weight(1f), GameIcon.NAVIGATE)
-        SkinSecondaryButton(spec, "Cancel", onCancel, icon = GameIcon.CLOSE)
+        SkinPrimaryButton(spec, if (testDrive) tr("Start test drive") else tr("Start"), onStart, Modifier.weight(1f), GameIcon.NAVIGATE)
+        SkinSecondaryButton(spec, tr("Cancel"), onCancel, icon = GameIcon.CLOSE)
       }
     }
   }
@@ -371,19 +372,19 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
   val live = AppModule.traffic.hasLiveTraffic
   WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-      SkinText(spec.title("Car screen"), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, spacing = spec.titleSpacing)
-      SkinText(if (linked) "Linked to the phone map" else "Car map only", spec.body, 13.sp, spec.sub)
+      SkinText(spec.title(tr("Car screen")), spec.title, spec.titleSize(if (spec.vi) 22.sp else 20.sp, 24.sp), spec.fg, spacing = spec.titleSpacing)
+      SkinText(if (linked) tr("Linked to the phone map") else tr("Car map only"), spec.body, 13.sp, spec.sub)
       Spacer(Modifier.height(12.dp))
       ThemeGrid(spec, theme.id) { store.selectCar(it) }
       Spacer(Modifier.height(8.dp))
       ToggleRow(
-          spec, "Same settings in the car",
-          if (linked) "The world, time of day and map layers change on the phone too." else "The car keeps its own world, time of day and map layers.",
+          spec, tr("Same settings in the car"),
+          if (linked) tr("The world, time of day and map layers change on the phone too.") else tr("The car keeps its own world, time of day and map layers."),
           checked = linked,
       ) { store.setLinked(!linked) }
       if (theme.timeOfDay) {
         Spacer(Modifier.height(14.dp))
-        SkinText("Time of day. Auto follows the car's day and night.", spec.body, 15.sp, spec.sub, maxLines = 2)
+        SkinText(tr("Time of day. Auto follows the car's day and night."), spec.body, 15.sp, spec.sub, maxLines = 2)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           MapTime.entries.forEach { t ->
@@ -397,55 +398,55 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
       if (looks.size > 1) {
         store.routeColourChanged.collectAsState().value
         Spacer(Modifier.height(14.dp))
-        SkinText("Route colour", spec.body, 15.sp, spec.sub)
+        SkinText(tr("Route colour"), spec.body, 15.sp, spec.sub)
         Spacer(Modifier.height(6.dp))
         RouteSwatches(spec, looks, store.routeColourOf(theme), compact = true) { store.setRouteColour(theme, it) }
       }
       Spacer(Modifier.height(8.dp))
-      ToggleRow(spec, "Place icons", "Shops, food and petrol on the car's map.", checked = details.placeIcons) {
+      ToggleRow(spec, tr("Place icons"), tr("Shops, food and petrol on the car's map."), checked = details.placeIcons) {
         store.setCarDetails(details.copy(placeIcons = !details.placeIcons))
       }
       SkinDivider(spec)
-      ToggleRow(spec, "Place names", "Towns, cities and areas by name.", checked = details.placeNames) {
+      ToggleRow(spec, tr("Place names"), tr("Towns, cities and areas by name."), checked = details.placeNames) {
         store.setCarDetails(details.copy(placeNames = !details.placeNames))
       }
       SkinDivider(spec)
       ToggleRow(
-          spec, "Traffic on every road",
-          if (live) "Your route always shows its own." else "Needs Google routes and search on.",
+          spec, tr("Traffic on every road"),
+          if (live) tr("Your route always shows its own.") else tr("Needs Google routes and search on."),
           checked = details.traffic && live, enabled = live,
       ) { store.setCarDetails(details.copy(traffic = !details.traffic)) }
       SkinDivider(spec)
-      ToggleRow(spec, "Traffic lights", "Signals along your route.", checked = details.signals) { store.setCarDetails(details.copy(signals = !details.signals)) }
+      ToggleRow(spec, tr("Traffic lights"), tr("Signals along your route."), checked = details.signals) { store.setCarDetails(details.copy(signals = !details.signals)) }
       SkinDivider(spec)
-      ToggleRow(spec, "North marker", "The N at the edge of the car's map.", checked = details.north) { store.setCarDetails(details.copy(north = !details.north)) }
+      ToggleRow(spec, tr("North marker"), tr("The N at the edge of the car's map."), checked = details.north) { store.setCarDetails(details.copy(north = !details.north)) }
       if (AppModule.traffic.hasIncidents) {
         SkinDivider(spec)
-        ToggleRow(spec, "Incidents", "Accidents, works and closures, with alerts.", checked = details.incidents) {
+        ToggleRow(spec, tr("Incidents"), tr("Accidents, works and closures, with alerts."), checked = details.incidents) {
           store.setCarDetails(details.copy(incidents = !details.incidents))
         }
       }
       if (theme.buildings3d) {
         SkinDivider(spec)
-        ToggleRow(spec, "3D buildings", "Off lays them flat.", checked = details.buildings3d) { store.setCarDetails(details.copy(buildings3d = !details.buildings3d)) }
+        ToggleRow(spec, tr("3D buildings"), tr("Off lays them flat."), checked = details.buildings3d) { store.setCarDetails(details.copy(buildings3d = !details.buildings3d)) }
       }
       // The old game HUD and Overworld's own car lists exist only in test builds; Play builds keep
       // Android Auto's own cards and lists (its rule NF-2).
       if (store.carGameHudAllowed) {
         SkinDivider(spec)
-        ToggleRow(spec, "Game HUD", "Turn, time and street in the game's style. Off uses Android Auto's cards.", checked = gameHud) { store.setCarGameHud(!gameHud) }
+        ToggleRow(spec, tr("Game HUD"), tr("Turn, time and street in the game's style. Off uses Android Auto's cards."), checked = gameHud) { store.setCarGameHud(!gameHud) }
       }
       SkinDivider(spec)
-      ToggleRow(spec, "Camera beep", "Two notes as a speed camera comes within 500 m.", checked = beep) { AppModule.viewModel.setCameraBeep(!beep) }
+      ToggleRow(spec, tr("Camera beep"), tr("Two notes as a speed camera comes within 500 m."), checked = beep) { AppModule.viewModel.setCameraBeep(!beep) }
       SkinDivider(spec)
-      ToggleRow(spec, "+ Cam button", "On a trip, a button up top marks a speed camera as you pass it.", checked = camButton) { store.setCarCamButton(!camButton) }
+      ToggleRow(spec, tr("+ Cam button"), tr("On a trip, a button up top marks a speed camera as you pass it."), checked = camButton) { store.setCarCamButton(!camButton) }
       SkinDivider(spec)
-      ToggleRow(spec, "Wanted flash", "GTA V and VI: pass a camera over the limit and the map flashes red and blue.", checked = wantedFlash) { AppModule.prefs.setWantedFlash(!wantedFlash) }
+      ToggleRow(spec, tr("Wanted flash"), tr("GTA V and VI: pass a camera over the limit and the map flashes red and blue."), checked = wantedFlash) { AppModule.prefs.setWantedFlash(!wantedFlash) }
       if (store.carGameHudAllowed) {
         SkinDivider(spec)
         ToggleRow(
-            spec, "Themed car lists",
-            "Settings, Saved and Nearby in the game's look over the map. Off uses Android Auto's plain lists.",
+            spec, tr("Themed car lists"),
+            tr("Settings, Saved and Nearby in the game's look over the map. Off uses Android Auto's plain lists."),
             checked = themedLists,
         ) { store.setCarThemedLists(!themedLists) }
       }
