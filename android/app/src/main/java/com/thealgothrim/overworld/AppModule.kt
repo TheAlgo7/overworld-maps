@@ -290,19 +290,26 @@ object AppModule {
   }
 
   /**
+   * What the voice is: navigation guidance, not media. Ferrostar only says so when it asks for the
+   * music to dip; the voice itself went out as media, the same as the music, so a car could not
+   * tell the two apart (tester report, 24 Dec 2026). Set on the engine as soon as it's ready.
+   */
+  private val voiceAttributes: android.media.AudioAttributes by lazy {
+    android.media.AudioAttributes.Builder()
+        .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+  }
+
+  /**
    * Speaks [text] at [gain] on the navigation channel, ducking music while it talks, the way
    * Ferrostar does (its listener is the voice's only one, so the duck ends once it stops talking).
    */
   fun say(text: String, id: String = "overworld-${System.nanoTime()}", gain: Float = 1f) {
     startVoice()
     val tts = ttsObserver.tts ?: return
-    val attributes =
-        android.media.AudioAttributes.Builder()
-            .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
     val audio = appContext.getSystemService(android.media.AudioManager::class.java)
-    val focus = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attributes).build()
+    val focus = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(voiceAttributes).build()
     audio?.requestAudioFocus(focus)
     tts.speak(text, TextToSpeech.QUEUE_ADD, android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, gain) }, id)
     val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -351,7 +358,10 @@ object AppModule {
   }
 
   private object TtsVoice : AndroidTtsStatusListener {
-    override fun onTtsInitialized(tts: TextToSpeech?, status: Int) = speakAppLanguage(tts)
+    override fun onTtsInitialized(tts: TextToSpeech?, status: Int) {
+      tts?.setAudioAttributes(voiceAttributes)
+      speakAppLanguage(tts)
+    }
 
     override fun onTtsSpeakError(utteranceId: String, status: Int) {
       Log.e("Overworld", "TTS error $status for $utteranceId")

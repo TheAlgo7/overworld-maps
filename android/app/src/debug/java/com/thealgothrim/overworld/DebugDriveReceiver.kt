@@ -192,6 +192,13 @@ class DebugDriveReceiver : BroadcastReceiver() {
       // yesterday, and a parked car: for checking the screens on a test phone. --ez clear true
       // removes what the demo added.
       "com.thealgothrim.overworld.DEBUG_DEMO" -> DebugDemo.run(intent.getBooleanExtra("clear", false))
+      // --es text "Turn%sleft": a turn in the voice, down the same path as on a trip, to check that music dips.
+      "com.thealgothrim.overworld.DEBUG_SAY" -> {
+        AppModule.startVoice()
+        AppModule.ttsObserver.setMuted(false)
+        val text = (intent.getStringExtra("text") ?: "In 300 metres, turn left.").replace("%s", " ")
+        AppModule.spokenInstructions.onSpokenInstructionTrigger(uniffi.ferrostar.SpokenInstruction(text, null, 0.0, java.util.UUID.randomUUID()))
+      }
       "com.thealgothrim.overworld.DEBUG_CHIME" -> com.thealgothrim.overworld.traffic.CameraChime.play(context)
       // A problem report's files, written but not sent (logcat under DebugDrive lists them); with
       // --ez send true, the email app opens as from Settings.
