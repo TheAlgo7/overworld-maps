@@ -236,13 +236,13 @@ class TrafficService(private val http: OkHttpClient) {
                       else RoadFeature(RoadFeatureKind.SPEED_CAMERA, c.at, along = along, limit = book.limit(c), quiet = !c.alerts)
                     }
         // A trip can cross a border: only the stretches no list answers for are asked about.
-        val asked = cameras(boxes.filterNot { (s, w, n, e) -> book?.covers(s, w, n, e) == true })
+        val asked = cameras(boxes.filterNot { (s, w, n, e) -> CameraBan.holds(s, w, n, e) || book?.covers(s, w, n, e) == true })
         val others =
             asked.orEmpty().mapNotNull { at ->
               val (along, off) = line.project(at)
               if (off <= 30.0 && listed.none { metres(it.at, at) < SAME_CAMERA_M }) RoadFeature(RoadFeatureKind.SPEED_CAMERA, at, along = along) else null
             }
-        CameraSearch((listed + others).sortedBy { it.along }, complete = asked != null)
+        CameraSearch((listed + others).filterNot { CameraBan.at(it.at) }.sortedBy { it.along }, complete = asked != null)
       }
 
   /** Cameras within about [radiusMetres] of [center], for alerts while driving without a trip. */
@@ -251,12 +251,13 @@ class TrafficService(private val http: OkHttpClient) {
         val dLat = radiusMetres / 111_320.0
         val dLng = radiusMetres / (111_320.0 * cos(Math.toRadians(center.lat)))
         val box = listOf(center.lat - dLat, center.lng - dLng, center.lat + dLat, center.lng + dLng)
-        val listed = book?.around(center, radiusMetres).orEmpty()
         val (s, w, n, e) = box
+        if (CameraBan.holds(s, w, n, e)) return@withContext CameraSearch(emptyList(), true)
+        val listed = book?.around(center, radiusMetres).orEmpty()
         if (book?.covers(s, w, n, e) == true) return@withContext CameraSearch(listed, true)
         val asked = cameras(listOf(box))
         val others = asked.orEmpty().filter { at -> listed.none { metres(it.at, at) < SAME_CAMERA_M } }.map { Camera(it, 'S', 0, 0, 'u', emptyList()) }
-        CameraSearch(listed + others, complete = asked != null)
+        CameraSearch((listed + others).filterNot { CameraBan.at(it.at) }, complete = asked != null)
       }
 
   /**

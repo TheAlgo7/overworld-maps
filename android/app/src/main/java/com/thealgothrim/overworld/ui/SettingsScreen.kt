@@ -610,7 +610,8 @@ private fun CameraSection(theme: OverworldTheme, spec: SkinSpec, selected: Strin
   val asOf = info.date?.let { runCatching { java.time.LocalDate.parse(it).let(Lang::day) }.getOrNull() }
   SkinHelp(
       spec,
-      if (info.count > 0) tr("{0} cameras across India and Italy from OpenStreetMap{1}. A new list comes every week, so new cameras show up as mappers add them. Elsewhere they're looked up as you drive.", grouped(info.count), asOf?.let { tr(", as of {0}", it) }.orEmpty())
+      if (AppModule.viewModel.camerasOff.collectAsState().value) tr("Speed cameras are off in Germany. Drivers there aren't allowed to use camera warnings.")
+      else if (info.count > 0) tr("{0} cameras across India and Italy from OpenStreetMap{1}. A new list comes every week, so new cameras show up as mappers add them. Elsewhere they're looked up as you drive.", grouped(info.count), asOf?.let { tr(", as of {0}", it) }.orEmpty())
       else tr("Cameras come from OpenStreetMap as you drive."),
   )
   Rows(theme.skin, listOf(Setting(tr("Check for new cameras"), tr("Gets this week's list now, if there's a newer one.")) { scope.launch { book.refresh(force = true) } }), selected, tap)

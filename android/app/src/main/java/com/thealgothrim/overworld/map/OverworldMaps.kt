@@ -625,7 +625,7 @@ fun visibleFeatures(extras: RouteExtras, details: MapDetails): List<RoadFeature>
     buildList {
       if (details.signals) {
         addAll(extras.signals)
-        marked.forEach { add(RoadFeature(RoadFeatureKind.SPEED_CAMERA, it.at)) }
+        marked.filterNot { com.thealgothrim.overworld.traffic.CameraBan.at(it.at) }.forEach { add(RoadFeature(RoadFeatureKind.SPEED_CAMERA, it.at)) }
       }
       if (details.incidents) addAll(extras.markedIncidents)
     }

@@ -1,7 +1,5 @@
 package com.thealgothrim.overworld.traffic
 
-import uniffi.ferrostar.GeographicCoordinate
-
 /**
  * A country whose cameras the app carries (see [CameraBook]); anywhere else it asks Overpass.
  * Each is built from OpenStreetMap by .github/workflows/cameras.yml.
@@ -12,10 +10,10 @@ enum class CameraRegion(
     val minCameras: Int,
     /** Whether an unmapped limit is guessed from the road's type ([CameraBook.likely] has India's only). */
     val guessesLimits: Boolean,
-    /** Corners (lat to lng) of the area the list answers for. */
-    private val outline: List<Pair<Double, Double>>,
+    /** The area the list answers for. */
+    val outline: Outline,
 ) {
-  INDIA("in", 1_000, true, listOf(6.5 to 68.0, 6.5 to 97.5, 35.7 to 97.5, 35.7 to 68.0)),
+  INDIA("in", 1_000, true, Outline("6.5,68.0 6.5,97.5 35.7,97.5 35.7,68.0")),
 
   /**
    * Italy, San Marino and the Vatican, wide at sea and about 1.5 km inside the land borders: over
@@ -26,7 +24,7 @@ enum class CameraRegion(
       "it",
       MIN_ITALY,
       false,
-      corners(
+      Outline(
           "45.95,8.89 45.92,8.88 45.87,8.93 45.85,8.90 45.83,8.91 45.81,9.04 45.91,9.09 45.97,8.97 45.99,9.03 46.03,9.02 46.11,9.08 " +
             "46.24,9.25 46.38,9.29 46.44,9.25 46.49,9.29 46.50,9.45 46.37,9.46 46.36,9.49 46.32,9.51 46.29,9.58 46.29,9.71 46.34,9.73 " +
             "46.37,9.95 46.22,10.08 46.22,10.15 46.26,10.18 46.33,10.12 46.41,10.17 46.44,10.05 46.54,10.05 46.60,10.11 46.62,10.24 46.57,10.24 " +
@@ -49,26 +47,6 @@ enum class CameraRegion(
 
   val url: String
     get() = "https://raw.githubusercontent.com/TheAlgo7/overworld-maps/camera-data/cameras-$code.csv.gz"
-
-  private val south = outline.minOf { it.first }
-  private val north = outline.maxOf { it.first }
-  private val west = outline.minOf { it.second }
-  private val east = outline.maxOf { it.second }
-
-  fun contains(at: GeographicCoordinate): Boolean {
-    if (at.lat !in south..north || at.lng !in west..east) return false
-    // Counts the outline's edges due east of the point: an odd number means it's inside.
-    var inside = false
-    var (lat0, lng0) = outline.last()
-    for ((lat, lng) in outline) {
-      if ((lat > at.lat) != (lat0 > at.lat) && at.lng < (lng0 - lng) * (at.lat - lat) / (lat0 - lat) + lng) inside = !inside
-      lat0 = lat
-      lng0 = lng
-    }
-    return inside
-  }
 }
 
 private const val MIN_ITALY = 3_000
-
-private fun corners(text: String): List<Pair<Double, Double>> = text.split(' ').map { c -> c.substringBefore(',').toDouble() to c.substringAfter(',').toDouble() }

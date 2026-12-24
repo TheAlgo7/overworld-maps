@@ -79,6 +79,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.launchIn
@@ -314,6 +315,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
             }
             .launchIn(scope)
     // The Settings list shows changes from the phone's remote, and its own toggles, at once.
+    viewModel.camerasOff.drop(1).onEach { invalidate() }.launchIn(scope)
     merge(themeStore.carDetails, themeStore.carMapTime, themeStore.carCamButton, viewModel.cameraBeep, AppModule.prefs.overLimitSound)
         .onEach { if (panel == CarPanel.Settings && !themedLists) invalidate() }
         .launchIn(scope)
@@ -594,7 +596,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
                   .apply {
                     // + Cam, when it's switched on: Android Auto's own button, where the old HUD
                     // drew one on the map.
-                    if (themeStore.carCamButton.value) addAction(worldAction(GameIcon.CAMERA, tr("+ Cam"), titled = !narrowStrip) { markCamera() })
+                    if (themeStore.carCamButton.value && !viewModel.camerasOff.value) addAction(worldAction(GameIcon.CAMERA, tr("+ Cam"), titled = !narrowStrip) { markCamera() })
                   }
                   .build())
           .apply {

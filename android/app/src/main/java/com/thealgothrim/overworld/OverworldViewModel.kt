@@ -31,6 +31,7 @@ import com.thealgothrim.overworld.theme.Daylight
 import com.thealgothrim.overworld.theme.MapTime
 import com.thealgothrim.overworld.theme.OverworldTheme
 import com.thealgothrim.overworld.theme.RADAR
+import com.thealgothrim.overworld.traffic.CameraBan
 import com.thealgothrim.overworld.traffic.CameraChime
 import com.thealgothrim.overworld.traffic.OverLimit
 import com.thealgothrim.overworld.ui.DebugUi
@@ -1263,7 +1264,7 @@ class OverworldViewModel :
     val line = routeLine(geometry)
     val done = line.length - progress.distanceRemaining
     val marked =
-        AppModule.cameras.all.value.mapNotNull { c ->
+        AppModule.cameras.all.value.filterNot { CameraBan.at(it.at) }.mapNotNull { c ->
           val (along, off) = line.project(c.at)
           if (off <= 30.0) RoadFeature(RoadFeatureKind.SPEED_CAMERA, c.at, along = along, limit = markedLimit(c.at)) else null
         }
@@ -1318,7 +1319,7 @@ class OverworldViewModel :
     val heading = here.courseOverGround?.degrees?.toDouble() ?: movementHeading ?: return null
     refreshCamerasAround(here.coordinates)
     val book = AppModule.cameraBook
-    val marked = AppModule.cameras.all.value.filter { c -> c.heading == null || angleBetween(c.heading, heading) < 50.0 }.map { it.at to markedLimit(it.at) }
+    val marked = AppModule.cameras.all.value.filter { c -> !CameraBan.at(c.at) }.filter { c -> c.heading == null || angleBetween(c.heading, heading) < 50.0 }.map { it.at to markedLimit(it.at) }
     // Only cameras watching this road this way: the cross street's and the other carriageway's stay quiet.
     val known = _camerasAround.value.filter { it.alerts && it.watches(heading) }.map { it.at to book.limit(it) }
     return (known + marked)
@@ -1327,6 +1328,10 @@ class OverworldViewModel :
         .minByOrNull { it.third }
         ?.let { (at, limit, d) -> HazardAhead(RoadFeature(RoadFeatureKind.SPEED_CAMERA, at, limit = limit), d) }
   }
+
+  /** The car is where speed cameras stay off (see [CameraBan]): no marking them, and Settings says why. */
+  val camerasOff: StateFlow<Boolean> =
+      navigationUiState.map { s -> s.location?.let { CameraBan.at(it.coordinates) } == true }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
   private val _cameraMarkedAt = MutableStateFlow(0L)
   /** When the Camera button last saved a camera (the HUD says so for a few seconds). */
@@ -1338,6 +1343,7 @@ class OverworldViewModel :
    */
   fun markCamera() {
     val here = navigationUiState.value.location ?: return
+    if (CameraBan.at(here.coordinates)) return
     val heading = here.courseOverGround?.degrees?.toDouble()
     val back = ((here.speed?.value ?: 0.0) * 2.0).coerceAtMost(60.0)
     val at =

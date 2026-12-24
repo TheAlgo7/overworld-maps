@@ -97,10 +97,20 @@ class CameraBookTest {
   fun eachListAnswersOnlyForItsOwnCountry() {
     val italy = listOf(45.46 to 9.19, 41.9 to 12.5, 43.79 to 7.60, 45.65 to 13.78, 46.5 to 11.35, 43.94 to 12.45, 35.5 to 12.6, 39.22 to 9.12, 38.12 to 13.36, 40.35 to 18.17)
     val abroad = listOf(46.01 to 8.96, 45.83 to 9.03, 43.70 to 7.27, 45.955 to 13.65, 47.27 to 11.39, 42.7 to 9.45, 35.9 to 14.5, 48.14 to 11.58)
-    for ((lat, lng) in italy) assertTrue("$lat,$lng", CameraRegion.ITALY.contains(place(lat, lng)))
-    for ((lat, lng) in abroad) assertFalse("$lat,$lng", CameraRegion.ITALY.contains(place(lat, lng)))
-    assertTrue(CameraRegion.INDIA.contains(place(28.6, 77.2)))
-    assertFalse(CameraRegion.INDIA.contains(place(45.46, 9.19)))
+    for ((lat, lng) in italy) assertTrue("$lat,$lng", place(lat, lng) in CameraRegion.ITALY.outline)
+    for ((lat, lng) in abroad) assertFalse("$lat,$lng", place(lat, lng) in CameraRegion.ITALY.outline)
+    assertTrue(place(28.6, 77.2) in CameraRegion.INDIA.outline)
+    assertFalse(place(45.46, 9.19) in CameraRegion.INDIA.outline)
+  }
+
+  @Test
+  fun camerasAreOffInGermanyOnly() {
+    val germany = listOf(52.52 to 13.40, 48.14 to 11.58, 47.84 to 12.98, 47.59 to 7.62, 48.57 to 7.81, 47.66 to 9.17, 50.776 to 6.08, 54.78 to 9.43, 51.153 to 14.985, 54.9 to 8.31)
+    val next = listOf(47.80 to 13.04, 47.55 to 7.59, 48.58 to 7.74, 47.64 to 9.17, 54.86 to 9.40, 51.15 to 15.02, 48.2 to 16.37, 45.46 to 9.19, 28.6 to 77.2)
+    for ((lat, lng) in germany) assertTrue("$lat,$lng", CameraBan.at(place(lat, lng)))
+    for ((lat, lng) in next) assertFalse("$lat,$lng", CameraBan.at(place(lat, lng)))
+    assertTrue(CameraBan.holds(48.12, 11.54, 48.16, 11.61))
+    assertFalse("Kehl to Strasbourg", CameraBan.holds(48.56, 7.72, 48.60, 7.84))
   }
 
   private fun place(lat: Double, lng: Double) = uniffi.ferrostar.GeographicCoordinate(lat, lng)

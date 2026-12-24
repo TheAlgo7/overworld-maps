@@ -364,7 +364,8 @@ fun BoxScope.NavigationLayer(
             stop?.let { SkinRow(spec, tr("Skip stop: {0}", it), { expanded = false; onSkipStop() }, icon = GameIcon.CLOSE) }
             SkinRow(spec, if (uiState.isMuted == true) tr("Unmute voice") else tr("Mute voice"), onMute, icon = if (uiState.isMuted == true) GameIcon.SOUND_ON else GameIcon.SOUND_OFF)
             SkinRow(spec, tr("Route overview"), { expanded = false; onOverview() }, icon = GameIcon.OVERVIEW)
-            SkinRow(spec, tr("Mark a camera here"), { expanded = false; com.thealgothrim.overworld.AppModule.viewModel.markCamera() }, icon = GameIcon.CAMERA)
+            if (!com.thealgothrim.overworld.AppModule.viewModel.camerasOff.collectAsState().value)
+                SkinRow(spec, tr("Mark a camera here"), { expanded = false; com.thealgothrim.overworld.AppModule.viewModel.markCamera() }, icon = GameIcon.CAMERA)
             SkinRow(spec, tr("Settings"), onSettings, icon = GameIcon.SETTINGS)
             SkinRow(spec, tr("End trip"), onEnd, icon = GameIcon.CLOSE)
           }

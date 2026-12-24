@@ -107,8 +107,7 @@ class CameraBook(private val context: Context, private val http: OkHttpClient) {
   /** Whether one of the lists answers for the whole box [south, west, north, east]; elsewhere the app asks Overpass. */
   fun covers(s: Double, w: Double, n: Double, e: Double): Boolean {
     ensureLoaded()
-    val corners = listOf(GeographicCoordinate(s, w), GeographicCoordinate(s, e), GeographicCoordinate(n, w), GeographicCoordinate(n, e))
-    return lists.any { (region, list) -> list.count > 0 && corners.all(region::contains) }
+    return lists.any { (region, list) -> list.count > 0 && region.outline.holds(s, w, n, e) }
   }
 
   /** Cameras in the box [south, west, north, east]. */
