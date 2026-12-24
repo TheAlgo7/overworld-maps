@@ -7,7 +7,6 @@ import android.content.Context
 import kotlinx.coroutines.launch
 import android.speech.tts.TextToSpeech
 import android.util.Log
-import com.stadiamaps.ferrostar.composeui.notification.DefaultForegroundNotificationBuilder
 import com.stadiamaps.ferrostar.core.AlternativeRouteProcessor
 import com.stadiamaps.ferrostar.core.AndroidTtsObserver
 import com.stadiamaps.ferrostar.core.AndroidTtsStatusListener
@@ -209,12 +208,7 @@ object AppModule {
             foregroundServiceManager =
                 SafeForegroundServiceManager(
                     appContext,
-                    // In km like the rest of the app: by default it follows the phone's language,
-                    // and with English (US) the trip notification counted miles.
-                    DefaultForegroundNotificationBuilder(
-                        appContext,
-                        distanceFormatter = com.thealgothrim.overworld.car.ChosenUnitsFormatter,
-                    ),
+                    com.thealgothrim.overworld.notify.TripNotification(appContext),
                 ),
             navigationControllerConfig =
                 NavigationControllerConfig(

@@ -26,7 +26,7 @@ import java.util.Locale
 /**
  * Overworld's own notifications, each kind on its own Android channel and Settings > Alerts switch:
  * the parked car's time limit, last month's Timeline recap, an offline map finished downloading.
- * The trip's own notification is Ferrostar's and stays while driving.
+ * The trip's own notification stays while driving (see TripNotification).
  */
 object Notices {
   const val PARKING = "parking"

@@ -678,7 +678,7 @@ private fun VehicleTab(theme: OverworldTheme, spec: SkinSpec, selected: String?,
   SkinSectionTitle(spec, tr("Walking"))
   Gap(6)
   ChoiceRow(spec, WalkPace.entries, pace, { it.label }, { prefs.setWalkPace(it) })
-  SkinHelp(spec, tr("How fast walking routes reckon you walk: {0} km/h. Android Auto always plans a car's route.", pace.kmh))
+  SkinHelp(spec, tr("How fast walking routes reckon you walk: {0} km/h. Android Auto always plans a car's route.", "%.1f".format(Lang.locale, pace.kmh)))
 }
 
 @Composable

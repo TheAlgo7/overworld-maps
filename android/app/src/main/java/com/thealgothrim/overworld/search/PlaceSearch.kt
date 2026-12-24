@@ -101,7 +101,7 @@ class PlaceSearch(
     if (q.isEmpty()) return emptyList()
     written(q, near)?.let { return listOf(it) }
     // Typing back over a word asks the same things again; answer those at once.
-    val key = "${q.lowercase()}|${near?.let { "%.2f,%.2f".format(it.lat, it.lng) }}"
+    val key = "${Lang.tag}|${q.lowercase()}|${near?.let { "%.2f,%.2f".format(it.lat, it.lng) }}"
     cache.get(key)?.let { return it }
     return coroutineScope {
       // Each source gets a few seconds; a slow one doesn't hold up the other's answers.
@@ -258,7 +258,7 @@ class PlaceSearch(
 
   /** Coordinates or a plus code typed (or pasted) into the search box. */
   private suspend fun written(q: String, near: GeographicCoordinate?): Place? {
-    coordinatesIn(q)?.let { (lat, lng) -> return Place("Pinned point", "%.5f, %.5f".format(lat, lng), GeographicCoordinate(lat, lng)) }
+    coordinatesIn(q)?.let { (lat, lng) -> return Place("Pinned point", "%.5f, %.5f".format(java.util.Locale.US, lat, lng), GeographicCoordinate(lat, lng)) }
     val (code, town) = plusCodeIn(q) ?: return null
     // A short code is relative to a town; use here, or find the named town.
     val ref = near ?: town.takeIf { it.isNotBlank() }?.let { t -> runCatching { photonSearch(t, null).firstOrNull()?.place?.coordinate }.getOrNull() }

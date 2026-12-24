@@ -31,7 +31,7 @@ object DriveLog {
     }
   }
 
-  fun at(p: GeographicCoordinate?) = p?.let { "%.3f,%.3f".format(it.lat, it.lng) } ?: "none"
+  fun at(p: GeographicCoordinate?) = p?.let { "%.3f,%.3f".format(java.util.Locale.US, it.lat, it.lng) } ?: "none"
 
   fun minutes(seconds: Double?) = seconds?.let { "%.1f min".format(it / 60) } ?: "none"
 

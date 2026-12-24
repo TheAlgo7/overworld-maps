@@ -1,5 +1,6 @@
 package com.thealgothrim.overworld.ui
 
+import com.thealgothrim.overworld.lang.Lang
 import com.thealgothrim.overworld.ui.skin.Shade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -240,9 +241,9 @@ fun MinimapEdge(
           }
       Skin.RDR -> {
         // The rim's four letters; the N a size up with its arrow pointing out past it.
-        RdrLetter("E", border(north + 90), 15)
+        RdrLetter(if (Lang.tag == "de") "O" else "E", border(north + 90), 15)
         RdrLetter("S", border(north + 180), 15)
-        RdrLetter("W", border(north + 270), 15)
+        RdrLetter(if (Lang.tag == "it") "O" else "W", border(north + 270), 15)
         // Its arrow reaches 25 dp out: stopped only a letter's width short of the street plaque, the
         // arrow ran into it (RDR2 - 09, review 5 Dec).
         val n = border(north, reach = RDR_ARROW_REACH)

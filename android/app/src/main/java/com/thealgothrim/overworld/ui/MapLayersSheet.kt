@@ -296,7 +296,7 @@ internal fun ToggleRow(spec: SkinSpec, title: String, subtitle: String, checked:
   ) {
     Column(Modifier.weight(1f)) {
       SkinText(title, spec.body, 17.sp, if (enabled) spec.fg else spec.sub)
-      SkinText(subtitle, spec.body, 13.sp, spec.sub, maxLines = 2)
+      SkinText(subtitle, spec.body, 13.sp, spec.sub, maxLines = 3)
     }
     Spacer(Modifier.width(12.dp))
     // On or Off in words, like every Settings row: never a tick box (his rule since 0.5.12; the

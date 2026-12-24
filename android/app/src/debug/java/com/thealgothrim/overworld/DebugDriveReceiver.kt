@@ -353,6 +353,10 @@ class DebugDriveReceiver : BroadcastReceiver() {
                 "palette=${vm.mapVariant.value ?: "day"} carTheme=${AppModule.themeStore.carTheme.value.id} " +
                 "carPalette=${vm.carMapVariant.value ?: "day"} left=${ui.progress?.distanceRemaining?.toInt()} m",
         )
+        // What the voice will say on the rest of the trip, and in which language.
+        val trip = AppModule.ferrostarCore.state.value.tripState as? uniffi.ferrostar.TripState.Navigating
+        trip?.remainingSteps?.flatMap { it.spokenInstructions }?.take(12)?.forEach { Log.i("DebugDrive", "says: ${it.text}") }
+        Log.i("DebugDrive", "voice language ${AppModule.ttsObserver.tts?.voice?.locale} app ${com.thealgothrim.overworld.lang.Lang.tag} missing ${AppModule.voiceMissing.value}")
       }
       "com.thealgothrim.overworld.DEBUG_DRIVE" -> {
         intent.getStringExtra("theme")?.let {

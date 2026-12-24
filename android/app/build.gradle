@@ -136,6 +136,7 @@ dependencies {
     implementation "com.stadiamaps.ferrostar:google-play-services:$ferrostar"
     implementation "com.stadiamaps.ferrostar:ui-compose:$ferrostar"
     implementation "com.stadiamaps.ferrostar:ui-formatters:$ferrostar"
+    implementation "com.stadiamaps.ferrostar:ui-shared:$ferrostar"
     implementation "com.stadiamaps.ferrostar:ui-maplibre:$ferrostar"
     implementation "com.stadiamaps.ferrostar:ui-maplibre-car-app:$ferrostar"
 

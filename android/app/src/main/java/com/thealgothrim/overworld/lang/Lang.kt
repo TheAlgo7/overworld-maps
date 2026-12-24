@@ -70,12 +70,12 @@ object Lang {
   fun clock(at: TemporalAccessor): String =
       if (tag == "en") DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH).format(at).lowercase() else DateTimeFormatter.ofPattern("HH:mm", locale).format(at)
 
-  /** "7 Nov", "7. Nov." in German. */
-  fun day(at: TemporalAccessor): String = DateTimeFormatter.ofPattern(if (tag == "de") "d. MMM" else "d MMM", wordsLocale).format(at)
+  /** "7 Nov", "7. Nov" in German. */
+  fun day(at: TemporalAccessor): String = DateTimeFormatter.ofPattern(if (tag == "de") "d. LLL" else "d MMM", wordsLocale).format(at)
 
-  /** "Sat 7 Nov", "Sa., 7. Nov." in German. */
+  /** "Sat 7 Nov", "Sa., 7. Nov" in German. */
   fun weekday(at: TemporalAccessor): String =
-      DateTimeFormatter.ofPattern(if (tag == "de") "EEE, d. MMM" else "EEE d MMM", wordsLocale).format(at).replaceFirstChar { it.uppercase() }
+      DateTimeFormatter.ofPattern(if (tag == "de") "EEE, d. LLL" else "EEE d MMM", wordsLocale).format(at).replaceFirstChar { it.uppercase() }
 
   fun init(context: Context, choice: AppLanguage) {
     val app = context.applicationContext

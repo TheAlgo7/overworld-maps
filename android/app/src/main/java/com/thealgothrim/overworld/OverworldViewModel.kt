@@ -730,7 +730,7 @@ class OverworldViewModel :
 
   /** Long-press on the map: drop a pin, then name it from Photon if possible. */
   fun dropPin(at: GeographicCoordinate) {
-    val pin = Place("Dropped pin", "%.5f, %.5f".format(at.lat, at.lng), at)
+    val pin = Place("Dropped pin", "%.5f, %.5f".format(java.util.Locale.US, at.lat, at.lng), at)
     choose(pin)
     viewModelScope.launch {
       val named = runCatching { AppModule.search.reverse(at) }.getOrNull() ?: return@launch
