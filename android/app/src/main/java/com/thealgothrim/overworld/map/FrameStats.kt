@@ -148,7 +148,7 @@ fun FrameStatsProbe(name: String) {
   }
 }
 
-private fun findMapView(view: View): MapView? {
+internal fun findMapView(view: View): MapView? {
   if (view is MapView) return view
   if (view is ViewGroup) for (i in 0 until view.childCount) findMapView(view.getChildAt(i))?.let { return it }
   return null

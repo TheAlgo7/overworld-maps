@@ -82,6 +82,9 @@ internal class BuildingQuery<T : Any>(private val ask: () -> T?) {
     /** The buildings [source]'s map has loaded, as [BuildingShades.Footprint]s. */
     fun buildings(source: VectorSource) = BuildingQuery { query(source, "building")?.let(BuildingShades::footprints) }
 
+    /** Whether [source]'s map has any road loaded. */
+    fun roads(source: VectorSource) = BuildingQuery { query(source, "transportation")?.isNotEmpty() }
+
     /** Asks for a layer no tile has: nothing to collect, so the answer is immediate. */
     fun probe(source: VectorSource) = BuildingQuery { query(source, "overworld-none") }
 
@@ -97,11 +100,21 @@ internal class BuildingQuery<T : Any>(private val ask: () -> T?) {
  */
 internal object MapAnswers {
   private val probes = WeakHashMap<CameraState, BuildingQuery<*>>()
+  private val sources = WeakHashMap<CameraState, VectorSource>()
 
   /** [source] is on [camera]'s map now; null when it has left it. */
   fun watch(camera: CameraState, source: VectorSource?) {
-    if (source == null) probes.remove(camera) else probes[camera] = BuildingQuery.probe(source)
+    if (source == null) {
+      probes.remove(camera)
+      sources.remove(camera)
+    } else {
+      probes[camera] = BuildingQuery.probe(source)
+      sources[camera] = source
+    }
   }
+
+  /** The road source on [camera]'s map, null when the map has none. */
+  fun source(camera: CameraState): VectorSource? = sources[camera]
 
   fun check(camera: CameraState): Boolean = probes[camera]?.answers() ?: true
 }

@@ -297,10 +297,12 @@ internal fun SearchBar(
     onSubmit: (String) -> Unit = {},
     /** The greyed words in the empty bar: "Add a stop on the way" when a pick becomes a stop. */
     hint: String = tr("Search here"),
+    /** Opens ready to type. Not for a tap on Petrol or Food: the keyboard covered the list. */
+    typing: Boolean = true,
 ) {
   val focus = LocalFocusManager.current
   val focusRequester = remember { FocusRequester() }
-  LaunchedEffect(open) { if (open) runCatching { focusRequester.requestFocus() } }
+  LaunchedEffect(open) { if (open && typing) runCatching { focusRequester.requestFocus() } }
   Row(
       modifier.heightIn(min = 54.dp).instrument(spec).padding(horizontal = 3.dp),
       verticalAlignment = Alignment.CenterVertically,

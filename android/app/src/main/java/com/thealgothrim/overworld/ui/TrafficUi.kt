@@ -429,9 +429,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAlgoSign(
   signNumber(spec, digits, d, face, Color.White)
 }
 
-/** A camera's limit for a small chip: "60", "~50" when guessed from the road's type, null unknown. */
-fun com.thealgothrim.overworld.traffic.CameraLimit?.shortLabel(): String? = this?.kmh?.let { if (guessed) "~$it" else "$it" }
-
 /** A camera's limit in words: "limit 60", "limit likely 50", "limit unknown". */
 fun com.thealgothrim.overworld.traffic.CameraLimit?.longLabel(): String =
     when {

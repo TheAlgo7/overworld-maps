@@ -1,7 +1,13 @@
 package com.thealgothrim.overworld.location
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.location.Location
+import android.location.LocationManager
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import com.stadiamaps.ferrostar.core.location.NavigationLocationProviding
 import com.thealgothrim.overworld.AppModule
 import com.thealgothrim.overworld.DriveLog
@@ -11,7 +17,13 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 
 /**
@@ -44,7 +56,7 @@ class LocationGate(private val inner: NavigationLocationProviding) : NavigationL
     // The barometer runs while GPS does: heights for the flyover check (LevelCheck) and the track.
     Barometer.acquire(AppModule.context)
     try {
-      inner.locationUpdates(intervalMillis).collect { raw ->
+      updates(intervalMillis).collect { raw ->
         val verdict = rules.next(raw.toGateFix())
         val out =
             when (verdict) {
@@ -64,6 +76,32 @@ class LocationGate(private val inner: NavigationLocationProviding) : NavigationL
       Barometer.release()
     }
   }
+
+  /**
+   * Asked for again each time the phone's location is switched off or on. Play services leaves a
+   * request made while it was off asleep after it's back on (seen 25 Dec), so the car never moved.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun updates(intervalMillis: Long): Flow<Location> = switchedOn().flatMapLatest { inner.locationUpdates(intervalMillis) }
+
+  /** Whether the phone's location is switched on: now, and at each change. */
+  private fun switchedOn(): Flow<Boolean> =
+      callbackFlow {
+            val context = AppModule.context
+            val manager = context.getSystemService(LocationManager::class.java)
+            fun say() {
+              trySend(runCatching { manager.isLocationEnabled }.getOrDefault(true))
+            }
+            val receiver =
+                object : BroadcastReceiver() {
+                  override fun onReceive(c: Context, i: Intent) = say()
+                }
+            ContextCompat.registerReceiver(context, receiver, IntentFilter(LocationManager.MODE_CHANGED_ACTION), ContextCompat.RECEIVER_EXPORTED)
+            say()
+            awaitClose { context.unregisterReceiver(receiver) }
+          }
+          .conflate()
+          .distinctUntilChanged()
 
   private fun Location.toGateFix() =
       GateFix(

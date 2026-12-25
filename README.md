@@ -94,7 +94,7 @@ The APK and the Play copy are signed differently, so uninstall one before instal
 
 ## Features
 
-- **The car screen comes first.** The game's map fills the Android Auto screen, and Android Auto's own cards carry the turn, "Then", lanes and time to go, in each world's colours with its own turn tiles (purple for GTA V, red for Red Dead, pink for GTA VI). Your speed, the speed-limit sign and camera alerts sit above the time card. It scales to every head unit and to split screen beside Spotify.
+- **The car screen comes first.** The game's map fills the Android Auto screen, and Android Auto's own cards carry the turn, "Then", lanes and time to go, in each world's colours with its own turn tiles (purple for GTA V, red for Red Dead, pink for GTA VI). Your speed and the speed-limit sign sit above the time card, and nothing else pops up beside them: cameras and jams are marked on the map itself. It scales to every head unit and to split screen beside Spotify.
 - **Pick the route's colour.** Each world's own route, or the game's other one: yellow in GTA V, yellow or blue in Red Dead, cyan in GTA VI, white in Algothrim, with the destination marker to match. Settings shows each as a swatch.
 - **Google's routes, the game's look.** Trips follow Google Maps' own route, with its traffic, closures and time to go, laid onto the game map. One switch turns Google off and uses only open data.
 - **Every light, every camera.** Traffic lights on the route, speed cameras ahead, accidents, road works and closures along the way, and speed-limit signs for each world that turn red at 5 km/h over.
@@ -140,7 +140,7 @@ The APK and the Play copy are signed differently, so uninstall one before instal
 - **Where you parked.** Save the car's spot when a trip ends, with a note and a time limit. A reminder comes 10 minutes before the time runs out, and the car stands on the map with a walk back to it.
 - **Offline maps.** Frame an area, see its size in MB, and download it for streets without signal; the map draws there with no connection. Areas update on Wi-Fi and can be renamed or deleted. Routes and search still need the internet.
 - **Notifications you choose.** Parking reminders, a monthly Timeline recap and a finished offline download, each with its own switch in Settings, Alerts, along with the dot that says a newer Overworld is out.
-- **The phone as the car's remote.** The trip (turn, time left, End, voice), the route preview with Start, search and shortcuts, and every car-screen setting, in the car's theme. "Phone map" brings the map back for a passenger.
+- **The phone as the car's remote.** Home, Work and recent places are big buttons that start the trip on the car screen in one tap. On a trip: the turn, time left, End, voice and the nearest stops. Every car-screen setting is behind the gear, and the phone draws no second map.
 - **GTA VI follows the sun.** Day or night is worked out from where you are, or held at one in Settings. Its buildings stand up in 3D; a Layers switch lays them flat.
 - **Costs nothing to run.** OpenFreeMap tiles, public routing and search, and Google's public web endpoints, traffic included. No keys, no accounts, no bills.
 - **Report a problem.** Settings, About, Report a problem opens your email app with what the app saw: your settings, its drive diary, how smoothly each screen drew, and where you drove in the last few hours (take that file off if you'd rather not share it). Something wrong mid-drive? "Mark this moment" in the car's Settings notes it for the report. Nothing is sent until you press Send.

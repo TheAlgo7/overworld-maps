@@ -86,49 +86,13 @@ import org.maplibre.spatialk.geojson.Position
  */
 @Composable
 fun PhoneScreen(viewModel: OverworldViewModel = AppModule.viewModel) {
-  // With Android Auto on, the phone is the car's remote (RemoteScreen); "Phone map" brings the map
-  // back until the car disconnects, and Back returns to the remote.
-  val projecting = rememberCarProjecting()
-  var phoneMap by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(projecting) { if (!projecting) phoneMap = false }
-  if (projecting && !phoneMap) {
-    RemoteScreen(viewModel, onShowMap = { phoneMap = true })
-    return
-  }
-  BackHandler(projecting) { phoneMap = false }
-  if (!projecting) {
-    PhoneMapScreen(viewModel)
-    return
-  }
-  // The way back to the remote, always in sight: Back alone did it, and with nothing on screen
-  // saying so the phone map looked like a dead end while the car was on (his 3 Dec drive).
-  Column(Modifier.fillMaxSize()) {
-    CarRemoteBar { phoneMap = false }
-    Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.statusBars)) { PhoneMapScreen(viewModel, carOn = true) }
-  }
-}
-
-/** Over the phone map while Android Auto is on: back to the car remote. */
-@Composable
-private fun CarRemoteBar(onRemote: () -> Unit) {
-  val theme by AppModule.themeStore.theme.collectAsState()
-  val spec = theme.spec
-  // The bar sits behind the status icons, in the world's base page colour.
-  StatusBars.Over(darkBehind = theme.dark)
-  Row(
-      Modifier.fillMaxWidth()
-          .background(theme.page)
-          .windowInsetsPadding(WindowInsets.statusBars)
-          .padding(horizontal = 12.dp, vertical = 6.dp),
-      verticalAlignment = Alignment.CenterVertically,
-  ) {
-    com.thealgothrim.overworld.ui.skin.SkinText(tr("Android Auto is on"), spec.body, 14.sp, spec.sub, Modifier.weight(1f), maxLines = 1)
-    com.thealgothrim.overworld.ui.skin.SkinPrimaryButton(spec, tr("Car remote"), onRemote, icon = GameIcon.CAR)
-  }
+  // With Android Auto on, the phone is the car's remote (RemoteScreen) and draws no map of its own:
+  // a second one beside the car's cost battery and heat for nothing (his call, 25 Dec).
+  if (rememberCarProjecting()) RemoteScreen(viewModel) else PhoneMapScreen(viewModel)
 }
 
 @Composable
-private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false) {
+private fun PhoneMapScreen(viewModel: OverworldViewModel) {
   val theme by AppModule.themeStore.theme.collectAsState()
   val spec = theme.spec
   val uiState by viewModel.navigationUiState.collectAsState()
@@ -832,7 +796,6 @@ private fun PhoneMapScreen(viewModel: OverworldViewModel, carOn: Boolean = false
             viewModel.clearDestination()
             pickingArea = true
           },
-          carOn = carOn,
       )
     }
 

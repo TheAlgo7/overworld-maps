@@ -86,6 +86,8 @@ class DebugDriveReceiver : BroadcastReceiver() {
       // 0.6 screens, opened from adb for checks: --es you saved|timeline|history|none,
       // --ei settings 0..6 (-1 closes), --es day today|yesterday|2026-11-07|none, --ez area true.
       "com.thealgothrim.overworld.DEBUG_UI" -> {
+        // --ez noroads true: maps open without roads until --ez noroads false, to see them built again (RoadsGuard).
+        if (intent.hasExtra("noroads")) com.thealgothrim.overworld.map.RoadsGuard.breakNext = intent.getBooleanExtra("noroads", false)
         intent.getStringExtra("you")?.let { com.thealgothrim.overworld.ui.DebugUi.you.value = it }
         if (intent.hasExtra("settings")) com.thealgothrim.overworld.ui.DebugUi.settingsTab.value = intent.getIntExtra("settings", 0)
         intent.getStringExtra("day")?.let { com.thealgothrim.overworld.ui.DebugUi.day.value = it }

@@ -9,6 +9,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.rallista.car.app.compose.ComposableScreen
 import com.thealgothrim.overworld.AppModule
+import com.thealgothrim.overworld.map.RoadsGuard
 import com.thealgothrim.overworld.ui.CarPanels
 import com.thealgothrim.overworld.ui.CarTapTargets
 
@@ -42,6 +43,11 @@ fun ComposableScreen.passTapsTo(onTap: (x: Float, y: Float, shift: Float) -> Uni
           com.thealgothrim.overworld.report.ProblemReport.carScreen = "${c.width}x${c.height} at ${c.dpi} dpi"
           try {
             inner.onSurfaceAvailable(c)
+            // The map opened without its roads: the same as covering it and coming back.
+            RoadsGuard.carAgain = Runnable {
+              onSurfaceDestroyed(c)
+              onSurfaceAvailable(c)
+            }
           } catch (e: RuntimeException) {
             Log.w(TAG, "Could not draw on the car surface", e)
           }
@@ -50,6 +56,7 @@ fun ComposableScreen.passTapsTo(onTap: (x: Float, y: Float, shift: Float) -> Uni
         // The same care on the way out: a surface that was skipped or failed above was never set
         // up, and a throw while taking it down would close the app in the car just the same.
         override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
+          RoadsGuard.carAgain = null
           try {
             inner.onSurfaceDestroyed(surfaceContainer)
           } catch (e: RuntimeException) {

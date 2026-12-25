@@ -326,6 +326,8 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
     viewModel.planner.onEach { invalidate() }.launchIn(scope)
     // The live-traffic time and the road's details fill in the preview card a moment after the route.
     viewModel.extras.onEach { if (viewModel.planner.value.preview != null) invalidate() }.launchIn(scope)
+    // Location switched off or found again, or a route waiting for it.
+    merge(viewModel.gpsLost, viewModel.locationOff, viewModel.waitingForLocation, viewModel.locationAllowed).onEach { invalidate() }.launchIn(scope)
     // + Cam comes and goes with its switch.
     themeStore.carCamButton.onEach { invalidate() }.launchIn(scope)
     // A trip that reached its end: "Arrived" with the place for a while, then "Set a waypoint" again.
@@ -579,6 +581,7 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
                       rerouting = state.isCalculatingNewRoute == true,
                       cue = viewModel.levelCueAhead(state, extras),
                   )
+                  .let { turn -> if (viewModel.locationOff.value) noLocation() else turn }
                   ?.let { setNavigationInfo(it) }
               // The same time to go as the old HUD's: live traffic's, eased (see remainingSeconds).
               val seconds = viewModel.remainingSeconds(state, extras)
@@ -638,13 +641,13 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
             // Just arrived: the place, like the phone's ARRIVED card. Otherwise "Set a waypoint".
             val arrived = arrivedAt?.takeIf { System.currentTimeMillis() - it.second < ARRIVED_SHOWN_MS }?.first
             setNavigationInfo(
-                if (arrived != null) MessageInfo.Builder(tr("Arrived")).setText(arrived).build()
+                noLocation() ?: if (arrived != null) MessageInfo.Builder(tr("Arrived")).setText(arrived).build()
                 // The games' own words for picking a destination. The world's name is already on the map.
                 else MessageInfo.Builder(tr("Set a waypoint")).setText(tr("Search, or pick from Saved or Nearby")).build()
             )
           }
         }
-        .setActionStrip(if (themeStore.carGameHud.value) searchStrip() else idleActions)
+        .setActionStrip(if (viewModel.waitingForLocation.value) waitingStrip() else if (themeStore.carGameHud.value) searchStrip() else idleActions)
         .setMapActionStrip(
             // The game HUD draws its own zoom and re-centre buttons (see MapButtons); PAN stays so
             // the map can still be dragged and pinched.
@@ -659,6 +662,31 @@ class CarNavigationScreen(carContext: CarContext) : ComposableScreen(carContext)
                     .build()
         )
         .build()
+  }
+
+  /** While a route waits for a location, the only thing to do is call it off. */
+  private fun waitingStrip(): ActionStrip =
+      ActionStrip.Builder().addAction(Action.Builder().setTitle(tr("Cancel")).setOnClickListener { viewModel.cancelWaiting() }.build()).build()
+
+  /**
+   * Android Auto's own message card when the car can't be placed: the phone's location switched off
+   * (on a trip too, in place of a turn that no longer means anything), no GPS, or not allowed. Only
+   * the old game HUD said it, which Play copies don't have, so on 24 Dec the car just stood still
+   * with location off and no word why. Null when there's nothing to say.
+   */
+  private fun noLocation(): MessageInfo? {
+    val waiting = viewModel.waitingForLocation.value
+    val off = viewModel.locationOff.value
+    val (title, text) =
+        when {
+          !viewModel.locationAllowed.value -> tr("No location") to tr("Allow location for Overworld on the phone when it's safe.")
+          off && waiting -> tr("No location") to tr("Turn on location when it's safe. Your route comes next.")
+          off -> tr("No location") to tr("Turn on location when it's safe to do so.")
+          waiting -> tr("No GPS signal") to tr("Waiting for GPS. Your route comes next.")
+          viewModel.gpsLost.value -> tr("No GPS signal") to tr("Waiting for the signal to come back.")
+          else -> return null
+        }
+    return MessageInfo.Builder(title).setText(text).build()
   }
 
   /** A button in Android Auto's strip; [titled] false: the icon alone (a narrow map, see [narrowStrip]). */

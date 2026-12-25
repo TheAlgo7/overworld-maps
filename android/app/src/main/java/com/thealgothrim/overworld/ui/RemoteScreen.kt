@@ -3,7 +3,7 @@ package com.thealgothrim.overworld.ui
 import com.thealgothrim.overworld.lang.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.car.app.connection.CarConnection
@@ -43,11 +47,12 @@ import com.thealgothrim.overworld.RouteExtras
 import com.thealgothrim.overworld.RoutePreview
 import com.thealgothrim.overworld.search.Nearby
 import com.thealgothrim.overworld.search.Place
+import com.thealgothrim.overworld.search.samePlace
 import com.thealgothrim.overworld.theme.MapTime
 import com.thealgothrim.overworld.theme.OverworldTheme
 import com.thealgothrim.overworld.theme.THEMES
 import com.thealgothrim.overworld.ui.skin.GameIcon
-import com.thealgothrim.overworld.ui.skin.SkinChip
+import com.thealgothrim.overworld.ui.skin.GameIconView
 import com.thealgothrim.overworld.ui.skin.SkinDivider
 import com.thealgothrim.overworld.ui.skin.SkinPrimaryButton
 import com.thealgothrim.overworld.ui.skin.SkinSecondaryButton
@@ -79,14 +84,14 @@ object CarRemote {
 }
 
 /**
- * The phone while Android Auto is on: a remote for the car screen instead of a second map, like
- * Google Maps does, with more in it. Where to (search, Home, Work, saved, nearby), the route preview
- * with Start, the trip (turn, time left, End, voice, a stop on the way), and the car screen's own
- * settings, all a thumb away from the dashboard mount. Dressed in the car's theme. "Phone map"
- * brings the map back for a passenger.
+ * The phone while Android Auto is on: a remote for the car screen, never a second map beside it (one
+ * map drawn, not two). Made to be used in a glance: Home, Work and the last places are big buttons
+ * that start the trip on the car screen in one tap; on a trip there's the turn, the time left, End,
+ * the voice and the nearest stops. It used to carry some 25 switches and a "Phone map" button, and
+ * Home took three taps (his 25 Dec note); all settings are now behind the gear. In the car's theme.
  */
 @Composable
-fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
+fun RemoteScreen(viewModel: OverworldViewModel) {
   val store = AppModule.themeStore
   val theme by store.carTheme.collectAsState()
   val spec = theme.spec
@@ -104,42 +109,72 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
   var added by remember { mutableStateOf<String?>(null) }
   // The phone's whole Settings over the remote, without leaving it for the phone map.
   var settingsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  // The car screen's and the driving settings, behind the gear.
+  var optionsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+  // The place a tap just set off for, named while its route is worked out.
+  var going by remember { mutableStateOf<Place?>(null) }
 
   fun closeSearch() {
     focus.clearFocus()
     searchOpen = false
     viewModel.onQueryChange("")
   }
+  // The trip is over: a list of stops along it is too.
+  androidx.compose.runtime.LaunchedEffect(navigating) { if (!navigating && searchOpen) closeSearch() }
   BackHandler(!searchOpen && planner.preview == null && planner.destination != null) { viewModel.clearDestination() }
   BackHandler(!searchOpen && planner.preview != null) { viewModel.cancelPreview() }
   BackHandler(searchOpen) { closeSearch() }
+  BackHandler(optionsOpen) { optionsOpen = false }
   BackHandler(settingsOpen) { settingsOpen = false }
 
-  // A pick: on a trip it becomes a stop on the way, otherwise the place card with Directions.
+  // A pick: on a trip it becomes a stop on the way, otherwise the trip starts on the car screen.
   val pick: (Place) -> Unit = { place ->
-    closeSearch()
+    focus.clearFocus()
+    searchOpen = false
     if (navigating) {
+      viewModel.onQueryChange("")
       added = tr("Adding {0}…", place.name)
       viewModel.addStop(place) { ok -> added = if (ok) tr("Stop added: {0}", place.name) else tr("Couldn't route via {0}", place.name) }
-    } else viewModel.choose(place)
+    } else {
+      going = place
+      viewModel.driveTo(place, "on the phone's car remote")
+    }
   }
 
   // Painted in the car's world and time of day, which can differ from the phone's map.
   StatusBars.Over(darkBehind = theme.isDark(variant))
   Box(Modifier.fillMaxSize().background(theme.pageFor(variant))) {
-    Column(
+    val scroll = rememberScrollState()
+    // Not there at all under the settings: a tap between two of them mustn't start a trip.
+    if (!optionsOpen) Column(
         Modifier.fillMaxSize()
-            // Hidden under Settings (its frame is see-through in some worlds), kept so its scroll stays.
-            .graphicsLayer { alpha = if (settingsOpen) 0f else 1f }
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Header(spec, theme, onShowMap)
+      Header(spec, tr("Car remote"), GameIcon.SETTINGS, tr("Android Auto is on. Only look at your phone when it's safe.")) { optionsOpen = true }
+      // The car can't be placed: said here as well, with the switch one tap away.
+      val lost by viewModel.gpsLost.collectAsState()
+      val off by viewModel.locationOff.collectAsState()
+      val waiting by viewModel.waitingForLocation.collectAsState()
+      val turnOn = rememberWithLocationOn {}
+      if (lost || waiting) {
+        WorldPanel(spec, Modifier.fillMaxWidth().then(if (off) Modifier.clickable { turnOn() } else Modifier)) {
+          Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SkinText(if (off) tr("Location is off  ·  Turn on") else tr("No GPS signal"), spec.body, 17.sp, if (off) spec.accentText else spec.fg)
+            if (waiting) {
+              SkinText(tr("Your route comes up once the phone knows where it is."), spec.body, 15.sp, spec.sub, maxLines = 3)
+              SkinSecondaryButton(spec, tr("Cancel"), viewModel::cancelWaiting)
+            }
+          }
+        }
+      }
       when {
         navigating -> Trip(
             spec, uiState, extras, viewModel.remainingSeconds(uiState, extras), viewModel.hazardAhead(uiState, extras), viewModel::toggleMute, { viewModel.endTrip("ended on the car remote") },
+            // Picking a stop: the list comes right under the turn.
+            turnOnly = searchOpen,
             stop = stop?.name,
             onSkipStop = { viewModel.skipStop { ok -> added = if (ok) tr("Stop skipped") else tr("Couldn't skip the stop") } },
         )
@@ -154,6 +189,7 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
             open = searchOpen,
             searching = planner.searching,
             onOpen = { searchOpen = true },
+            typing = planner.nearby == null,
             onBack = ::closeSearch,
             onQuery = viewModel::onQueryChange,
             onSubmit = { AppModule.history.searched(it) },
@@ -168,20 +204,6 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
             else SearchResults(spec, planner, here, pick)
           }
         } else {
-          Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!navigating) {
-              saved.home?.let { home -> SkinChip(spec, tr("Home"), GameIcon.HOME) { pick(home) } }
-              saved.work?.let { work -> SkinChip(spec, tr("Work"), GameIcon.WORK) { pick(work) } }
-              SkinChip(spec, tr("Saved"), GameIcon.STAR) { searchOpen = true }
-            }
-            // On a trip these look along the rest of the route, and a pick becomes a stop.
-            Nearby.shown().forEach { kind ->
-              SkinChip(spec, kind.label, kind.icon) {
-                searchOpen = true
-                viewModel.searchNearby(kind)
-              }
-            }
-          }
           (added?.takeIf { navigating } ?: planner.error)?.let { note ->
             WorldPanel(spec, Modifier.fillMaxWidth()) { SkinText(note, spec.body, 15.sp, spec.accentText, Modifier.padding(14.dp), maxLines = 3) }
           }
@@ -190,11 +212,62 @@ fun RemoteScreen(viewModel: OverworldViewModel, onShowMap: () -> Unit) {
         }
       }
 
-      if (!searchOpen) {
-        CarScreenSettings(spec, theme)
-        DrivingSettings(spec, uiState) { settingsOpen = true }
+      if (!searchOpen && planner.preview == null && planner.destination == null) {
+        if (!navigating) {
+          val near = here
+          val finding = planner.routing && !waiting
+          // The button tapped says so itself: a line above would push the others from under a thumb.
+          fun about(p: Place) = if (finding && going?.samePlace(p) == true) tr("Finding route") else near?.let { formatDistance(distanceMeters(it, p.coordinate)) }
+          val main = listOfNotNull(saved.home?.let { Triple(it, tr("Home"), GameIcon.HOME) }, saved.work?.let { Triple(it, tr("Work"), GameIcon.WORK) })
+          if (main.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              main.forEach { (place, label, icon) -> RemoteTile(spec, icon, label, about(place), Modifier.weight(1f)) { pick(place) } }
+            }
+          }
+          // The last places gone to, then the saved ones, without where the car already is.
+          val next =
+              (saved.recents + saved.starred)
+                  .filterNot { p -> main.any { it.first.samePlace(p) } || (near != null && distanceMeters(near, p.coordinate) !in QUICK_METRES) }
+                  .fold(emptyList<Place>()) { kept, p -> if (kept.any { it.samePlace(p) }) kept else kept + p }
+                  .take(QUICK_PLACES)
+          // A place out of the search has no button here: it's named in a line of its own.
+          going?.takeIf { g -> finding && main.none { it.first.samePlace(g) } && next.none { it.samePlace(g) } }?.let { g ->
+            WorldPanel(spec, Modifier.fillMaxWidth()) {
+              SkinText("${tr("Finding route")}  ·  ${g.name}", spec.body, 17.sp, spec.accentText, Modifier.padding(16.dp), maxLines = 2)
+            }
+          }
+          next.forEach { place ->
+            RemoteTile(spec, if (saved.isStarred(place)) GameIcon.STAR else GameIcon.RECENT, place.name, about(place), Modifier.fillMaxWidth()) { pick(place) }
+          }
+        }
+        // The nearest of each: on a trip they're looked for along the rest of the route, as a stop.
+        Nearby.shown().take(4).chunked(2).forEach { pair ->
+          Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            pair.forEach { kind ->
+              RemoteTile(spec, kind.icon, kind.label, null, Modifier.weight(1f)) {
+                searchOpen = true
+                viewModel.searchNearby(kind)
+              }
+            }
+          }
+        }
       }
       Spacer(Modifier.height(8.dp))
+    }
+    if (optionsOpen) {
+      Column(
+          Modifier.fillMaxSize()
+              .graphicsLayer { alpha = if (settingsOpen) 0f else 1f }
+              .windowInsetsPadding(WindowInsets.safeDrawing)
+              .verticalScroll(rememberScrollState())
+              .padding(horizontal = 12.dp, vertical = 10.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Header(spec, tr("Settings"), GameIcon.CLOSE, null) { optionsOpen = false }
+        CarScreenSettings(spec, theme)
+        DrivingSettings(spec, uiState) { settingsOpen = true }
+        Spacer(Modifier.height(8.dp))
+      }
     }
     if (settingsOpen) {
       SettingsScreen(
@@ -287,20 +360,41 @@ private fun DrivingSettings(spec: SkinSpec, uiState: NavigationUiState, onAll: (
   }
 }
 
+/** A title and the one button beside it: the gear on the remote, the cross on its settings. */
 @Composable
-private fun Header(spec: SkinSpec, theme: OverworldTheme, onShowMap: () -> Unit) {
+private fun Header(spec: SkinSpec, title: String, icon: GameIcon, note: String?, onIcon: () -> Unit) {
   // In a panel: the page is the map's ground colour, pale in GTA VI's day and Red Dead's paper.
   Column(Modifier.fillMaxWidth().instrument(spec).padding(horizontal = 16.dp, vertical = 12.dp)) {
-    SectionLabel(spec, theme.name, Modifier.padding(bottom = 6.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
       // Red Dead's wide type cut it to "CAR REM…" beside the button (8 Nov sweep): it steps down instead.
-      SkinFitText(spec.title(tr("Car remote")), spec.title, spec.titleSize(if (spec.vi) 28.sp else 26.sp, 30.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing, minSize = 18.sp)
+      SkinFitText(spec.title(title), spec.title, spec.titleSize(if (spec.vi) 28.sp else 26.sp, 30.sp), spec.fg, Modifier.weight(1f), spacing = spec.titleSpacing, minSize = 18.sp)
       Spacer(Modifier.width(10.dp))
-      SkinSecondaryButton(spec, tr("Phone map"), onShowMap, icon = GameIcon.LAYERS)
+      val says = if (icon == GameIcon.CLOSE) tr("Close") else tr("Settings")
+      SkinSecondaryButton(spec, "", onIcon, Modifier.semantics { contentDescription = says }, icon = icon)
     }
     // Android for Cars rule VI-1: the phone is looked at only when it's safe. Its own full-width
     // line, so it's never cut short.
-    SkinText(tr("Android Auto is on. Only look at your phone when it's safe."), spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3)
+    note?.let { SkinText(it, spec.body, 14.sp, spec.sub, Modifier.padding(top = 4.dp), maxLines = 3) }
+  }
+}
+
+/** How many places are one tap away besides Home and Work: all in reach without scrolling. */
+private const val QUICK_PLACES = 3
+/** Not where the car already is, nor a place on another continent. */
+private val QUICK_METRES = 200.0..300_000.0
+
+/** A big button for the dashboard mount: found and hit without aiming. */
+@Composable
+private fun RemoteTile(spec: SkinSpec, icon: GameIcon, label: String, detail: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+  WorldPanel(spec, modifier.heightIn(min = 72.dp).clickable(onClick = onClick)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+      GameIconView(icon, spec.fg, Modifier.size(28.dp))
+      Spacer(Modifier.width(14.dp))
+      Column(Modifier.weight(1f)) {
+        SkinText(label, spec.body, 19.sp, spec.fg, maxLines = 1)
+        detail?.let { SkinText(it, spec.body, 14.sp, spec.sub, maxLines = 1) }
+      }
+    }
   }
 }
 
@@ -313,11 +407,13 @@ private fun Trip(
     hazard: HazardAhead?,
     onMute: () -> Unit,
     onEnd: () -> Unit,
+    turnOnly: Boolean = false,
     /** The stop added on the way, if one is still ahead, and how to drop it. */
     stop: String? = null,
     onSkipStop: () -> Unit = {},
 ) {
   TurnBanner(spec, uiState, hazard)
+  if (turnOnly) return
   WorldPanel(spec, Modifier.fillMaxWidth()) {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
       remaining?.let { seconds ->
@@ -443,9 +539,10 @@ private fun CarScreenSettings(spec: SkinSpec, theme: OverworldTheme) {
       ToggleRow(spec, tr("Over-limit sound"), tr("Three low notes when you go over the road's limit on a trip, as your speed turns red."), checked = overLimitSound) { AppModule.viewModel.setOverLimitSound(!overLimitSound) }
       SkinDivider(spec)
       ToggleRow(spec, tr("+ Cam button"), tr("On a trip, a button up top marks a speed camera as you pass it."), checked = camButton) { store.setCarCamButton(!camButton) }
-      SkinDivider(spec)
-      ToggleRow(spec, tr("Wanted flash"), tr("GTA V and VI: pass a camera over the limit and the map flashes red and blue."), checked = wantedFlash) { AppModule.prefs.setWantedFlash(!wantedFlash) }
       if (store.carGameHudAllowed) {
+        // The flash is the old game HUD's; with Android Auto's cards nothing flashes in the car.
+        SkinDivider(spec)
+        ToggleRow(spec, tr("Wanted flash"), tr("GTA V and VI: pass a camera over the limit and the map flashes red and blue."), checked = wantedFlash) { AppModule.prefs.setWantedFlash(!wantedFlash) }
         SkinDivider(spec)
         ToggleRow(
             spec, tr("Themed car lists"),

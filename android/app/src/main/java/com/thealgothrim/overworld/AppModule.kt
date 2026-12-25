@@ -92,6 +92,7 @@ object AppModule {
               .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 20 })
               .addInterceptor(com.thealgothrim.overworld.traffic.TomTomUsage)
               .addInterceptor(com.thealgothrim.overworld.traffic.GoogleTraffic)
+              .addInterceptor(com.thealgothrim.overworld.map.TileServer)
               .build())
     }
     // India's cameras read once and checked for the weekly file, off the main thread.
@@ -281,6 +282,7 @@ object AppModule {
     object : SpokenInstructionObserver by ttsObserver {
       override fun onSpokenInstructionTrigger(spokenInstruction: SpokenInstruction) {
         if (ttsObserver.isMuted) return
+        noteMusic()
         // Settings > Navigation > Guidance volume: Softer speaks quieter; Normal and Louder are
         // Ferrostar's own full-volume voice, as before.
         if (prefs.volume.value == com.thealgothrim.overworld.prefs.GuidanceVolume.SOFTER) say(spokenInstruction.text, spokenInstruction.utteranceId.toString(), 0.45f)
@@ -288,6 +290,29 @@ object AppModule {
       }
     }
   }
+
+  private var musicNotes = 0
+
+  /**
+   * What was playing as the voice came in, for the drive log. A tester's Android car stereo keeps its
+   * music loud under the voice (25 Dec) while Android Auto lowers it: this says whether that music is
+   * a player Android can lower, or the stereo's own radio or USB, which it can't see.
+   */
+  private fun noteMusic() {
+    if (musicNotes++ >= 3) return
+    runCatching {
+      val audio = appContext.getSystemService(android.media.AudioManager::class.java)
+      val playing = audio.activePlaybackConfigurations.joinToString { usageName(it.audioAttributes.usage) }.ifEmpty { "nothing" }
+      DriveLog.note("voice: speaking on ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (Android ${android.os.Build.VERSION.RELEASE}); playing before it: $playing; music ${if (audio.isMusicActive) "on" else "off"}")
+    }
+  }
+
+  private fun usageName(usage: Int) =
+      when (usage) {
+        android.media.AudioAttributes.USAGE_MEDIA -> "media"
+        android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE -> "guidance"
+        else -> "usage $usage"
+      }
 
   /**
    * What the voice is: navigation guidance, not media. Ferrostar only says so when it asks for the

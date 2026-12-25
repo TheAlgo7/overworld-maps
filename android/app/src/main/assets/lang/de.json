@@ -1,4 +1,5 @@
 {
+ "Close": "Schließen",
  "In 300 metres, turn left.": "In 300 Metern links abbiegen.",
  "your destination": "dein Ziel",
  "Couldn't read a place from that. Try sharing it again, or search for it.": "Darin war kein Ort zu erkennen. Teile ihn noch einmal oder such danach.",
@@ -166,6 +167,12 @@
  "No location": "Kein Standort",
  "No GPS signal": "Kein GPS-Signal",
  "Turn on location when it's safe to do so.": "Schalte den Standort ein, wenn es sicher ist.",
+ "Couldn't find where you are. Turn on location and try again.": "Dein Standort wurde nicht gefunden. Schalte den Standort ein und versuche es noch einmal.",
+ "Allow location for Overworld on the phone, then try again.": "Erlaube Overworld auf dem Handy den Standort und versuche es noch einmal.",
+ "Allow location for Overworld on the phone when it's safe.": "Erlaube Overworld auf dem Handy den Standort, wenn es sicher ist.",
+ "Turn on location when it's safe. Your route comes next.": "Schalte den Standort ein, wenn es sicher ist. Danach kommt deine Route.",
+ "Waiting for GPS. Your route comes next.": "Warten auf GPS. Danach kommt deine Route.",
+ "Your route comes up once the phone knows where it is.": "Deine Route erscheint, sobald das Handy seinen Standort kennt.",
  "Waiting for the signal to come back.": "Warten, bis das Signal zurückkommt.",
  "Where to?": "Wohin?",
  "Tap Search or Nearby to find a place.": "Tippe auf Suche oder In der Nähe, um einen Ort zu finden.",

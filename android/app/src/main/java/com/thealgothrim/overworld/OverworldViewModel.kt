@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -147,6 +148,19 @@ data class PlannerState(
     val modeTimes: Map<TravelMode, Double> = emptyMap(),
 )
 
+/** A route asked for with no location to start it from. */
+private class NoLocationException : Exception("no location to start from")
+
+/** Whether a fix is good enough to start a route from. */
+internal object StartFix {
+  const val MAX_AGE_S = 30L
+  private const val SURE_M = 100.0
+  private const val GRACE_S = 10L
+
+  /** [ageSeconds] old and [accuracy] metres sure, [waited] seconds after the first fix came: a vague one is taken when nothing better has. */
+  fun usable(ageSeconds: Long, accuracy: Double, waited: Long): Boolean = ageSeconds <= MAX_AGE_S && (accuracy <= SURE_M || waited >= GRACE_S)
+}
+
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class OverworldViewModel :
     DefaultNavigationViewModel(
@@ -199,6 +213,12 @@ class OverworldViewModel :
    * on, the car says to turn it on when it's safe. Checked with [gpsLost].
    */
   val locationOff: StateFlow<Boolean> = _locationOff.asStateFlow()
+
+  private val _waitingForLocation = MutableStateFlow(false)
+  /** Routes waiting now: a new one can start waiting before the one it replaced has let go. */
+  private val waits = java.util.concurrent.atomic.AtomicInteger()
+  /** A route was asked for and there's no location to start it from yet: it comes once there is one. */
+  val waitingForLocation: StateFlow<Boolean> = _waitingForLocation.asStateFlow()
 
   private fun locationSwitchOff(): Boolean =
       runCatching { AppModule.context.getSystemService(android.location.LocationManager::class.java)?.isLocationEnabled == false }.getOrDefault(false)
@@ -344,7 +364,9 @@ class OverworldViewModel :
               // A test drive's fixes are made up, so the phone's location switch doesn't matter to it:
               // with location off, "No location" sat over the arrow for the whole simulated trip.
               val simulated = _testDrive.value && navigationUiState.value.isNavigating()
-              _locationOff.value = !simulated && locationSwitchOff()
+              val off = !simulated && locationSwitchOff()
+              if (off != _locationOff.value) DriveLog.note("gps: the phone's location is switched ${if (off) "off" else "on"}")
+              _locationOff.value = off
               // Location switched off: said at once, not after the wait for a fix.
               _gpsLost.value = _locationOff.value || SystemClock.elapsedRealtime() - lastFixAt > GPS_LOST_MS
               delay(2_000)
@@ -725,12 +747,26 @@ class OverworldViewModel :
   fun choose(place: Place) {
     searchJob?.cancel()
     routeJob?.cancel()
+    startJob?.cancel()
     // Into Maps history: the search that found it (not a Nearby kind's name), and the place.
     val before = _planner.value
     if (before.nearby == null && before.query.isNotBlank()) AppModule.history.searched(before.query)
     AppModule.history.viewed(place)
     previews.clear()
     _planner.value = PlannerState(destination = place, mode = AppModule.prefs.mode.value)
+  }
+
+  /** One tap on the car remote: straight to [place], with no card or preview between. [how] is for the drive log. */
+  fun driveTo(place: Place, how: String) {
+    searchJob?.cancel()
+    routeJob?.cancel()
+    val before = _planner.value
+    if (before.nearby == null && before.query.isNotBlank()) AppModule.history.searched(before.query)
+    AppModule.history.viewed(place)
+    previews.clear()
+    _planner.value = PlannerState()
+    pressedStart = how
+    startNavigation(place.coordinate, place.name)
   }
 
   /** Long-press on the map: drop a pin, then name it from Photon if possible. */
@@ -747,6 +783,7 @@ class OverworldViewModel :
 
   fun clearDestination() {
     routeJob?.cancel()
+    startJob?.cancel()
     _planner.value = PlannerState()
   }
 
@@ -754,13 +791,56 @@ class OverworldViewModel :
    * Where a route starts: the newest fix there is. The map's own fixes pause while another car
    * screen (Search, Nearby) covers it, so a fix older than a few seconds is checked against the
    * phone's latest one first; a route from a stale point is wrong from its first metre.
+   *
+   * With no real fix (the phone's location switched off, GPS still searching) it waits for one. It
+   * used to start from Chhatarpur as if the phone were there: on 24 Dec, location off in RK Puram, a
+   * trip began 7 km from the car and stood still. Only a test drive may start from a made-up place.
    */
   private suspend fun freshOrigin(): UserLocation {
+    if (_testDrive.value) return newestFix() ?: UserLocation(AppModule.defaultStart, 6.0, null, Instant.now(), null)
+    if (!hasLocationPermission.value) throw NoLocationException()
+    // Switched off, not even a fix from a moment ago will do: the trip would only stand still.
+    val now = if (locationSwitchOff()) null else newestFix()
+    if (now != null && StartFix.usable(ageSeconds(now), now.horizontalAccuracy, 0)) return now
+    DriveLog.note("route: ${if (locationSwitchOff()) "the phone's location is off" else "no GPS fix yet"}, waiting for one to start from")
+    val since = SystemClock.elapsedRealtime()
+    _waitingForLocation.value = waits.incrementAndGet() > 0
+    try {
+      var first = 0L
+      val fix =
+          withTimeoutOrNull(START_WAIT_MS) {
+            locationProvider
+                .locationUpdates(1000L)
+                .map { it.toUserLocation() }
+                .first { fix ->
+                  if (ageSeconds(fix) > StartFix.MAX_AGE_S) return@first false
+                  if (first == 0L) first = SystemClock.elapsedRealtime()
+                  StartFix.usable(ageSeconds(fix), fix.horizontalAccuracy, (SystemClock.elapsedRealtime() - first) / 1000)
+                }
+          } ?: throw NoLocationException()
+      DriveLog.note("route: location found after ${(SystemClock.elapsedRealtime() - since) / 1000} s, ±${fix.horizontalAccuracy.toInt()} m, at ${DriveLog.at(fix.coordinates)}")
+      return fix
+    } finally {
+      _waitingForLocation.value = waits.decrementAndGet() > 0
+    }
+  }
+
+  private fun ageSeconds(fix: UserLocation): Long = java.time.Duration.between(fix.timestamp, Instant.now()).seconds
+
+  /** The route waiting for a location is called off (Cancel on the car or the phone). */
+  fun cancelWaiting() {
+    if (!_waitingForLocation.value) return
+    DriveLog.note("route: called off while waiting for location")
+    routeJob?.cancel()
+    startJob?.cancel()
+    _planner.update { it.copy(routing = false) }
+  }
+
+  private suspend fun newestFix(): UserLocation? {
     val known = lastLocation.value
     if (known != null && java.time.Duration.between(known.timestamp, Instant.now()).seconds < FRESH_FIX_SECONDS) return known
     val latest = withTimeoutOrNull(3_000) { runCatching { locationProvider.lastLocation() }.getOrNull() }?.toUserLocation()
-    val best = listOfNotNull(known, latest).maxByOrNull { it.timestamp }
-    return best ?: UserLocation(AppModule.defaultStart, 6.0, null, Instant.now(), null)
+    return listOfNotNull(known, latest).maxByOrNull { it.timestamp }
   }
 
   private fun noteStart(what: String, from: UserLocation, route: Route) {
@@ -889,6 +969,8 @@ class OverworldViewModel :
   }
 
   private var routeJob: Job? = null
+  /** The trip being started without a preview ([startNavigation]). */
+  private var startJob: Job? = null
 
   /** Each mode's preview for the place on screen, kept while it stays (switching tabs is instant). */
   private val previews = java.util.concurrent.ConcurrentHashMap<TravelMode, RoutePreview>()
@@ -1495,6 +1577,12 @@ class OverworldViewModel :
   fun startPreview(from: String = "on the phone") {
     val preview = _planner.value.preview ?: return
     pressedStart = from
+    // Location switched off since the preview: the trip starts once it's back, from where the car is then.
+    if (!_testDrive.value && locationSwitchOff()) {
+      _planner.value = PlannerState(mode = preview.mode)
+      startNavigation(preview.place.coordinate, preview.place.name, mode = preview.mode)
+      return
+    }
     begin(preview.route, preview.place, preview.mode)
     _planner.value = PlannerState(mode = preview.mode)
   }
@@ -1543,8 +1631,9 @@ class OverworldViewModel :
    * for a car's route.
    */
   fun startNavigation(destination: GeographicCoordinate, name: String?, from: GeographicCoordinate? = null, fromHeading: Double? = null, mode: TravelMode = TravelMode.CAR) {
+    startJob?.cancel()
     _planner.value = _planner.value.copy(routing = true, error = null)
-    viewModelScope.launch(Dispatchers.IO) {
+    startJob = viewModelScope.launch(Dispatchers.IO) {
       try {
         // A debug start with a heading starts as a moving car would, on its own carriageway.
         val start =
@@ -1557,6 +1646,8 @@ class OverworldViewModel :
           begin(route, Place(name ?: "Destination", "", destination), mode)
           _planner.value = PlannerState()
         }
+      } catch (e: CancellationException) {
+        throw e
       } catch (e: Exception) {
         Log.w(TAG, "routing failed", e)
         _planner.value =
@@ -1647,7 +1738,9 @@ class OverworldViewModel :
 
   /** What went wrong with a route request, in words: the routing server refusing isn't the connection. */
   private fun routeError(e: Exception): String =
-      when ((e as? InvalidStatusCodeException)?.statusCode) {
+      if (e is NoLocationException) {
+        if (hasLocationPermission.value) tr("Couldn't find where you are. Turn on location and try again.") else tr("Allow location for Overworld on the phone, then try again.")
+      } else when ((e as? InvalidStatusCodeException)?.statusCode) {
         400 -> tr("No drivable route to there.")
         429 -> tr("The route server is busy. Try again in a minute.")
         else -> tr("Couldn't find a route. Check the connection and try again.")
@@ -1681,6 +1774,8 @@ class OverworldViewModel :
     private const val ETA_EASE_SECONDS = 20.0
     /** A fix younger than this is where the car is; an older one is checked against the phone's latest. */
     private const val FRESH_FIX_SECONDS = 5L
+    /** A route waits this long for a location, so one asked for hours ago never starts by itself. */
+    private const val START_WAIT_MS = 600_000L
     /** No fix for this long with a map on screen: "Location not found". */
     private const val GPS_LOST_MS = 12_000L
     /** About 3 km/h: under this the car is standing. */

@@ -123,8 +123,8 @@ fun OverworldPhoneMap(
   val shown = rememberDisplayedPosition(smoothed)
   mapState.glide.northUp = northUp
   Box(Modifier.fillMaxSize().tiltGesture(mapState)) {
-    FrameStatsProbe("phone")
     FollowedMapView(
+        name = "phone",
         baseStyle = baseStyle,
         mapState = mapState,
         uiState = smoothed,
@@ -206,8 +206,7 @@ fun OverworldCarMap(
   val gameHud by AppModule.themeStore.carGameHud.collectAsState()
 
   Box(Modifier.fillMaxSize()) {
-    FrameStatsProbe("car")
-    CarMapView(theme, uiState, mapState, cameraOptions, trafficTiles, extras, details, planner.preview?.route?.geometry, maximumFps = rememberCarFrameCap())
+    CarMapView("car", theme, uiState, mapState, cameraOptions, trafficTiles, extras, details, planner.preview?.route?.geometry, maximumFps = rememberCarFrameCap())
 
     // Same paper as the phone, a little lighter so the roads stay crisp at a glance.
     if (theme.paperOverlay) PaperOverlay(strength = 0.75f)
@@ -246,13 +245,13 @@ fun OverworldCarMap(
     )
     if (!gameHud) {
       // Android Auto's cards hold the turn and the time; the map keeps the drive's own facts, in
-      // the world's art: the speed, the limit sign and what's ahead (NF-2's "speed limit, road
+      // the world's art: the speed and the limit sign (NF-2's "speed limit, road
       // obstructions" on the safe area). No street line: names aren't on the games' radar either.
       // Google Maps' place for them: in the cards' column, lined up with them, just above the time
       // card (Gaurav's pick, 21 Nov; on the right they floated loose and pulled the eye).
       CompositionLocalProvider(LocalIconSkin provides theme.skin) {
         com.thealgothrim.overworld.ui.CarDriveInfo(
-            theme, uiState, extras,
+            theme, uiState,
             Modifier.align(Alignment.BottomStart)
                 .padding(start = aaCardStart(surfaceArea), bottom = AA_TIME_CARD_BLOCK)
                 .onGloballyPositioned { c -> driveInfoBox = c.boundsInRoot().takeIf { it.width > 0f && it.height > 0f } },
@@ -260,9 +259,8 @@ fun OverworldCarMap(
       }
     }
     // The old HUD's extras. With Android Auto's cards nothing on the map moves but the map (rule
-    // SA-1: no animation while driving): the camera flash becomes the lit star on the alert card
-    // (CarDriveInfo), and the flyover choice is said in Android Auto's turn card, where turn
-    // directions belong (NF-2).
+    // SA-1: no animation while driving): there is no camera flash, and the
+    // flyover choice is said in Android Auto's turn card, where turn directions belong (NF-2).
     if (gameHud) {
       com.thealgothrim.overworld.ui.WantedFlash(theme, car = true)
       // "Take flyover" on the map at the split, like Google Maps' callout (the turn card says it too).
@@ -342,13 +340,12 @@ fun OverworldClusterMap(
   val trafficTiles = AppModule.traffic.flowTilesUrl?.takeIf { details.traffic }
   val planner by AppModule.viewModel.planner.collectAsState()
   Box(Modifier.fillMaxSize()) {
-    FrameStatsProbe("cluster")
     // Roads and the route only: place icons are clutter at the cluster's size and distance. Flat
     // buildings and at most 30 frames a second: the cluster draws all drive long beside the main
     // screen, often unseen (the car shows it only in its map view), and two full 3D maps at once
     // were more than the phone needed to spend in a hot car.
     CarMapView(
-        theme, uiState, mapState, cameraOptions, trafficTiles, extras, details.copy(placeIcons = false, buildings3d = false, placeNames = false), planner.preview?.route?.geometry,
+        "cluster", theme, uiState, mapState, cameraOptions, trafficTiles, extras, details.copy(placeIcons = false, buildings3d = false, placeNames = false), planner.preview?.route?.geometry,
         maximumFps = CLUSTER_MAX_FPS,
     )
     if (theme.paperOverlay) PaperOverlay(strength = 0.75f)
@@ -418,6 +415,8 @@ private const val HUD_DESIGN_WIDTH_DP = 1000f
  */
 @Composable
 private fun CarMapView(
+    /** This screen in the drive log: "car" or "cluster". */
+    name: String,
     theme: OverworldTheme,
     uiState: NavigationUiState,
     mapState: NavigationMapState,
@@ -439,7 +438,7 @@ private fun CarMapView(
   val mapOptions = remember(maximumFps) { MapOptions(renderOptions = RenderOptions(maximumFps = maximumFps), ornamentOptions = OrnamentOptions.AllDisabled) }
   val smoothed = rememberSmoothedUiState(uiState)
   val shown = rememberDisplayedPosition(smoothed)
-  FollowedMapView(baseStyle, mapState, smoothed, shown, northUp = false, mapOptions = mapOptions, cameraOptions = cameraOptions) {
+  FollowedMapView(name, baseStyle, mapState, smoothed, shown, northUp = false, mapOptions = mapOptions, cameraOptions = cameraOptions) {
     // Fresh layers for each style, as on the phone (crash switching to Red Dead mid-trip).
     key(baseStyle) {
       OverworldLayers(smoothed, shown, builtFor.theme, car = true, extras, details, previewRoute, null, style = baseStyle, headingUp = mapState.headingUp, glide = mapState.glide, camera = mapState.cameraState)
@@ -455,6 +454,8 @@ private fun CarMapView(
  */
 @Composable
 private fun FollowedMapView(
+    /** This screen in the drive log. */
+    name: String,
     baseStyle: BaseStyle,
     mapState: NavigationMapState,
     uiState: NavigationUiState,
@@ -478,8 +479,13 @@ private fun FollowedMapView(
       }
     }
   }
+  // Built again when it opened without its roads (see RoadsGuard).
+  val guard = remember(mapState) { RoadsGuard(name) }
+  key(guard.build) {
+  FrameStatsProbe(name)
+  RoadsWatch(guard, baseStyle, mapState.cameraState)
   NavigationMapView(
-      baseStyle = baseStyle,
+      baseStyle = if (guard.broken && guard.build == 0) withoutRoads(baseStyle) else baseStyle,
       navigationMapState = mapState,
       uiState = rememberCameraUiState(uiState, shown, northUp),
       mapOptions = mapOptions,
@@ -492,8 +498,13 @@ private fun FollowedMapView(
   ) { _ ->
     content()
   }
+  }
   PreciseCameraBearing(mapState.cameraState, shown, enabled = !northUp)
 }
+
+/** Test copies only: [style] with its roads asked for at an address that has none (see [RoadsGuard.breakNext]). */
+private fun withoutRoads(style: BaseStyle): BaseStyle =
+    (style as? BaseStyle.Json)?.let { BaseStyle.Json(it.json.replace(Regex("""tiles\.openfreemap\.org\\?/planet"""), "tiles.openfreemap.org/none")) } ?: style
 
 /**
  * Everything Overworld draws on the map, phone and car alike: the route (the preview, or on a
